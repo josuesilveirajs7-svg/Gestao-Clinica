@@ -570,3 +570,14 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .lateral-avisos { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px;
                   background: var(--cor-clara) !important; color: var(--cor-secundaria) !important; border: 0 !important; font-size: .85rem; }
 .lateral-avisos .ic { width: 18px; height: 18px; }
+
+/* Cartão da página de agendamento online no início */
+.card-online { background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--cor-clara) 55%, #fff)); border: 1px solid color-mix(in srgb, var(--cor-clara) 80%, #fff); }
+.card-online-texto { display: flex; gap: 14px; align-items: flex-start; }
+.card-online-texto h2 { margin: 0 0 4px; }
+.card-online-texto p { margin: 0; color: #5d6774; }
+.card-online-ic { width: 46px; height: 46px; flex-shrink: 0; border-radius: 14px; background: var(--cor-primaria); color: var(--sobre-primaria);
+                  display: flex; align-items: center; justify-content: center; }
+.card-online-botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.card-online-botoes > * { flex: 1; min-width: 160px; text-align: center; }
+.faixa-demo a { color: inherit; font-weight: 600; }

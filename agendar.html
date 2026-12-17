@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=33">
+  <link rel="stylesheet" href="estilo.css?v=34">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=33"></script>
-  <script src="comum.js?v=33"></script>
+  <script src="config.js?v=34"></script>
+  <script src="comum.js?v=34"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -78,6 +78,7 @@
           <h2>Pedido enviado!</h2>
           <p id="texto-pronto"></p>
           <a class="botao largo" id="link-whats" target="_blank" rel="noopener">Avisar a clínica no WhatsApp</a>
+          <a class="botao largo secundario oculto" id="link-demo-agenda" href="agenda.html" style="margin-top:10px">Ver o pedido na agenda do sistema</a>
         </div>
       </section>
     </div>
@@ -270,6 +271,10 @@
       const quando = `${DIAS_SEMANA[dt.getDay()].toLowerCase()}, ${dt.getDate()} de ${MESES[dt.getMonth()]}, às ${escolha.hora}`;
       document.getElementById("texto-pronto").textContent =
         `Seu pedido de ${escolha.servico.nome} para ${quando} foi enviado. A clínica vai confirmar pelo WhatsApp.`;
+      if (MODO_DEMO) {
+        const l = document.getElementById("link-demo-agenda");
+        l.href = "agenda.html?data=" + escolha.data; l.classList.remove("oculto");
+      }
       const tel = String(info.whatsapp || "").replace(/\D/g, "");
       const link = document.getElementById("link-whats");
       if (tel) link.href = `https://wa.me/55${tel}?text=${encodeURIComponent(`Olá! Sou ${nome} e acabei de pedir pelo site um horário de ${escolha.servico.nome} para ${quando}.`)}`;

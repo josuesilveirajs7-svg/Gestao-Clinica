@@ -689,7 +689,9 @@ document.addEventListener("DOMContentLoaded", () => {
     let faixa = document.getElementById("faixa-demo");
     if (!faixa) { faixa = document.createElement("div"); faixa.id = "faixa-demo"; document.body.prepend(faixa); }
     faixa.className = "faixa-demo";
-    faixa.innerHTML = `Demonstração com dados fictícios · <a href="#" onclick="sair();return false">Sair da demonstração</a>`;
+    faixa.innerHTML = /agendar\.html$/.test(location.pathname)
+      ? `Esta é a página que seu cliente vê para agendar · <a href="index.html">Voltar ao sistema</a>`
+      : `Demonstração com dados fictícios · <a href="agendar.html">Ver página de agendamento</a> · <a href="#" onclick="sair();return false">Sair</a>`;
   }
   document.querySelectorAll("[data-rodape]").forEach((el) => {
     el.className = "rodape-dev";
