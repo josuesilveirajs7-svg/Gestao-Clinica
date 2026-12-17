@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=44">
+  <link rel="stylesheet" href="estilo.css?v=45">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=44"></script>
-  <script src="comum.js?v=44"></script>
+  <script src="config.js?v=45"></script>
+  <script src="comum.js?v=45"></script>
 </head>
 <body>
   <header class="topo">
@@ -166,6 +166,8 @@
         <p class="dica">Página em que o paciente escolhe serviço, dia e horário livre e envia um pedido. Os pedidos aparecem na Agenda para você confirmar.</p>
         <label class="interruptor"><input type="checkbox" id="online_ativo"> Ativar agendamento online</label>
         <label class="interruptor"><input type="checkbox" id="online_mostrar_preco"> Mostrar preços na página</label>
+        <label class="interruptor"><input type="checkbox" id="online_pacotes"> Oferecer pacotes ao cliente (ex.: 5 e 10 sessões)</label>
+        <p class="dica">Usa os pacotes cadastrados em Pacotes para cada serviço. Sem pacote cadastrado, aparecem 5 e 10 sessões com "valor a combinar".</p>
         <p class="dica">Fisioterapia: as regras do COFFITO restringem divulgar preços. Na dúvida, deixe desmarcado.</p>
         <div class="duas-colunas">
           <div><label for="online_antecedencia_h">Antecedência mínima</label>
@@ -660,6 +662,7 @@
       document.getElementById("f-desc").value = fiscal.descricao_padrao || "";
       document.getElementById("online_ativo").checked = !!c.online_ativo;
       document.getElementById("online_mostrar_preco").checked = !!c.online_mostrar_preco;
+      document.getElementById("online_pacotes").checked = c.online_pacotes !== false;
       document.getElementById("online_antecedencia_h").value = c.online_antecedencia_h ?? 2;
       document.getElementById("online_dias").value = c.online_dias ?? 30;
       const link = (ENDERECO_PUBLICO || location.href.replace(/[^/]*$/, "")) + "agendar.html?c=" + encodeURIComponent(c.apelido || "");
@@ -756,6 +759,7 @@
       };
       dados.online_ativo = document.getElementById("online_ativo").checked;
       dados.online_mostrar_preco = document.getElementById("online_mostrar_preco").checked;
+      dados.online_pacotes = document.getElementById("online_pacotes").checked;
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
       dados.online_dias = Number(document.getElementById("online_dias").value);
       dados.tipo = document.getElementById("tipo-negocio").value;

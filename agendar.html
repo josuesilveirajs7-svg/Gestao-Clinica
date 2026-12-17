@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=44">
+  <link rel="stylesheet" href="estilo.css?v=45">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=44"></script>
-  <script src="comum.js?v=44"></script>
+  <script src="config.js?v=45"></script>
+  <script src="comum.js?v=45"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -47,6 +47,11 @@
         <div id="bloco-modalidade" class="oculto">
           <label>Onde?</label>
           <div class="opcoes" id="modalidades"></div>
+        </div>
+        <div id="bloco-pacote" class="oculto">
+          <label>Quantas sessões?</label>
+          <div class="opcoes-pacote" id="opcoes-pacote"></div>
+          <p class="dica" id="dica-pacote">No pacote, você agenda agora a primeira sessão; as próximas são combinadas depois.</p>
         </div>
         <label>Escolha o dia</label>
         <div class="dias" id="dias"></div>
@@ -116,9 +121,10 @@
     // ---------- Demonstração: monta tudo com os dados fictícios deste aparelho ----------
     async function infoDemo() {
       const c = await carregarClinica();
-      const [servs, cats] = await Promise.all([listar("servicos"), listar("categorias")]);
+      const [servs, cats, pacs] = await Promise.all([listar("servicos"), listar("categorias"), listar("pacotes")]);
       const mostrar = c.online_mostrar_preco !== false;
-      return { ...c, mostrar_preco: mostrar, servicos: servs.filter((s) => s.ativo !== false).map((s) => ({
+      return { ...c, mostrar_preco: mostrar, online_pacotes: c.online_pacotes !== false,
+        pacotes: pacs.filter((k) => k.ativo !== false).map((k) => ({ ...k, preco: mostrar ? k.preco : null })), servicos: servs.filter((s) => s.ativo !== false).map((s) => ({
         ...s, categoria: cats.find((k) => k.id === s.categoria_id)?.nome || null,
         preco_clinica: mostrar ? s.preco_clinica : null, preco_domicilio: mostrar ? s.preco_domicilio : null })) };
     }
@@ -238,13 +244,48 @@
       document.getElementById("bloco-modalidade").classList.toggle("oculto", mods.length < 2);
       document.getElementById("modalidades").innerHTML = mods.map((m) =>
         `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(s, m) ? " · " + precoTexto(s, m) : ""}</button>`).join("");
+      escolha.pacote = null;
+      desenharPacotes();
       desenharDias();
       document.getElementById("horarios").innerHTML = `<p class="dica">Escolha um dia.</p>`;
       irPasso(2);
     }
+    // ---------- Pacotes: sessão avulsa ou pacote (5, 10 sessões...) ----------
+    function opcoesPacote(s) {
+      if (info.online_pacotes === false) return [];
+      const doCatalogo = (info.pacotes || []).filter((k) => !k.servico_id || k.servico_id === s.id).sort((a, b) => a.sessoes - b.sessoes);
+      // Sempre 5 e 10 sessões; se houver pacote cadastrado com essa quantidade, usa o nome e o preço dele
+      const porQtd = new Map([[5, { nome: "Pacote 5 sessões", sessoes: 5 }], [10, { nome: "Pacote 10 sessões", sessoes: 10 }]]);
+      doCatalogo.forEach((k) => { if (k.sessoes > 1) porQtd.set(k.sessoes, k); });
+      return [...porQtd.values()].sort((a, b) => a.sessoes - b.sessoes);
+    }
+    function desenharPacotes() {
+      const s = escolha.servico, pacs = opcoesPacote(s);
+      document.getElementById("bloco-pacote").classList.toggle("oculto", !pacs.length);
+      if (!pacs.length) return;
+      const avulso = precoTexto(s, escolha.modalidade);
+      const cartao = (i, titulo, detalhe, selo) => `<button type="button" class="opcao-pacote ${(escolha.pacote ?? -1) === i ? "marcada" : ""}" onclick="escolherPacote(${i})">
+          ${selo ? `<em>${selo}</em>` : ""}<strong>${titulo}</strong><small>${detalhe || "&nbsp;"}</small></button>`;
+      document.getElementById("opcoes-pacote").innerHTML = cartao(-1, "1 sessão", avulso || "sessão avulsa") +
+        pacs.map((k, i) => {
+          const preco = info.mostrar_preco && k.preco != null ? Number(k.preco) : null;
+          const porSessao = preco ? dinheiro(preco / k.sessoes) + " por sessão" : "valor a combinar";
+          // Selo só quando há preço e é o menor valor por sessão
+          const comPreco = pacs.filter((x) => info.mostrar_preco && x.preco != null);
+          const maisBarato = comPreco.length > 1 && preco && preco / k.sessoes === Math.min(...comPreco.map((x) => x.preco / x.sessoes));
+          return cartao(i, `${k.sessoes} sessões`, preco ? `${dinheiro(preco)}<br>${porSessao}` : porSessao, maisBarato ? "Mais econômico" : "");
+        }).join("");
+    }
+    function escolherPacote(i) {
+      escolha.pacote = i < 0 ? null : i;
+      desenharPacotes();
+    }
+    function pacoteEscolhido() { return escolha.pacote == null ? null : opcoesPacote(escolha.servico)[escolha.pacote]; }
+
     function escolherModalidade(m, botao) {
       escolha.modalidade = m;
       document.querySelectorAll("#modalidades .opcao").forEach((b) => b.classList.toggle("marcada", b === botao));
+      desenharPacotes();
     }
 
     // ---------- 2. Dias e horários ----------
@@ -282,7 +323,8 @@
       document.getElementById("resumo-pedido").innerHTML = `
         <strong>${escapar(s.nome)}</strong>
         <span>${DIAS_SEMANA[dt.getDay()]}, ${dt.getDate()} de ${MESES[dt.getMonth()]} às ${h}</span>
-        <small>${MODALIDADES[escolha.modalidade]} · ${duracaoTexto(s.duracao_min)}${precoTexto(s, escolha.modalidade) ? " · " + precoTexto(s, escolha.modalidade) : ""}</small>`;
+        <small>${MODALIDADES[escolha.modalidade]} · ${duracaoTexto(s.duracao_min)}${!pacoteEscolhido() && precoTexto(s, escolha.modalidade) ? " · " + precoTexto(s, escolha.modalidade) : ""}</small>
+        ${pacoteEscolhido() ? `<span class="pacote-resumo">${escapar(pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões")}${info.mostrar_preco && pacoteEscolhido().preco != null ? " · " + dinheiro(pacoteEscolhido().preco) : ""}<br><small>Esta é a 1ª sessão. O pacote é confirmado com a profissional.</small></span>` : ""}`;
       const domicilio = escolha.modalidade === "domicilio";
       document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
       document.getElementById("d-endereco").required = domicilio;
@@ -306,7 +348,8 @@
         p_apelido: apelido, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
         p_nome: nome, p_telefone: document.getElementById("d-telefone").value,
         p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
-        p_obs: document.getElementById("d-obs").value };
+        p_obs: [pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
+          document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
       const { data, error } = MODO_DEMO ? await solicitarDemo(pedido) : await banco.rpc("solicitar_agendamento", pedido);
       botao.disabled = false;
       botao.textContent = "Enviar pedido";

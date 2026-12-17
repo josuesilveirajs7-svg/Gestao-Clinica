@@ -754,3 +754,12 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 /* Logo maior: menos margem interna em volta da imagem */
 .capa-publica .logo.grande img, .capa-logo img, .lateral-logo img { padding: 4px; }
 .capa-loja .logo.grande img { padding: 4px; }
+.opcoes-pacote { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.opcao-pacote { position: relative; display: flex !important; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px 10px !important;
+  background: #fff !important; color: var(--cor-texto) !important; border: 2px solid #e1e6ec !important; border-radius: 14px !important; margin: 0 !important; font-weight: 400; width: auto !important; }
+.opcao-pacote strong { font-size: 1rem; font-family: var(--fonte-texto); }
+.opcao-pacote small { color: #6b7785; font-size: .74rem; line-height: 1.3; text-align: center; }
+.opcao-pacote.marcada { border-color: var(--cor-primaria) !important; background: color-mix(in srgb, var(--cor-clara) 40%, #fff) !important; }
+.opcao-pacote em { position: absolute; top: -9px; font-style: normal; font-size: .62rem; font-weight: 700; background: var(--cor-destaque); color: #fff; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+.pacote-resumo { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #dfe3e8; color: var(--cor-primaria); font-weight: 600; }
+.pacote-resumo small { color: #6b7785; font-weight: 400; }
