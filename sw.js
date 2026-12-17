@@ -2,7 +2,7 @@
 // sw.js — Service worker: deixa o app instalável e abrindo mais rápido.
 // Sempre que publicar mudanças, aumente o número da VERSAO.
 // =====================================================================
-const VERSAO = "clinica-v45";
+const VERSAO = "clinica-v46";
 const ARQUIVOS = ["index.html", "configuracoes.html", "servicos.html", "pacientes.html", "agenda.html", "ficha.html", "modelos.html", "financeiro.html", "pacotes.html", "agendar.html", "termos.html", "termo.html", "equipe.html", "admin.html", "cadastro.html", "relatorios.html", "prontuario.html", "antes-depois.html", "lembretes.html", "recibo.html", "termos-uso.html", "nova-senha.html", "conheca.html", "loja.html", "produtos.html", "pedidos.html", "estilo.css", "comum.js", "config.js",
                   "manifest.json", "icone-192.png", "icone-512.png"];
 

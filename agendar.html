@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=42">
+  <link rel="stylesheet" href="estilo.css?v=43">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=42"></script>
-  <script src="comum.js?v=42"></script>
+  <script src="config.js?v=43"></script>
+  <script src="comum.js?v=43"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -163,6 +163,14 @@
       document.getElementById("capa-destaques").innerHTML = destaques.map(([ic, t]) => `<span class="destaque-capa">${ic}${escapar(t)}</span>`).join("");
       // Quem sou eu
       const sb = info.sobre || {};
+      // Sem texto ainda: mostra o básico (nome, registro e frase) para a página não ficar vazia
+      if (!sb.texto && (info.responsavel || info.registro)) {
+        document.getElementById("sobre").innerHTML = `<h2>${escapar(sb.titulo || "Quem sou eu")}</h2>
+          <p class="registro-sobre">${escapar([info.responsavel, info.registro].filter(Boolean).join(" · "))}</p>
+          ${info.slogan ? `<p style="text-align:center">${escapar(info.slogan)}</p>` : ""}`;
+        info.sobre = { ...sb, texto: " " };
+        document.getElementById("sobre").classList.remove("oculto");
+      }
       if (sb.texto) {
         document.getElementById("sobre").innerHTML = `
           ${sb.foto_url ? `<img class="foto-sobre" src="${sb.foto_url}" alt="">` : ""}

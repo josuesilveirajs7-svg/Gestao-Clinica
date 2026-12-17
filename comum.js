@@ -233,7 +233,7 @@ async function recortarLogo(arquivo) {
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
     if (w > W * 0.9 && h > H * 0.9) return arquivo;            // já ocupa quase tudo
     const lado = Math.round(Math.max(w, h) * 1.12);            // 6% de margem de cada lado
-    const saida = Math.min(lado, 800), k = saida / lado;
+    const saida = Math.min(lado, 600), k = saida / lado;
     const o = document.createElement("canvas"); o.width = o.height = saida;
     const octx = o.getContext("2d");
     const temTransparencia = (() => { for (let i = 3; i < d.length; i += 40) if (d[i] < 250) return true; return false; })();
@@ -243,6 +243,28 @@ async function recortarLogo(arquivo) {
     const blob = await new Promise((ok) => o.toBlob(ok, "image/png"));
     return blob ? new File([blob], "logo.png", { type: "image/png" }) : arquivo;
   } catch (e) { console.warn("Não foi possível recortar a logo:", e); return arquivo; }
+}
+
+// Logo já enviada com borda branca: o sistema mostra uma versão recortada,
+// feita no próprio aparelho e guardada para as próximas vezes.
+const logosRecortadas = {};
+function logoMostrada(url) {
+  if (logosRecortadas[url]) return logosRecortadas[url];
+  try { const g = localStorage.getItem("logo_cortada:" + url); if (g) return (logosRecortadas[url] = g); } catch {}
+  return url;
+}
+async function prepararLogo(url) {
+  if (logosRecortadas[url] || /^data:|\.svg(\?|$)/i.test(url)) return;
+  logosRecortadas[url] = url; // evita fazer duas vezes
+  try {
+    const blob = await (await fetch(url, { mode: "cors" })).blob();
+    const cortada = await recortarLogo(new File([blob], "logo", { type: blob.type || "image/png" }));
+    if (cortada === blob || !cortada || cortada.size === blob.size) return;
+    const dados = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(cortada); });
+    logosRecortadas[url] = dados;
+    try { localStorage.setItem("logo_cortada:" + url, dados); } catch {}
+    document.querySelectorAll(`img[src="${url}"]`).forEach((img) => (img.src = dados));
+  } catch (e) { /* sem acesso à imagem: fica a original */ }
 }
 
 // Envia a logo para o Storage e devolve o link dela.
@@ -312,8 +334,9 @@ function aplicarMarca(c, alvo = document.documentElement) {
   raiz.querySelectorAll('[data-marca="slogan"]').forEach((el) => (el.textContent = c.slogan || ""));
   raiz.querySelectorAll('[data-marca="logo"]').forEach((el) => {
     el.innerHTML = c.logo_url
-      ? `<img src="${c.logo_url}" alt="Logo ${c.nome}">`
+      ? `<img src="${logoMostrada(c.logo_url)}" alt="Logo ${c.nome}">`
       : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
+    if (c.logo_url) prepararLogo(c.logo_url);
   });
 
   if (alvo === document.documentElement) {
@@ -1008,7 +1031,7 @@ function montarMoldura(c) {
   if (!topo || document.body.classList.contains("sem-lateral")) return;
   const atual = location.pathname.split("/").pop() || "index.html";
   const itens = itensMenu(c, usuarioGuardado);
-  const logo = c.logo_url ? `<img src="${c.logo_url}" alt="">` : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
+  const logo = c.logo_url ? `<img src="${logoMostrada(c.logo_url)}" alt="">` : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
   let lateral = document.getElementById("lateral");
   if (!lateral) {
     lateral = document.createElement("aside");
