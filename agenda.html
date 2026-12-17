@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=38">
+  <link rel="stylesheet" href="estilo.css?v=39">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=38"></script>
-  <script src="comum.js?v=38"></script>
+  <script src="config.js?v=39"></script>
+  <script src="comum.js?v=39"></script>
 </head>
 <body>
   <header class="topo">
@@ -153,6 +153,11 @@
 
     // ---------- Ajudantes ----------
     const paciente = (id) => pacientes.find((p) => p.id === id) || { nome: "Paciente removido" };
+    // Cobrar o atendimento: Pix com QR/copia e cola e link de cartão, com mensagem no WhatsApp
+    function cobrarAgenda(id, valor, descricao) {
+      const a = agendamentos.find((x) => x.id === id), p = paciente(a?.paciente_id);
+      abrirCobranca({ valor, descricao: descricao + " · " + a.data.split("-").reverse().join("/"), telefone: p.telefone, nome: p.nome, txid: "AG" + String(id).replace(/\W/g, "").slice(0, 10) });
+    }
     const servico = (id) => servicos.find((s) => s.id === id) || { nome: "Serviço" };
     const ativo = (a) => a.status !== "cancelado" && a.status !== "faltou";
     function duracaoTexto(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h}h${m ? " " + m + "min" : ""}` : `${m} min`; }
@@ -292,9 +297,11 @@ ${(() => {
           if (!PERFIS_FINANCEIRO.includes(usuario.perfil) || a.status === "cancelado") return "";
           const pg = pagamentosAg.find((x) => x.agendamento_id === a.id);
           if (pg?.status === "pago") return `<a class="link-ficha" href="recibo.html?id=${pg.id}">✓ Pago (${dinheiro(pg.valor)}) · ver recibo</a>`;
-          if (pg) return `<a class="link-ficha" href="financeiro.html">A receber: ${dinheiro(pg.valor)} · abrir financeiro</a>`;
+          if (pg) return `<button type="button" class="largo" onclick="cobrarAgenda('${a.id}', ${Number(pg.valor)}, '${escapar(pg.descricao || "").replace(/'/g, "")}')">Cobrar ${dinheiro(pg.valor)} (Pix ou cartão)</button>
+            <a class="link-ficha" href="financeiro.html">A receber: ${dinheiro(pg.valor)} · abrir financeiro</a>`;
           if (a.pacote_paciente_id) return "";
-          return `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
+          return (Number(a.preco) ? `<button type="button" class="largo" onclick="cobrarAgenda('${a.id}', ${Number(a.preco)}, '${escapar(servico(a.servico_id).nome).replace(/'/g, "")}')">Cobrar ${dinheiro(a.preco)} (Pix ou cartão)</button>` : "") +
+            `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
         })()}
                 <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         <div class="botoes-janela"><span style="flex:1"></span>
