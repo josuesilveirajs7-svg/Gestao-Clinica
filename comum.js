@@ -46,8 +46,15 @@ async function usuarioAtual() {
   if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: "dono", clinica_id: "demo" };
   const { data } = await banco.auth.getUser();
   if (!data.user) return null;
-  const { data: u } = await banco.from("usuarios").select("*").eq("id", data.user.id).single();
-  return u || null;
+  const { data: u, error } = await banco.from("usuarios").select("*").eq("id", data.user.id).single();
+  if (!u) {
+    // Login válido, mas sem cadastro na tabela usuarios
+    mostrarAviso("Login sem clínica ligada. Fale com o administrador.", "erro");
+    console.error("usuarios:", error);
+    await banco.auth.signOut();
+    return null;
+  }
+  return u;
 }
 
 // Usada no topo de cada tela protegida: se não estiver logado, volta ao login.
@@ -59,7 +66,14 @@ async function exigirLogin() {
 
 async function entrar(email, senha) {
   const { error } = await banco.auth.signInWithPassword({ email, password: senha });
-  if (error) throw new Error("E-mail ou senha incorretos.");
+  if (error) {
+    // Mostra o motivo real, em português quando conhecido
+    const motivos = {
+      "Invalid login credentials": "E-mail ou senha incorretos.",
+      "Email not confirmed": "E-mail ainda não confirmado no Supabase."
+    };
+    throw new Error(motivos[error.message] || "Erro ao entrar: " + error.message);
+  }
 }
 
 async function sair() {
