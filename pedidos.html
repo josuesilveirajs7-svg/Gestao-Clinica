@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Pedidos</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=36">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Pedidos</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="resumo-dia" id="resumo"></div>
+    <div class="abas" id="abas">
+      <button type="button" data-aba="abertos" class="ativa">A fazer</button>
+      <button type="button" data-aba="entregue">Entregues</button>
+      <button type="button" data-aba="cancelado">Cancelados</button>
+    </div>
+    <input id="busca" type="search" placeholder="Buscar por nº ou cliente">
+    <div id="lista"></div>
+    <div data-rodape></div>
+  </main>
+
+  <div class="janela oculto" id="janela-pedido"><div class="cartao janela-caixa" id="pedido"></div></div>
+
+  <script>
+    let usuario, clinica, pedidos = [], itens = [], aba = "abertos";
+    const ABERTOS = ["novo", "separando", "saiu", "pronto"];
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+      setInterval(recarregar, 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) recarregar(); });
+    }
+    async function recarregar() {
+      [pedidos, itens] = await Promise.all([listar("pedidos"), listar("pedido_itens")]);
+      pedidos.sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
+      desenhar();
+    }
+    const hojeISO = () => dataISO();
+    const dataDe = (p) => dataISO(new Date(p.criado_em));
+    const horaDe = (p) => new Date(p.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const quando = (p) => dataDe(p) === hojeISO() ? "hoje " + horaDe(p) : new Date(p.criado_em).toLocaleDateString("pt-BR") + " " + horaDe(p);
+
+    function desenhar() {
+      const hoje = pedidos.filter((p) => dataDe(p) === hojeISO() && p.status !== "cancelado");
+      const aReceber = pedidos.filter((p) => !p.pago && p.status !== "cancelado");
+      document.getElementById("resumo").innerHTML = `
+        <div class="resumo-item"><strong>${hoje.length}</strong><small>pedido(s) hoje</small></div>
+        <div class="resumo-item"><strong>${dinheiro(hoje.reduce((s, p) => s + Number(p.total), 0)).replace(",00", "")}</strong><small>vendido hoje</small></div>
+        <div class="resumo-item"><strong>${dinheiro(aReceber.reduce((s, p) => s + Number(p.total), 0)).replace(",00", "")}</strong><small>a receber</small></div>`;
+      document.querySelectorAll("#abas button").forEach((b) => {
+        const n = b.dataset.aba === "abertos" ? pedidos.filter((p) => ABERTOS.includes(p.status)).length : null;
+        b.classList.toggle("ativa", b.dataset.aba === aba);
+        b.innerHTML = b.textContent.replace(/ \(\d+\)$/, "") + (n ? ` (${n})` : "");
+      });
+      const busca = document.getElementById("busca").value.trim().toLowerCase();
+      const lista = pedidos.filter((p) => (aba === "abertos" ? ABERTOS.includes(p.status) : p.status === aba) &&
+        (!busca || String(p.numero) === busca.replace("#", "") || p.cliente_nome.toLowerCase().includes(busca)));
+      document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => `
+        <button type="button" class="linha-pedido st-pedido-${p.status}" onclick="abrir('${p.id}')">
+          <span class="num-pedido">#${p.numero}</span>
+          <span class="item-info"><strong>${escapar(p.cliente_nome)}</strong>
+            <small>${quando(p)} · ${p.entrega === "entrega" ? "Entrega" + (p.bairro ? " · " + escapar(p.bairro) : "") : "Retirada"}</small></span>
+          <span class="lado-produto"><strong>${dinheiro(p.total)}</strong>
+            <small class="chip-status-pedido st-${p.status}">${STATUS_PEDIDO[p.status]}</small>
+            <small class="chip-estoque ${p.pago ? "" : "baixo"}">${p.pago ? "pago" : p.pagamento === "pix" ? "aguardando Pix" : "paga na " + (p.entrega === "entrega" ? "entrega" : "retirada")}</small></span>
+        </button>`).join("") : `<p class="vazio">${aba === "abertos" ? "Nenhum pedido para fazer agora." : "Nada por aqui."}</p>`;
+    }
+    document.querySelectorAll("#abas button").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.aba; desenhar(); }));
+    document.getElementById("busca").addEventListener("input", desenhar);
+
+    // ---------- Detalhe ----------
+    function proximoPasso(p) {
+      if (p.status === "novo") return ["separando", "Confirmar e separar"];
+      if (p.status === "separando") return p.entrega === "entrega" ? ["saiu", "Saiu para entrega"] : ["pronto", "Pronto para retirar"];
+      if (p.status === "saiu" || p.status === "pronto") return ["entregue", "Marcar como entregue"];
+      return null;
+    }
+    function linkAcompanhar(p) { return (MODO_DEMO ? location.href.replace(/[^/]*$/, "") : ENDERECO_PUBLICO) + "loja.html?" + (MODO_DEMO ? "" : "c=" + clinica.apelido + "&") + "pedido=" + p.id; }
+    function mensagemCliente(p) {
+      const nome = p.cliente_nome.split(" ")[0], link = linkAcompanhar(p);
+      const m = {
+        novo: `Olá, ${nome}! Recebemos seu pedido nº ${p.numero} (${dinheiro(p.total)}).${p.pagamento === "pix" && !p.pago ? " Assim que o Pix for confirmado, separamos tudo." : ""}`,
+        separando: `Olá, ${nome}! Seu pedido nº ${p.numero} está confirmado e sendo separado.`,
+        saiu: `Olá, ${nome}! Seu pedido nº ${p.numero} saiu para entrega e chega em breve.${!p.pago ? ` Valor: ${dinheiro(p.total)} (${PAGAMENTO_PEDIDO[p.pagamento].split(" ")[0].toLowerCase()}).` : ""}`,
+        pronto: `Olá, ${nome}! Seu pedido nº ${p.numero} está pronto para retirada${clinica.loja?.endereco_retirada ? " em " + clinica.loja.endereco_retirada : ""}.`,
+        entregue: `Olá, ${nome}! Obrigado pela compra! Qualquer coisa, é só chamar.`,
+        cancelado: `Olá, ${nome}. Seu pedido nº ${p.numero} foi cancelado. Se precisar, estamos à disposição.`
+      }[p.status];
+      return m + (["novo", "separando", "saiu", "pronto"].includes(p.status) ? `\nAcompanhe: ${link}` : "");
+    }
+    function abrir(id) {
+      const p = pedidos.find((x) => x.id === id), its = itens.filter((i) => i.pedido_id === id);
+      const tel = String(p.cliente_telefone || "").replace(/\D/g, "");
+      const prox = proximoPasso(p);
+      const mapa = p.endereco ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([p.endereco, p.bairro, clinica.cidade].filter(Boolean).join(", ")) : "";
+      document.getElementById("pedido").innerHTML = `
+        <div class="cabeca-pedido"><h2>Pedido #${p.numero}</h2><span class="chip-status-pedido st-${p.status}">${STATUS_PEDIDO[p.status]}</span></div>
+        <p class="dica">${quando(p)} · pelo ${p.origem === "site" ? "site" : escapar(p.origem)}</p>
+        <div class="bloco-pedido">
+          <strong>${escapar(p.cliente_nome)}</strong><br>${escapar(p.cliente_telefone)}
+          <div class="acoes-rapidas">${tel ? `<a class="botao" href="https://wa.me/55${tel}?text=${encodeURIComponent(mensagemCliente(p))}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ""}
+          ${mapa ? `<a class="botao secundario-link" href="${mapa}" target="_blank" rel="noopener">Abrir no mapa</a>` : ""}</div>
+        </div>
+        <div class="bloco-pedido">${p.entrega === "entrega" ? `<strong>Entrega</strong><br>${escapar(p.endereco || "")}${p.bairro ? " · " + escapar(p.bairro) : ""}` : `<strong>Retirada na loja</strong>`}</div>
+        <h3 class="subtitulo-form">Itens</h3>
+        ${its.map((i) => `<div class="linha-resumo"><span>${i.quantidade}× ${escapar(i.nome)}${i.variante ? " · " + escapar(i.variante) : ""}</span><strong>${dinheiro(i.total)}</strong></div>`).join("")}
+        <div class="resumo-valores">
+          <div><span>Produtos</span><strong>${dinheiro(p.subtotal)}</strong></div>
+          ${p.entrega === "entrega" ? `<div><span>Entrega</span><strong>${Number(p.frete) ? dinheiro(p.frete) : "grátis"}</strong></div>` : ""}
+          ${Number(p.desconto) ? `<div><span>Desconto ${escapar(p.cupom || "")}</span><strong>− ${dinheiro(p.desconto)}</strong></div>` : ""}
+          <div class="total"><span>Total</span><strong>${dinheiro(p.total)}</strong></div>
+        </div>
+        <div class="bloco-pedido"><strong>Pagamento:</strong> ${PAGAMENTO_PEDIDO[p.pagamento]}${p.troco_para ? " · troco para " + dinheiro(p.troco_para) : ""}<br>
+          ${p.pago ? `<span class="pago-ok">Pago ✓</span>` : `<span class="chip-estoque baixo">${p.pagamento === "pix" ? "aguardando comprovante do Pix" : "receber na " + (p.entrega === "entrega" ? "entrega" : "retirada")}</span>`}</div>
+        ${p.observacoes ? `<div class="bloco-pedido"><strong>Observação:</strong> ${escapar(p.observacoes)}</div>` : ""}
+        <div class="acoes-pedido">
+          ${!p.pago && p.status !== "cancelado" ? `<button type="button" class="secundario" onclick="marcarPago('${p.id}')">${p.pagamento === "pix" ? "Pix recebido" : "Pagamento recebido"}</button>` : ""}
+          ${prox ? `<button type="button" onclick="avancar('${p.id}','${prox[0]}')">${prox[1]}</button>` : ""}
+        </div>
+        <div class="botoes-janela">
+          ${p.status !== "cancelado" && p.status !== "entregue" ? `<button type="button" class="link-perigo" onclick="cancelar('${p.id}', this)">Cancelar pedido</button>` : ""}
+          <button type="button" class="secundario" onclick="imprimir('${p.id}')">Imprimir</button>
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+        </div>`;
+      document.getElementById("janela-pedido").classList.remove("oculto");
+    }
+    async function salvarPedido(id, dados, msg) {
+      try { await gravar("pedidos", { id, ...dados, ...(dados.pago ? { pago_em: new Date().toISOString() } : {}) }); }
+      catch (e) { console.error(e); mostrarAviso(e.message?.includes("reaberto") ? "Pedido cancelado não pode ser reaberto." : "Erro ao salvar.", "erro"); return; }
+      mostrarAviso(msg); await recarregar(); abrir(id);
+    }
+    function marcarPago(id) { salvarPedido(id, { pago: true }, "Pagamento registrado."); }
+    function avancar(id, status) {
+      const p = pedidos.find((x) => x.id === id);
+      const dados = { status };
+      if (status === "entregue" && !p.pago && p.pagamento !== "pix") dados.pago = true; // cartão ou dinheiro recebidos na entrega
+      if (status === "entregue" && !p.pago && p.pagamento === "pix" && !confirm("O Pix ainda não foi marcado como recebido. Entregar assim mesmo?")) return;
+      salvarPedido(id, dados, STATUS_PEDIDO[status] + ".");
+    }
+    async function cancelar(id, botao) {
+      if (!botao.dataset.ok) { botao.dataset.ok = 1; botao.textContent = "Toque de novo para cancelar (o estoque volta)"; return; }
+      if (MODO_DEMO) { // na demonstração o estoque volta aqui mesmo
+        for (const i of itens.filter((x) => x.pedido_id === id)) {
+          if (i.variante_id) { const v = (await listar("produto_variantes")).find((x) => x.id === i.variante_id); if (v) await gravar("produto_variantes", { id: v.id, estoque: v.estoque + i.quantidade }); }
+          else if (i.produto_id) { const pr = (await listar("produtos")).find((x) => x.id === i.produto_id); if (pr) await gravar("produtos", { id: pr.id, estoque: pr.estoque + i.quantidade }); }
+        }
+      }
+      salvarPedido(id, { status: "cancelado" }, "Pedido cancelado. O estoque voltou.");
+    }
+
+    // Comanda para imprimir (separação ou entrega)
+    function imprimir(id) {
+      const p = pedidos.find((x) => x.id === id), its = itens.filter((i) => i.pedido_id === id);
+      const w = window.open("", "_blank");
+      w.document.write(`<html><head><title>Pedido ${p.numero}</title><style>body{font-family:Arial;max-width:320px;margin:10px auto;font-size:14px}
+        h1{font-size:18px;margin:0}td{padding:3px 0;vertical-align:top}.d{text-align:right}hr{border:0;border-top:1px dashed #999}</style></head><body>
+        <h1>${escapar(clinica.nome)}</h1><p>Pedido <b>#${p.numero}</b> · ${new Date(p.criado_em).toLocaleString("pt-BR")}</p><hr>
+        <p><b>${escapar(p.cliente_nome)}</b><br>${escapar(p.cliente_telefone)}<br>
+        ${p.entrega === "entrega" ? "ENTREGA: " + escapar(p.endereco || "") + (p.bairro ? " · " + escapar(p.bairro) : "") : "RETIRADA NA LOJA"}</p><hr>
+        <table width="100%">${its.map((i) => `<tr><td>${i.quantidade}× ${escapar(i.nome)}${i.variante ? "<br><small>" + escapar(i.variante) + "</small>" : ""}</td><td class="d">${dinheiro(i.total)}</td></tr>`).join("")}</table><hr>
+        <table width="100%"><tr><td>Produtos</td><td class="d">${dinheiro(p.subtotal)}</td></tr>
+        ${p.entrega === "entrega" ? `<tr><td>Entrega</td><td class="d">${dinheiro(p.frete)}</td></tr>` : ""}
+        ${Number(p.desconto) ? `<tr><td>Desconto</td><td class="d">− ${dinheiro(p.desconto)}</td></tr>` : ""}
+        <tr><td><b>Total</b></td><td class="d"><b>${dinheiro(p.total)}</b></td></tr></table>
+        <p>Pagamento: ${PAGAMENTO_PEDIDO[p.pagamento]}${p.troco_para ? " · troco para " + dinheiro(p.troco_para) : ""} · ${p.pago ? "PAGO" : "A RECEBER"}</p>
+        ${p.observacoes ? `<p>Obs.: ${escapar(p.observacoes)}</p>` : ""}<script>print()<\/script></body></html>`);
+      w.document.close();
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>

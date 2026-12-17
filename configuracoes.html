@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=34">
+  <link rel="stylesheet" href="estilo.css?v=36">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=34"></script>
-  <script src="comum.js?v=34"></script>
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
 </head>
 <body>
   <header class="topo">
@@ -82,8 +82,62 @@
         <select id="fonte_texto" data-campo="fonte_texto"></select>
       </section>
 
+      <!-- ===== Loja online (só para tipo Loja) ===== -->
+      <section class="cartao so-loja oculto" id="secao-loja">
+        <h2>Loja online</h2>
+        <label class="interruptor"><input type="checkbox" id="l-ativa"> Loja aberta para pedidos pelo site</label>
+        <label for="link-loja">Link da sua loja</label>
+        <div class="linha-form"><input id="link-loja" readonly><button type="button" class="secundario" onclick="copiarLinkLoja()">Copiar</button></div>
+
+        <h3 class="subtitulo-form">Pix</h3>
+        <div class="duas-colunas">
+          <div><label for="l-pix-tipo">Tipo da chave</label><select id="l-pix-tipo"><option value="email">E-mail</option><option value="telefone">Celular</option><option value="cpf">CPF ou CNPJ</option><option value="aleatoria">Chave aleatória</option></select></div>
+          <div><label for="l-pix-chave">Chave Pix</label><input id="l-pix-chave" maxlength="80"></div>
+        </div>
+        <div class="duas-colunas">
+          <div><label for="l-pix-nome">Nome de quem recebe</label><input id="l-pix-nome" maxlength="25" placeholder="Como aparece no banco"></div>
+          <div><label for="l-pix-cidade">Cidade</label><input id="l-pix-cidade" maxlength="15" placeholder="Fortaleza"></div>
+        </div>
+        <p class="dica">Com a chave preenchida, o cliente vê o QR Code e o Pix copia e cola com o valor certo e manda o comprovante pelo WhatsApp.</p>
+
+        <h3 class="subtitulo-form">Entrega</h3>
+        <label class="interruptor"><input type="checkbox" id="l-entrega"> Faz entrega</label>
+        <div id="bloco-entrega">
+          <label>Frete por bairro</label>
+          <div id="lista-bairros"></div>
+          <button type="button" class="secundario" onclick="novoBairro()">+ Bairro</button>
+          <div class="duas-colunas">
+            <div><label for="l-frete-padrao">Frete para outros bairros</label><input id="l-frete-padrao" inputmode="decimal" placeholder="vazio = só os da lista"></div>
+            <div><label for="l-gratis">Frete grátis acima de</label><input id="l-gratis" inputmode="decimal" placeholder="vazio = nunca"></div>
+          </div>
+          <label for="l-prazo">Prazo de entrega (aparece na loja)</label><input id="l-prazo" maxlength="80" placeholder="Ex.: no mesmo dia para pedidos até 16h">
+        </div>
+        <h3 class="subtitulo-form">Retirada</h3>
+        <label class="interruptor"><input type="checkbox" id="l-retirada"> Cliente pode retirar na loja</label>
+        <label for="l-end-retirada">Endereço e horário de retirada</label><input id="l-end-retirada" maxlength="150">
+
+        <h3 class="subtitulo-form">Pagamento na entrega ou retirada</h3>
+        <label class="interruptor"><input type="checkbox" id="l-cartao"> Cartão (maquininha)</label>
+        <label class="interruptor"><input type="checkbox" id="l-dinheiro"> Dinheiro</label>
+        <div class="duas-colunas">
+          <div><label for="l-minimo">Pedido mínimo</label><input id="l-minimo" inputmode="decimal" placeholder="vazio = sem mínimo"></div>
+          <div><label for="l-mensagem">Aviso no topo da loja</label><input id="l-mensagem" maxlength="120" placeholder="Ex.: Cupom BEMVINDO 10% off"></div>
+        </div>
+
+        <h3 class="subtitulo-form">Cupons de desconto</h3>
+        <div id="lista-cupons"></div>
+        <div class="linha-cupom">
+          <input id="cp-codigo" placeholder="CÓDIGO" maxlength="30" style="text-transform:uppercase" aria-label="Código do cupom">
+          <select id="cp-tipo" aria-label="Tipo"><option value="percentual">% de desconto</option><option value="valor">R$ de desconto</option><option value="frete">Frete grátis</option></select>
+          <input id="cp-valor" inputmode="decimal" placeholder="valor" aria-label="Valor">
+          <input id="cp-minimo" inputmode="decimal" placeholder="compra mín." aria-label="Compra mínima">
+          <button type="button" onclick="novoCupom()">Criar</button>
+        </div>
+        <p class="dica">Toque no cupom para ligar ou desligar. As mudanças da loja valem ao tocar em Salvar.</p>
+      </section>
+
       <!-- ===== Atendimento ===== -->
-      <section class="cartao">
+      <section class="cartao so-servicos">
         <h2>Atendimento</h2>
         <p class="dica">Onde a clínica atende. Os serviços terão um preço para cada opção marcada.</p>
         <div id="modalidades"></div>
@@ -94,7 +148,7 @@
       </section>
 
       <!-- ===== Agendamento online ===== -->
-      <section class="cartao">
+      <section class="cartao so-servicos">
         <h2>Agendamento online</h2>
         <p class="dica">Página em que o paciente escolhe serviço, dia e horário livre e envia um pedido. Os pedidos aparecem na Agenda para você confirmar.</p>
         <label class="interruptor"><input type="checkbox" id="online_ativo"> Ativar agendamento online</label>
@@ -410,12 +464,91 @@
       sel.addEventListener("change", () => {
         preencherPalavras({ tipo: sel.value }); // palavras padrão do tipo escolhido
         mostrarModelosProntos();
+        mostrarSecoesTipo();
       });
     }
     function preencherPalavras(c) {
       const v = palavrasDoNegocio(c);
       document.querySelectorAll("[data-palavra]").forEach((el) => (el.value = v[el.dataset.palavra] || ""));
     }
+    // ---------- Loja online ----------
+    let bairros = [], cupons = [];
+    const numCampo = (id) => { const t = String(document.getElementById(id).value || "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
+    function mostrarSecoesTipo() {
+      const loja = document.getElementById("tipo-negocio").value === "loja";
+      document.getElementById("secao-loja").classList.toggle("oculto", !loja);
+      document.querySelectorAll(".so-servicos").forEach((el) => el.classList.toggle("oculto", loja));
+    }
+    async function preencherLoja(c) {
+      const l = c.loja || {};
+      document.getElementById("l-ativa").checked = !!l.ativa;
+      document.getElementById("link-loja").value = (MODO_DEMO ? location.href.replace(/[^/]*$/, "") + "loja.html" : ENDERECO_PUBLICO + "loja.html?c=" + c.apelido);
+      document.getElementById("l-pix-tipo").value = l.pix_tipo || "email";
+      document.getElementById("l-pix-chave").value = l.pix_chave || "";
+      document.getElementById("l-pix-nome").value = l.pix_nome || "";
+      document.getElementById("l-pix-cidade").value = l.pix_cidade || c.cidade || "";
+      document.getElementById("l-entrega").checked = !!l.entrega;
+      document.getElementById("l-retirada").checked = !!l.retirada;
+      document.getElementById("l-end-retirada").value = l.endereco_retirada || "";
+      document.getElementById("l-frete-padrao").value = l.frete_padrao ?? "";
+      document.getElementById("l-gratis").value = l.frete_gratis_acima || "";
+      document.getElementById("l-prazo").value = l.prazo_entrega || "";
+      document.getElementById("l-cartao").checked = l.aceita_cartao !== false;
+      document.getElementById("l-dinheiro").checked = !!l.aceita_dinheiro;
+      document.getElementById("l-minimo").value = l.pedido_minimo || "";
+      document.getElementById("l-mensagem").value = l.mensagem || "";
+      bairros = (l.bairros || []).map((b) => ({ ...b }));
+      desenharBairros();
+      if (c.tipo === "loja") { try { cupons = await listar("cupons"); } catch { cupons = []; } desenharCupons(); }
+    }
+    function desenharBairros() {
+      document.getElementById("lista-bairros").innerHTML = bairros.map((b, i) => `
+        <div class="linha-form"><input value="${escapar(b.nome)}" placeholder="Bairro" oninput="bairros[${i}].nome=this.value" aria-label="Bairro">
+          <input value="${b.valor ?? ""}" inputmode="decimal" placeholder="R$" style="max-width:90px" oninput="bairros[${i}].valor=this.value" aria-label="Frete">
+          <button type="button" class="secundario" onclick="bairros.splice(${i},1);desenharBairros()" aria-label="Remover">×</button></div>`).join("") || `<p class="dica">Nenhum bairro ainda.</p>`;
+    }
+    function novoBairro() { bairros.push({ nome: "", valor: "" }); desenharBairros(); }
+    function lerLoja() {
+      return {
+        ativa: document.getElementById("l-ativa").checked,
+        pix_tipo: document.getElementById("l-pix-tipo").value, pix_chave: document.getElementById("l-pix-chave").value.trim(),
+        pix_nome: document.getElementById("l-pix-nome").value.trim(), pix_cidade: document.getElementById("l-pix-cidade").value.trim(),
+        entrega: document.getElementById("l-entrega").checked, retirada: document.getElementById("l-retirada").checked,
+        endereco_retirada: document.getElementById("l-end-retirada").value.trim(),
+        bairros: bairros.filter((b) => String(b.nome).trim()).map((b) => ({ nome: String(b.nome).trim(), valor: parseFloat(String(b.valor).replace(",", ".")) || 0 })),
+        frete_padrao: numCampo("l-frete-padrao"), frete_gratis_acima: numCampo("l-gratis"), prazo_entrega: document.getElementById("l-prazo").value.trim(),
+        aceita_cartao: document.getElementById("l-cartao").checked, aceita_dinheiro: document.getElementById("l-dinheiro").checked,
+        pedido_minimo: numCampo("l-minimo"), mensagem: document.getElementById("l-mensagem").value.trim()
+      };
+    }
+    function desenharCupons() {
+      const tipo = { percentual: (c) => c.valor + "% off", valor: (c) => dinheiro(c.valor) + " off", frete: () => "frete grátis" };
+      document.getElementById("lista-cupons").innerHTML = cupons.map((c) => `
+        <button type="button" class="linha-cupom-item ${c.ativo === false ? "inativo" : ""}" onclick="alternarCupom('${c.id}')">
+          <strong>${escapar(c.codigo)}</strong><span>${tipo[c.tipo](c)}${Number(c.minimo) ? " · acima de " + dinheiro(c.minimo) : ""} · usado ${c.usos || 0}x</span>
+          <small>${c.ativo === false ? "desligado" : "ligado"}</small></button>`).join("") || `<p class="dica">Nenhum cupom ainda.</p>`;
+    }
+    async function novoCupom() {
+      const codigo = document.getElementById("cp-codigo").value.trim().toUpperCase().replace(/\s+/g, "");
+      const tipo = document.getElementById("cp-tipo").value, valor = numCampo("cp-valor") || 0;
+      if (!codigo) { mostrarAviso("Digite o código do cupom.", "erro"); return; }
+      if (tipo !== "frete" && !(valor > 0)) { mostrarAviso("Informe o valor do desconto.", "erro"); return; }
+      if (cupons.some((c) => c.codigo === codigo)) { mostrarAviso("Esse cupom já existe.", "erro"); return; }
+      try { await gravar("cupons", { codigo, tipo, valor, minimo: numCampo("cp-minimo") || 0, ativo: true, usos: 0 }); }
+      catch (e) { console.error(e); mostrarAviso("Erro ao criar. Rode o loja.sql no Supabase.", "erro"); return; }
+      ["cp-codigo", "cp-valor", "cp-minimo"].forEach((id) => (document.getElementById(id).value = ""));
+      cupons = await listar("cupons"); desenharCupons(); mostrarAviso("Cupom criado.");
+    }
+    async function alternarCupom(id) {
+      const c = cupons.find((x) => x.id === id);
+      await gravar("cupons", { id, ativo: c.ativo === false });
+      cupons = await listar("cupons"); desenharCupons();
+    }
+    async function copiarLinkLoja() {
+      try { await navigator.clipboard.writeText(document.getElementById("link-loja").value); mostrarAviso("Link copiado!"); }
+      catch { document.getElementById("link-loja").select(); }
+    }
+
     function mostrarModelosProntos() {
       document.getElementById("botao-modelos-prontos").classList.toggle("oculto", document.getElementById("tipo-negocio").value !== "salao");
     }
@@ -452,6 +585,8 @@
       document.getElementById("tipo-negocio").value = TIPOS_NEGOCIO[c.tipo] ? c.tipo : "clinica";
       preencherPalavras(c);
       mostrarModelosProntos();
+      mostrarSecoesTipo();
+      preencherLoja(c);
       const fiscal = c.fiscal || {};
       document.getElementById("f-emissor").value = fiscal.emissor || "";
       document.getElementById("f-regime").value = fiscal.regime || "";
@@ -517,7 +652,8 @@
 
     async function salvar() {
       if (!rascunho.nome) { mostrarAviso("Preencha o nome da clínica.", "erro"); return; }
-      if (!rascunho.modalidades?.length) { mostrarAviso("Marque pelo menos um tipo de atendimento.", "erro"); return; }
+      const ehLoja = document.getElementById("tipo-negocio").value === "loja";
+      if (!ehLoja && !rascunho.modalidades?.length) { mostrarAviso("Marque pelo menos um tipo de atendimento.", "erro"); return; }
       const botao = document.getElementById("botao-salvar");
       botao.disabled = true;
       // Só os campos editáveis vão para o banco
@@ -544,6 +680,7 @@
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
       dados.online_dias = Number(document.getElementById("online_dias").value);
       dados.tipo = document.getElementById("tipo-negocio").value;
+      if (dados.tipo === "loja") dados.loja = lerLoja();
       dados.vocabulario = lerPalavras();
       clinica.tipoAnterior = clinica.tipo || "clinica";
       const palavrasMudaram = dados.tipo !== (clinica.tipo || "clinica") ||

@@ -10,9 +10,9 @@
   <meta property="og:description" content="Agenda, clientes, pacotes, financeiro e agendamento online com a sua marca.">
   <meta property="og:image" content="https://jpsistemas.vercel.app/print-inicio.jpg">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=34">
-  <script src="config.js?v=34"></script>
-  <script src="comum.js?v=34"></script>
+  <link rel="stylesheet" href="estilo.css?v=36">
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
   <style>
     /* ===== Página de vendas: preços e textos ficam aqui e no topo do script ===== */
     body { background: #F4F5F7; }
@@ -85,11 +85,12 @@
       </nav>
       <div class="v-hero-grade">
         <div>
-          <h1>Sua agenda, seus clientes e seu financeiro <span>num só app</span>.</h1>
-          <p>Para clínicas, estética, salões e barbearias. Com a sua logo e as suas cores, agendamento online pelo link e tudo funcionando no celular.</p>
+          <h1>Seu negócio organizado e vendendo <span>pelo celular</span>.</h1>
+          <p>Para clínicas, estética, salões, barbearias e lojas. Agenda com agendamento online ou loja virtual com Pix, sempre com a sua logo e as suas cores.</p>
           <div class="v-botoes">
             <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
             <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
+            <a class="v-botao claro" href="index.html?demo=loja">Testar como loja</a>
             <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
           </div>
         </div>
@@ -102,7 +103,7 @@
     <div class="v-wrap">
       <h2>Feito para quem atende com hora marcada</h2>
       <p class="v-sub">As telas usam as palavras do seu negócio: paciente ou cliente, clínica ou salão.</p>
-      <div class="v-chips"><span>Fisioterapia</span><span>Estética</span><span>Consultórios</span><span>Atendimento a domicílio</span><span>Salões de beleza</span><span>Barbearias</span><span>Esmalterias</span><span>Estúdios</span></div>
+      <div class="v-chips"><span>Fisioterapia</span><span>Estética</span><span>Consultórios</span><span>Atendimento a domicílio</span><span>Salões de beleza</span><span>Barbearias</span><span>Esmalterias</span><span>Lojas de suplementos</span><span>Lojas de cosméticos</span></div>
     </div>
   </section>
 
@@ -111,6 +112,19 @@
       <h2>O que o sistema faz</h2>
       <p class="v-sub">Tudo o que o dia a dia pede, sem planilha e sem caderno.</p>
       <div class="v-grade" id="recursos"></div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>Para lojas: a sua loja virtual</h2>
+      <p class="v-sub">Vitrine com fotos e variações, carrinho, Pix com QR Code e entrega ou retirada. Sem taxa por venda.</p>
+      <div class="v-grade">
+        <div class="v-card"><div class="v-ic">loja</div><h3>Vitrine com a sua marca</h3><p>Produtos com fotos, sabores, tamanhos e cores, promoções, busca e categorias.</p></div>
+        <div class="v-card"><div class="v-ic">financeiro</div><h3>Pix sem taxa</h3><p>O cliente paga com QR Code ou copia e cola e manda o comprovante. Cartão e dinheiro na entrega ou retirada.</p></div>
+        <div class="v-card"><div class="v-ic">sacola</div><h3>Pedidos e estoque</h3><p>Aviso de pedido novo, frete por bairro, cupons e estoque que baixa sozinho a cada venda.</p></div>
+      </div>
+      <div class="v-botoes" style="margin-top:16px"><a class="v-botao azul" href="index.html?demo=loja">Testar a loja de demonstração</a></div>
     </div>
   </section>
 
@@ -152,6 +166,7 @@
       <div class="v-botoes">
         <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
         <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
+        <a class="v-botao claro" href="index.html?demo=loja">Testar como loja</a>
         <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
       </div>
       <div data-rodape style="margin-top:30px"></div>
@@ -177,6 +192,7 @@
       ["servicos", "A sua marca", "Logo, cores, fontes e as palavras do seu negócio em todas as telas e documentos."],
       ["admin", "Dados protegidos", "Cada empresa vê só os próprios dados, com cópia de segurança e regras da LGPD."]
     ];
+    document.querySelectorAll(".v-ic").forEach((el) => { if (ICONES[el.textContent]) el.innerHTML = icone(el.textContent); });
     document.getElementById("recursos").innerHTML = RECURSOS.map(([ic, t, d]) =>
       `<div class="v-card"><div class="v-ic">${icone(ic)}</div><h3>${t}</h3><p>${d}</p></div>`).join("");
     document.getElementById("precos").innerHTML = PRECOS.map((p) => `

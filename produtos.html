@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Produtos</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=36">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Produtos</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="resumo-dia" id="resumo-estoque"></div>
+    <div class="filtros-produtos">
+      <input id="busca" type="search" placeholder="Buscar por nome ou marca">
+      <select id="filtro"><option value="ativos">Ativos</option><option value="baixo">Estoque baixo</option><option value="esgotados">Esgotados</option><option value="inativos">Desativados</option><option value="todos">Todos</option></select>
+    </div>
+    <div id="lista"></div>
+    <div data-rodape></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" class="secundario" onclick="abrirCategorias()">Categorias</button>
+    <button type="button" onclick="abrirProduto()">+ Novo produto</button>
+  </div>
+
+  <!-- Produto -->
+  <div class="janela oculto" id="janela-produto">
+    <form class="cartao janela-caixa" id="form-produto" autocomplete="off">
+      <h2 id="titulo-form">Novo produto</h2>
+      <label>Fotos (até 5; a primeira aparece na vitrine)</label>
+      <div class="fotos-form" id="fotos-form"></div>
+      <input type="file" id="arquivo-foto" accept="image/*" multiple class="oculto">
+      <label for="f-nome">Nome *</label><input id="f-nome" required maxlength="120" placeholder="Ex.: Whey Protein 900 g">
+      <div class="duas-colunas">
+        <div><label for="f-marca">Marca</label><input id="f-marca" maxlength="60"></div>
+        <div><label for="f-categoria">Categoria</label><select id="f-categoria"></select></div>
+      </div>
+      <label for="f-descricao">Descrição</label><textarea id="f-descricao" rows="3" maxlength="1500" placeholder="Para que serve, modo de uso, tamanho..."></textarea>
+      <div class="duas-colunas">
+        <div><label for="f-preco">Preço *</label><input id="f-preco" inputmode="decimal" required placeholder="0,00"></div>
+        <div><label for="f-promo">Preço promocional</label><input id="f-promo" inputmode="decimal" placeholder="vazio = sem promoção"></div>
+      </div>
+      <label class="interruptor"><input type="checkbox" id="f-destaque"> Mostrar em Destaques</label>
+      <label class="interruptor"><input type="checkbox" id="f-controla" checked> Controlar estoque</label>
+
+      <h3 class="subtitulo-form">Variações (sabor, tamanho, cor...)</h3>
+      <p class="dica">Sem variações, o estoque é do produto. Com variações, cada uma tem o próprio estoque e, se quiser, o próprio preço.</p>
+      <div id="variantes"></div>
+      <button type="button" class="secundario" onclick="novaVariante()">+ Adicionar variação</button>
+      <div id="bloco-estoque" class="duas-colunas">
+        <div><label for="f-estoque">Estoque</label><input id="f-estoque" type="number" min="0" step="1" value="0"></div>
+        <div><label for="f-minimo">Avisar quando chegar em</label><input id="f-minimo" type="number" min="0" step="1" value="3"></div>
+      </div>
+      <label class="interruptor"><input type="checkbox" id="f-ativo" checked> Produto ativo (aparece na loja)</label>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button></div>
+    </form>
+  </div>
+
+  <!-- Categorias -->
+  <div class="janela oculto" id="janela-categorias">
+    <div class="cartao janela-caixa">
+      <h2>Categorias</h2>
+      <div id="lista-categorias"></div>
+      <form id="form-categoria" class="linha-form"><input id="nova-categoria" placeholder="Nova categoria" maxlength="40" required><button type="submit">Adicionar</button></form>
+      <div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button></div>
+    </div>
+  </div>
+
+  <script>
+    let usuario, clinica, produtos = [], variantes = [], categorias = [], editando = null, fotos = [], linhasVar = [];
+    const num = (v) => { const n = parseFloat(String(v ?? "").replace(/\./g, "").replace(",", ".")); return isNaN(n) ? null : n; };
+    const numSimples = (v) => { const t = String(v ?? "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+      const novo = new URLSearchParams(location.search).get("novo");
+      if (novo) abrirProduto();
+    }
+    async function recarregar() {
+      [produtos, variantes, categorias] = await Promise.all([listar("produtos"), listar("produto_variantes"), listar("categorias_produto")]);
+      categorias.sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome, "pt-BR"));
+      desenhar();
+    }
+    const varsDe = (p) => variantes.filter((v) => v.produto_id === p.id && v.ativo !== false);
+    const estoqueTotal = (p) => p.controla_estoque === false ? null : varsDe(p).length ? varsDe(p).reduce((s, v) => s + v.estoque, 0) : p.estoque;
+    const baixo = (p) => p.controla_estoque !== false && (varsDe(p).length ? varsDe(p).some((v) => v.estoque <= (p.estoque_minimo ?? 3)) : p.estoque <= (p.estoque_minimo ?? 3));
+    const esgotado = (p) => p.controla_estoque !== false && estoqueTotal(p) <= 0;
+
+    function desenhar() {
+      const ativos = produtos.filter((p) => p.ativo !== false);
+      document.getElementById("resumo-estoque").innerHTML = `
+        <div class="resumo-item"><strong>${ativos.length}</strong><small>produtos ativos</small></div>
+        <button type="button" class="resumo-item" onclick="filtroPara('baixo')"><strong>${ativos.filter((p) => baixo(p) && !esgotado(p)).length}</strong><small>estoque baixo</small></button>
+        <button type="button" class="resumo-item" onclick="filtroPara('esgotados')"><strong>${ativos.filter(esgotado).length}</strong><small>esgotados</small></button>`;
+      const busca = document.getElementById("busca").value.trim().toLowerCase(), f = document.getElementById("filtro").value;
+      const lista = produtos.filter((p) => (f === "todos" || (f === "inativos" ? p.ativo === false : p.ativo !== false &&
+          (f === "ativos" || (f === "baixo" ? baixo(p) && !esgotado(p) : esgotado(p))))) &&
+        (!busca || (p.nome + " " + (p.marca || "")).toLowerCase().includes(busca)))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
+        const est = estoqueTotal(p), vs = varsDe(p);
+        return `<button type="button" class="linha-produto ${p.ativo === false ? "inativo" : ""}" onclick="abrirProduto('${p.id}')">
+          <span class="mini-foto">${p.fotos?.[0] ? `<img src="${p.fotos[0]}" alt="">` : escapar(iniciais(p.nome))}</span>
+          <span class="item-info"><strong>${escapar(p.nome)}</strong>
+            <small>${escapar(categorias.find((k) => k.id === p.categoria_id)?.nome || "Sem categoria")}${vs.length ? " · " + vs.length + " variações" : ""}</small></span>
+          <span class="lado-produto">
+            <strong>${p.preco_promocional != null ? `<s>${dinheiro(p.preco)}</s> ` + dinheiro(p.preco_promocional) : dinheiro(p.preco)}</strong>
+            ${est === null ? '<small class="chip-estoque">sem controle</small>' : `<small class="chip-estoque ${esgotado(p) ? "zerado" : baixo(p) ? "baixo" : ""}">${esgotado(p) ? "esgotado" : est + " em estoque"}</small>`}
+          </span></button>`;
+      }).join("") : `<p class="vazio">Nenhum produto aqui. Toque em "+ Novo produto".</p>`;
+    }
+    function filtroPara(f) { document.getElementById("filtro").value = f; desenhar(); }
+    document.getElementById("busca").addEventListener("input", desenhar);
+    document.getElementById("filtro").addEventListener("change", desenhar);
+
+    // ---------- Formulário ----------
+    function abrirProduto(id) {
+      editando = id ? produtos.find((p) => p.id === id) : null;
+      const p = editando || { controla_estoque: true, ativo: true, estoque: 0, estoque_minimo: 3, fotos: [] };
+      document.getElementById("titulo-form").textContent = editando ? "Editar produto" : "Novo produto";
+      document.getElementById("f-categoria").innerHTML = `<option value="">Sem categoria</option>` + categorias.map((k) => `<option value="${k.id}">${escapar(k.nome)}</option>`).join("");
+      document.getElementById("f-nome").value = p.nome || "";
+      document.getElementById("f-marca").value = p.marca || "";
+      document.getElementById("f-categoria").value = p.categoria_id || "";
+      document.getElementById("f-descricao").value = p.descricao || "";
+      document.getElementById("f-preco").value = p.preco != null ? Number(p.preco).toFixed(2).replace(".", ",") : "";
+      document.getElementById("f-promo").value = p.preco_promocional != null ? Number(p.preco_promocional).toFixed(2).replace(".", ",") : "";
+      document.getElementById("f-destaque").checked = !!p.destaque;
+      document.getElementById("f-controla").checked = p.controla_estoque !== false;
+      document.getElementById("f-ativo").checked = p.ativo !== false;
+      document.getElementById("f-estoque").value = p.estoque ?? 0;
+      document.getElementById("f-minimo").value = p.estoque_minimo ?? 3;
+      fotos = [...(p.fotos || [])];
+      linhasVar = editando ? variantes.filter((v) => v.produto_id === p.id).map((v) => ({ ...v })) : [];
+      desenharFotos(); desenharVariantes();
+      document.getElementById("janela-produto").classList.remove("oculto");
+    }
+    function desenharFotos() {
+      document.getElementById("fotos-form").innerHTML = fotos.map((f, i) =>
+        `<div class="foto-form"><img src="${f}" alt=""><button type="button" onclick="tirarFoto(${i})" aria-label="Remover">×</button>${i ? `<button type="button" class="capa" onclick="fotoCapa(${i})">capa</button>` : ""}</div>`).join("") +
+        (fotos.length < 5 ? `<button type="button" class="foto-mais" onclick="document.getElementById('arquivo-foto').click()">+ Foto</button>` : "");
+    }
+    function tirarFoto(i) { fotos.splice(i, 1); desenharFotos(); }
+    function fotoCapa(i) { fotos.unshift(...fotos.splice(i, 1)); desenharFotos(); }
+    document.getElementById("arquivo-foto").addEventListener("change", async (e) => {
+      const arquivos = [...e.target.files].slice(0, 5 - fotos.length);
+      e.target.value = "";
+      for (const a of arquivos) {
+        try { mostrarAviso("Enviando foto..."); fotos.push(await enviarFotoProduto(a)); desenharFotos(); }
+        catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto. Rode o loja.sql no Supabase.", "erro"); }
+      }
+    });
+    function desenharVariantes() {
+      const ativas = linhasVar.filter((v) => v.ativo !== false);
+      document.getElementById("variantes").innerHTML = linhasVar.map((v, i) => v.ativo === false ? "" : `
+        <div class="linha-variante">
+          <input value="${escapar(v.nome || "")}" placeholder="Ex.: Chocolate" oninput="linhasVar[${i}].nome=this.value" aria-label="Nome da variação">
+          <input value="${v.preco != null ? String(v.preco).replace(".", ",") : ""}" inputmode="decimal" placeholder="preço" oninput="linhasVar[${i}].preco=this.value" aria-label="Preço da variação">
+          <input type="number" min="0" step="1" value="${v.estoque ?? 0}" oninput="linhasVar[${i}].estoque=this.value" aria-label="Estoque da variação">
+          <button type="button" class="secundario" onclick="tirarVariante(${i})" aria-label="Remover">×</button>
+        </div>`).join("") + (ativas.length ? `<p class="dica legenda-variante">nome · preço (vazio = do produto) · estoque</p>` : "");
+      document.getElementById("bloco-estoque").querySelector("div").classList.toggle("oculto", ativas.length > 0);
+    }
+    function novaVariante() { linhasVar.push({ nome: "", preco: null, estoque: 0, ativo: true }); desenharVariantes(); }
+    function tirarVariante(i) { if (linhasVar[i].id) linhasVar[i].ativo = false; else linhasVar.splice(i, 1); desenharVariantes(); }
+
+    document.getElementById("form-produto").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const preco = numSimples(document.getElementById("f-preco").value), promo = numSimples(document.getElementById("f-promo").value);
+      if (preco === null || preco < 0) { mostrarAviso("Informe o preço.", "erro"); return; }
+      if (promo !== null && promo >= preco) { mostrarAviso("O preço promocional precisa ser menor que o preço.", "erro"); return; }
+      if (linhasVar.some((v) => v.ativo !== false && !String(v.nome || "").trim())) { mostrarAviso("Dê um nome a cada variação.", "erro"); return; }
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      try {
+        const salvo = await gravar("produtos", {
+          ...(editando ? { id: editando.id } : {}),
+          nome: document.getElementById("f-nome").value.trim(), marca: document.getElementById("f-marca").value.trim() || null,
+          categoria_id: document.getElementById("f-categoria").value || null, descricao: document.getElementById("f-descricao").value.trim() || null,
+          preco, preco_promocional: promo, fotos, destaque: document.getElementById("f-destaque").checked,
+          controla_estoque: document.getElementById("f-controla").checked, ativo: document.getElementById("f-ativo").checked,
+          estoque: parseInt(document.getElementById("f-estoque").value, 10) || 0,
+          estoque_minimo: parseInt(document.getElementById("f-minimo").value, 10) || 0 });
+        let ordem = 0;
+        for (const v of linhasVar) {
+          if (!v.id && v.ativo === false) continue;
+          await gravar("produto_variantes", { ...(v.id ? { id: v.id } : {}), produto_id: salvo.id, nome: String(v.nome).trim(),
+            preco: numSimples(v.preco), estoque: parseInt(v.estoque, 10) || 0, ativo: v.ativo !== false, ordem: ordem++ });
+        }
+        fecharJanelas(); mostrarAviso("Produto salvo."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Rode o loja.sql no Supabase.", "erro"); }
+      botao.disabled = false;
+    });
+
+    // ---------- Categorias ----------
+    function abrirCategorias() { desenharCategorias(); document.getElementById("janela-categorias").classList.remove("oculto"); }
+    function desenharCategorias() {
+      document.getElementById("lista-categorias").innerHTML = categorias.length ? categorias.map((k) => `
+        <div class="linha-form"><input value="${escapar(k.nome)}" onchange="renomear('${k.id}', this.value)" aria-label="Nome da categoria">
+          <small class="dica">${produtos.filter((p) => p.categoria_id === k.id).length} produto(s)</small></div>`).join("")
+        : `<p class="dica">Nenhuma categoria ainda.</p>`;
+    }
+    async function renomear(id, nome) { if (!nome.trim()) return; await gravar("categorias_produto", { id, nome: nome.trim() }); await recarregar(); mostrarAviso("Categoria renomeada."); }
+    document.getElementById("form-categoria").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("nova-categoria").value.trim();
+      await gravar("categorias_produto", { nome, ordem: categorias.length + 1 });
+      document.getElementById("nova-categoria").value = "";
+      await recarregar(); desenharCategorias();
+    });
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>

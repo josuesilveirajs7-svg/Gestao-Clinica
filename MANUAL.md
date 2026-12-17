@@ -15,6 +15,10 @@
 | `termos.html` | Termos do paciente: assinatura com o dedo, revogação da imagem, modelos de termo |
 | `termo.html` | Termo assinado para imprimir ou salvar em PDF |
 | `admin.html` | Painel do administrador: empresas clientes, tipo de negócio, módulos, pausar, entrar para suporte |
+| `loja.html` | Vitrine pública da loja: produtos, carrinho, Pix com QR, acompanhar pedido (`loja.html?c=apelido`) |
+| `produtos.html` | Produtos, fotos, variações, preços, estoque e categorias |
+| `pedidos.html` | Pedidos da loja: confirmar, Pix recebido, saiu/pronto, entregue, cancelar (estoque volta), imprimir |
+| `loja.sql` | Tabelas e funções da loja online |
 | `conheca.html` | Página de vendas: recursos, prints, preços (no topo do script) e botões da demonstração |
 | `nova-senha.html` | Criar nova senha pelo link do e-mail "Esqueci minha senha" |
 | `termos-uso.html` | Termos de uso e política de privacidade (página pública). Mudou o texto? Troque `TERMOS_VERSAO` no comum.js e a dona aceita de novo |
@@ -129,3 +133,13 @@ Hoje o envio é em um toque (abre o WhatsApp com a mensagem pronta). Para enviar
 ## Página de vendas
 - `https://jpsistemas.vercel.app/conheca.html`
 - Preços: edite a lista `PRECOS` no fim do conheca.html. WhatsApp: preencha `WHATSAPP_JP` no comum.js.
+
+## Vender a JP Loja (lojas de suplementos, cosméticos...)
+1. Uma vez só: rode `loja.sql` no Supabase (ou `tudo.sql`).
+2. Painel do administrador → + Nova empresa → Tipo de negócio **Loja (venda de produtos)**.
+3. Entre na empresa → Configurações: logo, cores e a parte **Loja online** (Pix, entrega, bairros e frete, retirada, cartão/dinheiro, pedido mínimo, cupons). Marque "Loja aberta" e salve.
+4. Produtos → cadastre com fotos, preço, promoção, variações (sabor, tamanho, cor) e estoque.
+5. Equipe → convide a dona. Divulgue o link `jpsistemas.vercel.app/loja.html?c=apelido`.
+- Pix: o cliente paga pelo QR ou copia e cola e manda o comprovante no WhatsApp; a loja toca em "Pix recebido".
+- Cartão e dinheiro: pagos na entrega ou na retirada; ao marcar "entregue", o pedido fica pago.
+- Cancelar um pedido devolve o estoque. Demonstração: `jpsistemas.vercel.app/?demo=loja`.

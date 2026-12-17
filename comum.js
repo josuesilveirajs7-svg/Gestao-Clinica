@@ -17,7 +17,7 @@ const ENDERECO_PUBLICO = "https://jpsistemas.vercel.app/";
   const d = new URLSearchParams(location.search).get("demo");
   if (!d) return;
   Object.keys(localStorage).filter((k) => k.startsWith("demo_") || k.startsWith("pedidos_vistos_demo")).forEach((k) => localStorage.removeItem(k));
-  localStorage.setItem("modo_demo", d === "salao" ? "salao" : "clinica");
+  localStorage.setItem("modo_demo", ["salao", "loja"].includes(d) ? d : "clinica");
   localStorage.setItem("demo_perfil", "dono");
 })();
 const DEMO_LINK = localStorage.getItem("modo_demo");
@@ -68,7 +68,20 @@ const SALAO_DEMO = {
   horarios: { 2: ["09:00", "19:00"], 3: ["09:00", "19:00"], 4: ["09:00", "19:00"], 5: ["09:00", "20:00"], 6: ["08:00", "18:00"] },
   intervalo_min: 0
 };
-const EMPRESA_DEMO = () => (DEMO_LINK === "salao" ? SALAO_DEMO : CLINICA_DEMO);
+const LOJA_DEMO = {
+  ...CLINICA_DEMO, tipo: "loja",
+  nome: "Forte Suplementos", apelido: "forte-suplementos", slogan: "Suplementos originais com entrega rápida em Fortaleza",
+  cor_primaria: "#2E7D32", cor_secundaria: "#14231A", cor_clara: "#DCEFD8", cor_fundo: "#F5F7F4",
+  cor_texto: "#14231A", cor_destaque: "#F2A93B", cor_destaque2: "#F7D38A",
+  fonte_titulo: "Poppins", fonte_texto: "Inter", instagram: "@fortesuplementos.exemplo", registro: "", responsavel: "Rafa Costa",
+  modalidades: ["clinica"],
+  loja: { ativa: true, pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Forte Suplementos", pix_cidade: "Fortaleza",
+    entrega: true, retirada: true, endereco_retirada: "Av. Exemplo, 1000 – Aldeota (seg a sáb, 9h às 19h)",
+    bairros: [{ nome: "Aldeota", valor: 8 }, { nome: "Meireles", valor: 8 }, { nome: "Cocó", valor: 10 }, { nome: "Fátima", valor: 10 }, { nome: "Messejana", valor: 15 }],
+    frete_padrao: 18, frete_gratis_acima: 250, pedido_minimo: 30, aceita_cartao: true, aceita_dinheiro: true,
+    prazo_entrega: "no mesmo dia para pedidos até 16h", mensagem: "Cupom BEMVINDO: 10% na primeira compra" }
+};
+const EMPRESA_DEMO = () => (DEMO_LINK === "salao" ? SALAO_DEMO : DEMO_LINK === "loja" ? LOJA_DEMO : CLINICA_DEMO);
 
 // Marca da JP Sistemas: aparece no login, antes de saber de qual empresa é a pessoa
 const MARCA_JP = {
@@ -417,12 +430,76 @@ const DEMO_SALAO = {
   ]
 };
 
+// Foto ilustrativa para os produtos da demonstração (desenho simples, sem marca real)
+function fotoDemo(rotulo, cor, forma = "pote") {
+  const corpo = forma === "frasco"
+    ? `<rect x="150" y="70" width="100" height="40" rx="10" fill="#2b2b2b"/><rect x="120" y="105" width="160" height="230" rx="34" fill="${cor}"/>`
+    : forma === "barra"
+    ? `<rect x="70" y="150" width="260" height="110" rx="22" fill="${cor}"/>`
+    : forma === "garrafa"
+    ? `<rect x="165" y="60" width="70" height="40" rx="10" fill="#2b2b2b"/><path d="M140 110h120l10 220a10 10 0 0 1-10 10H140a10 10 0 0 1-10-10z" fill="${cor}"/>`
+    : `<rect x="110" y="70" width="180" height="46" rx="12" fill="#2b2b2b"/><rect x="95" y="110" width="210" height="230" rx="30" fill="${cor}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#f1f3f0"/>${corpo}
+    <rect x="125" y="${forma === "barra" ? 182 : 185}" width="150" height="${forma === "barra" ? 46 : 70}" rx="8" fill="#fff" opacity=".92"/>
+    <text x="200" y="${forma === "barra" ? 212 : 228}" font-family="Arial" font-weight="700" font-size="${rotulo.length > 9 ? 20 : 26}" text-anchor="middle" fill="#222">${rotulo}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+// Dados fictícios da loja (calculados na hora para as fotos)
+function DEMO_LOJA() {
+  return {
+    categorias_produto: [{ id: "k1", nome: "Proteínas", ordem: 1 }, { id: "k2", nome: "Creatina", ordem: 2 }, { id: "k3", nome: "Pré-treino", ordem: 3 },
+      { id: "k4", nome: "Vitaminas", ordem: 4 }, { id: "k5", nome: "Acessórios", ordem: 5 }],
+    produtos: [
+      { id: "x1", categoria_id: "k1", nome: "Whey Protein 900 g", marca: "Marca Exemplo", preco: 149.9, preco_promocional: 129.9, fotos: [fotoDemo("WHEY", "#2E7D32")],
+        descricao: "Proteína concentrada do soro do leite. 24 g de proteína por dose.\nModo de uso: 1 dosador em 200 ml de água ou leite.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: true, ativo: true },
+      { id: "x2", categoria_id: "k2", nome: "Creatina 300 g", marca: "Marca Exemplo", preco: 99.9, preco_promocional: null, fotos: [fotoDemo("CREATINA", "#1f4e79")],
+        descricao: "Creatina monohidratada pura. 3 g por dia.", controla_estoque: true, estoque: 12, estoque_minimo: 3, destaque: true, ativo: true },
+      { id: "x3", categoria_id: "k3", nome: "Pré-treino 300 g", marca: "Marca Exemplo", preco: 119.9, preco_promocional: null, fotos: [fotoDemo("PRÉ", "#b23a48")],
+        descricao: "Energia e foco para o treino.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x4", categoria_id: "k1", nome: "Barra de proteína – caixa 12 un", marca: "Marca Exemplo", preco: 89.9, preco_promocional: 79.9, fotos: [fotoDemo("BARRA", "#8d5a2b", "barra")],
+        descricao: "12 barras de 45 g. Sabor chocolate.", controla_estoque: true, estoque: 2, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x5", categoria_id: "k4", nome: "Multivitamínico 60 cápsulas", marca: "Marca Exemplo", preco: 49.9, preco_promocional: null, fotos: [fotoDemo("MULTI", "#e08e0b", "frasco")],
+        descricao: "Vitaminas e minerais. 1 cápsula por dia.", controla_estoque: true, estoque: 20, estoque_minimo: 5, destaque: false, ativo: true },
+      { id: "x6", categoria_id: "k4", nome: "Ômega 3 – 120 cápsulas", marca: "Marca Exemplo", preco: 69.9, preco_promocional: null, fotos: [fotoDemo("ÔMEGA 3", "#c9a227", "frasco")],
+        descricao: "1 g por cápsula.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x7", categoria_id: "k5", nome: "Coqueteleira 600 ml", marca: "", preco: 29.9, preco_promocional: null, fotos: [fotoDemo("SHAKE", "#455a64", "garrafa")],
+        descricao: "Com mola misturadora.", controla_estoque: true, estoque: 15, estoque_minimo: 3, destaque: false, ativo: true }
+    ],
+    produto_variantes: [
+      { id: "v1", produto_id: "x1", nome: "Chocolate", preco: null, estoque: 8, ativo: true, ordem: 1 },
+      { id: "v2", produto_id: "x1", nome: "Baunilha", preco: null, estoque: 3, ativo: true, ordem: 2 },
+      { id: "v3", produto_id: "x1", nome: "Morango", preco: null, estoque: 0, ativo: true, ordem: 3 },
+      { id: "v4", produto_id: "x3", nome: "Frutas vermelhas", preco: null, estoque: 5, ativo: true, ordem: 1 },
+      { id: "v5", produto_id: "x3", nome: "Limão", preco: null, estoque: 4, ativo: true, ordem: 2 }
+    ],
+    cupons: [{ id: "cp1", codigo: "BEMVINDO", tipo: "percentual", valor: 10, minimo: 0, validade: null, usos_max: null, usos: 0, ativo: true }],
+    pacientes: [
+      { id: "p1", nome: "Lucas Andrade Exemplo", telefone: "(85) 90000-0021", bairro: "Aldeota", cidade: "Fortaleza", origem: "Loja online", ativo: true },
+      { id: "p2", nome: "Marina Souza Exemplo", telefone: "(85) 90000-0022", bairro: "Meireles", cidade: "Fortaleza", origem: "Instagram", ativo: true }
+    ],
+    pedidos: [
+      { id: "pd1", numero: 1, paciente_id: "p1", cliente_nome: "Lucas Andrade Exemplo", cliente_telefone: "(85) 90000-0021", entrega: "entrega",
+        endereco: "Rua Exemplo, 200, apto 101", bairro: "Aldeota", frete: 8, subtotal: 229.8, desconto: 0, total: 237.8, pagamento: "pix",
+        pago: true, status: "separando", origem: "site", criado_em: new Date(Date.now() - 3 * 3600e3).toISOString() },
+      { id: "pd2", numero: 2, paciente_id: "p2", cliente_nome: "Marina Souza Exemplo", cliente_telefone: "(85) 90000-0022", entrega: "retirada",
+        frete: 0, subtotal: 99.9, desconto: 0, total: 99.9, pagamento: "cartao", pago: false, status: "novo", origem: "site",
+        criado_em: new Date(Date.now() - 40 * 60e3).toISOString() }
+    ],
+    pedido_itens: [
+      { id: "i1", pedido_id: "pd1", produto_id: "x1", variante_id: "v1", nome: "Whey Protein 900 g", variante: "Chocolate", quantidade: 1, preco_unit: 129.9, total: 129.9 },
+      { id: "i2", pedido_id: "pd1", produto_id: "x2", variante_id: null, nome: "Creatina 300 g", variante: null, quantidade: 1, preco_unit: 99.9, total: 99.9 },
+      { id: "i3", pedido_id: "pd2", produto_id: "x2", variante_id: null, nome: "Creatina 300 g", variante: null, quantidade: 1, preco_unit: 99.9, total: 99.9 }
+    ],
+    agendamentos: [], pacotes: [], pacotes_paciente: [], pagamentos: []
+  };
+}
+
 // Lista os registros de uma tabela da clínica do usuário.
 // periodo (opcional): { campo: "data", de: "2026-12-01", ate: "2026-12-31" }
 async function listar(tabela, periodo) {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_" + tabela);
-    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_DADOS;
+    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_LINK === "loja" ? { ...DEMO_DADOS, ...DEMO_LOJA() } : DEMO_DADOS;
     let lista = salvo ? JSON.parse(salvo) : structuredClone(base[tabela] || []);
     if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
     return lista;
@@ -597,6 +674,17 @@ async function comprimirImagem(arquivo, limite = 1600, qualidade = 0.82) {
   }
 }
 
+// Foto de produto da loja: pasta pública (aparece na vitrine). Devolve o link.
+async function enviarFotoProduto(arquivo) {
+  const leve = await comprimirImagem(arquivo, 1200, 0.85);
+  if (MODO_DEMO) return await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(leve); });
+  const u = await usuarioAtual();
+  const caminho = `${u.clinica_id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+  const { error } = await banco.storage.from("produtos").upload(caminho, leve, { contentType: "image/jpeg" });
+  if (error) throw error;
+  return banco.storage.from("produtos").getPublicUrl(caminho).data.publicUrl;
+}
+
 // Link temporário (1 hora) para ver uma foto privada
 async function linkFoto(caminho) {
   if (MODO_DEMO || caminho.startsWith("data:")) return caminho;
@@ -638,7 +726,7 @@ const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta"
 async function gravar(tabela, registro) {
   if (MODO_DEMO) {
     const lista = await listar(tabela);
-    if (!registro.id) registro.id = "d" + Date.now();
+    if (!registro.id) registro.id = "d" + Date.now() + Math.random().toString(36).slice(2, 7);
     const i = lista.findIndex((r) => r.id === registro.id);
     if (i >= 0) lista[i] = { ...lista[i], ...registro }; else lista.push(registro);
     localStorage.setItem("demo_" + tabela, JSON.stringify(lista));
@@ -689,9 +777,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let faixa = document.getElementById("faixa-demo");
     if (!faixa) { faixa = document.createElement("div"); faixa.id = "faixa-demo"; document.body.prepend(faixa); }
     faixa.className = "faixa-demo";
-    faixa.innerHTML = /agendar\.html$/.test(location.pathname)
-      ? `Esta é a página que seu cliente vê para agendar · <a href="index.html">Voltar ao sistema</a>`
-      : `Demonstração com dados fictícios · <a href="agendar.html">Ver página de agendamento</a> · <a href="#" onclick="sair();return false">Sair</a>`;
+    const loja = DEMO_LINK === "loja";
+    faixa.innerHTML = /(agendar|loja)\.html$/.test(location.pathname)
+      ? `Esta é a página que seu cliente vê${loja ? "" : " para agendar"} · <a href="index.html">Voltar ao sistema</a>`
+      : `Demonstração com dados fictícios · <a href="${loja ? "loja.html" : "agendar.html"}">${loja ? "Ver a loja online" : "Ver página de agendamento"}</a> · <a href="#" onclick="sair();return false">Sair</a>`;
   }
   document.querySelectorAll("[data-rodape]").forEach((el) => {
     el.className = "rodape-dev";
@@ -721,6 +810,8 @@ const TIPOS_NEGOCIO = {
   salao:    { nome: "Salão de beleza, barbearia ou esmalteria", palavras: { cliente: "cliente", clientes: "clientes",
               ficha: "ficha", prontuario: "histórico", anamnese: "entrevista", evolucao: "anotação",
               plano: "plano de cuidados", negocio: "salão", genero: "o" } },
+  loja:     { nome: "Loja (venda de produtos)", palavras: { cliente: "cliente", clientes: "clientes",
+              negocio: "loja", genero: "a" } },
   outro:    { nome: "Outro tipo de negócio", palavras: { cliente: "cliente", clientes: "clientes",
               ficha: "ficha de atendimento", prontuario: "histórico", anamnese: "entrevista", evolucao: "anotação",
               plano: "plano de atendimento", negocio: "empresa", genero: "a" } }
@@ -835,20 +926,25 @@ const ICONES = {
   admin: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  sacola: '<path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  etiqueta: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  loja: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9v11h16V9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/>',
   sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>'
 };
 const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
 
 const MENU = [
   { href: "index.html", nome: "Início", icone: "inicio" },
-  { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", dica: "Atendimentos do dia e da semana" },
+  { href: "pedidos.html", nome: "Pedidos", icone: "sacola", tipos: ["loja"], dica: "Pedidos da loja online" },
+  { href: "produtos.html", nome: "Produtos", icone: "etiqueta", tipos: ["loja"], dica: "Catálogo, preços e estoque" },
+  { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", semLoja: true, dica: "Atendimentos do dia e da semana" },
   { href: "pacientes.html", nome: "Pacientes", icone: "pacientes", modulo: "pacientes", dica: "Cadastro, ficha e termos" },
-  { href: "servicos.html", nome: "Serviços", icone: "servicos", modulo: "servicos", dica: "Preços, duração e categorias" },
-  { href: "pacotes.html", nome: "Pacotes", icone: "pacotes", modulo: "pacotes", dica: "Sessões usadas e restantes" },
-  { href: "financeiro.html", nome: "Financeiro", icone: "financeiro", modulo: "financeiro", perfis: ["dono", "recepcao", "admin_sistema"], dica: "Recebimentos, a receber e recibos" },
-  { href: "relatorios.html", nome: "Relatórios", icone: "relatorios", modulo: "relatorios", perfis: ["dono", "admin_sistema"], dica: "Faturamento, faltas e pacientes" },
-  { href: "lembretes.html", nome: "Lembretes", icone: "lembretes", modulo: "lembretes", dica: "WhatsApp de amanhã, aniversários e retornos" },
-  { href: "modelos.html", nome: "Modelos de ficha", icone: "modelos", modulo: "ficha", perfis: ["dono", "admin_sistema"], dica: "Perguntas da anamnese, avaliação e evolução" },
+  { href: "servicos.html", nome: "Serviços", icone: "servicos", modulo: "servicos", semLoja: true, dica: "Preços, duração e categorias" },
+  { href: "pacotes.html", nome: "Pacotes", icone: "pacotes", modulo: "pacotes", semLoja: true, dica: "Sessões usadas e restantes" },
+  { href: "financeiro.html", nome: "Financeiro", icone: "financeiro", modulo: "financeiro", semLoja: true, perfis: ["dono", "recepcao", "admin_sistema"], dica: "Recebimentos, a receber e recibos" },
+  { href: "relatorios.html", nome: "Relatórios", icone: "relatorios", modulo: "relatorios", semLoja: true, perfis: ["dono", "admin_sistema"], dica: "Faturamento, faltas e pacientes" },
+  { href: "lembretes.html", nome: "Lembretes", icone: "lembretes", modulo: "lembretes", semLoja: true, dica: "WhatsApp de amanhã, aniversários e retornos" },
+  { href: "modelos.html", nome: "Modelos de ficha", icone: "modelos", modulo: "ficha", semLoja: true, perfis: ["dono", "admin_sistema"], dica: "Perguntas da anamnese, avaliação e evolução" },
   { href: "equipe.html", nome: "Equipe", icone: "equipe", perfis: ["dono", "admin_sistema"], dica: "Usuários, perfis e convites" },
   { href: "configuracoes.html", nome: "Configurações", icone: "configuracoes", perfis: ["dono", "admin_sistema"], dica: "Marca, horários, online e recibo" },
   { href: "admin.html", nome: "Painel do administrador", icone: "admin", perfis: ["admin_sistema"], dica: "Empresas clientes, módulos e suporte" }
@@ -858,7 +954,9 @@ const NOMES_PERFIL = { dono: "Dona", profissional: "Profissional", recepcao: "Re
 // Itens do menu que este usuário vê nesta empresa
 function itensMenu(clinica, usuario) {
   const perfil = usuario?.perfil;
-  return MENU.filter((i) => !(i.href === "modelos.html" && clinica?.tipo === "salao")).filter((i) => (!i.perfis || i.perfis.includes(perfil)) &&
+  const loja = clinica?.tipo === "loja";
+  return MENU.filter((i) => !(i.href === "modelos.html" && clinica?.tipo === "salao"))
+    .filter((i) => (i.tipos ? i.tipos.includes(clinica?.tipo) : !(loja && i.semLoja))).filter((i) => (!i.perfis || i.perfis.includes(perfil)) &&
     (!i.modulo || perfil === "admin_sistema" || moduloAtivo(clinica, i.modulo)));
 }
 
@@ -896,7 +994,7 @@ function montarMoldura(c) {
     <div class="lateral-pe">
       ${usuarioGuardado ? `<div class="lateral-usuario"><span class="avatar">${iniciais(usuarioGuardado.nome || "?")}</span>
         <div><strong>${escapar((usuarioGuardado.nome || "").split(" ")[0])}</strong><small>${NOMES_PERFIL[usuarioGuardado.perfil] || ""}</small></div></div>` : ""}
-      ${"Notification" in window && Notification.permission === "default" && moduloAtivo(c, "online") ? `<button type="button" class="lateral-avisos" onclick="ativarAvisos(this)">${icone("sino")} Ligar avisos de pedidos</button>` : ""}
+      ${"Notification" in window && Notification.permission === "default" && (moduloAtivo(c, "online") || c.tipo === "loja") ? `<button type="button" class="lateral-avisos" onclick="ativarAvisos(this)">${icone("sino")} Ligar avisos de pedidos</button>` : ""}
       <button type="button" class="lateral-sair" onclick="sair()">${icone("sair")} Sair</button>
       <div class="lateral-dev">${DESENVOLVEDOR}</div>
     </div>`;
@@ -909,13 +1007,16 @@ function montarMoldura(c) {
 // ---------------------------------------------------------------------
 let vigiaPedidos = null;
 function vigiarPedidos(c) {
-  if (vigiaPedidos || !usuarioGuardado || !moduloAtivo(c, "online") || /admin\.html$/.test(location.pathname)) return;
+  const loja = c.tipo === "loja";
+  if (vigiaPedidos || !usuarioGuardado || (!loja && !moduloAtivo(c, "online")) || /admin\.html$/.test(location.pathname)) return;
+  const pagina = loja ? "pedidos.html" : "agenda.html";
   const chave = "pedidos_vistos_" + c.id;
   const conferir = async () => {
     try {
-      const lista = (await listarPor("agendamentos", "status", "solicitado")).filter((a) => a.data >= dataISO());
+      const lista = loja ? await listarPor("pedidos", "status", "novo")
+        : (await listarPor("agendamentos", "status", "solicitado")).filter((a) => a.data >= dataISO());
       const n = lista.length;
-      document.querySelectorAll('.lateral-menu a[href="agenda.html"]').forEach((a) => {
+      document.querySelectorAll(`.lateral-menu a[href="${pagina}"]`).forEach((a) => {
         a.querySelector(".contador")?.remove();
         if (n) a.insertAdjacentHTML("beforeend", `<span class="contador">${n}</span>`);
       });
@@ -924,11 +1025,13 @@ function vigiarPedidos(c) {
       const novos = lista.filter((a) => !vistos.has(a.id));
       localStorage.setItem(chave, JSON.stringify(lista.map((a) => a.id)));
       if (!novos.length || localStorage.getItem(chave + "_iniciado") !== "1") { localStorage.setItem(chave + "_iniciado", "1"); return; }
-      const texto = novos.length === 1 ? "Novo pedido de agendamento online" : `${novos.length} novos pedidos de agendamento online`;
-      mostrarAviso(texto + ". Veja na Agenda.");
+      const texto = loja ? (novos.length === 1 ? `Novo pedido nº ${novos[0].numero} na loja` : `${novos.length} novos pedidos na loja`)
+        : novos.length === 1 ? "Novo pedido de agendamento online" : `${novos.length} novos pedidos de agendamento online`;
+      mostrarAviso(texto + (loja ? ". Veja em Pedidos." : ". Veja na Agenda."));
       if ("Notification" in window && Notification.permission === "granted") {
         const reg = await navigator.serviceWorker?.getRegistration();
-        const opcoes = { body: "Toque para abrir a agenda e confirmar.", icon: "icone-192.png", badge: "icone-192.png", tag: "pedidos", data: { url: "agenda.html?data=" + novos[0].data } };
+        const opcoes = { body: loja ? "Toque para ver o pedido." : "Toque para abrir a agenda e confirmar.", icon: "icone-192.png", badge: "icone-192.png", tag: "pedidos",
+          data: { url: loja ? "pedidos.html" : "agenda.html?data=" + novos[0].data } };
         reg ? reg.showNotification(texto, opcoes) : new Notification(texto, opcoes);
       }
     } catch (e) { console.error(e); }
@@ -943,3 +1046,49 @@ async function ativarAvisos(botao) {
   mostrarAviso(r === "granted" ? "Avisos ligados neste aparelho." : "Avisos não autorizados. Libere nas configurações do navegador.", r === "granted" ? "ok" : "erro");
   if (r !== "default") botao?.remove();
 }
+
+
+// ---------------------------------------------------------------------
+// PIX "COPIA E COLA" (padrão do Banco Central, Pix estático com valor)
+// ---------------------------------------------------------------------
+function semAcento(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").toUpperCase(); }
+function crc16(txt) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < txt.length; i++) {
+    crc ^= txt.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+    crc &= 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+// Chave como o Pix espera: telefone com +55, CPF/CNPJ só números, e-mail minúsculo
+function chavePix(chave, tipo) {
+  const c = String(chave || "").trim();
+  if (tipo === "telefone") return "+55" + c.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (tipo === "cpf") return c.replace(/\D/g, "");
+  if (tipo === "email") return c.toLowerCase();
+  return c;
+}
+function pixCopiaECola({ chave, tipo, nome, cidade, valor, txid }) {
+  const campo = (id, v) => id + String(v.length).padStart(2, "0") + v;
+  const conta = campo("00", "br.gov.bcb.pix") + campo("01", chavePix(chave, tipo));
+  const carga = campo("00", "01") + campo("26", conta) + campo("52", "0000") + campo("53", "986") +
+    (valor ? campo("54", Number(valor).toFixed(2)) : "") + campo("58", "BR") +
+    campo("59", semAcento(nome).slice(0, 25) || "LOJA") + campo("60", semAcento(cidade).slice(0, 15) || "BRASIL") +
+    campo("62", campo("05", (semAcento(txid).replace(/ /g, "") || "***").slice(0, 25))) + "6304";
+  return carga + crc16(carga);
+}
+// Desenha o QR Code do Pix (biblioteca leve, carregada só quando precisa)
+async function desenharQR(elemento, texto) {
+  try {
+    if (!window.QRCode) await new Promise((ok, erro) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+      sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc);
+    });
+    elemento.innerHTML = "";
+    new QRCode(elemento, { text: texto, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+  } catch (e) { elemento.innerHTML = '<p class="dica">Use o Pix copia e cola abaixo.</p>'; }
+}
+const STATUS_PEDIDO = { novo: "Novo", separando: "Separando", saiu: "Saiu para entrega", pronto: "Pronto para retirar", entregue: "Entregue", cancelado: "Cancelado" };
+const PAGAMENTO_PEDIDO = { pix: "Pix", cartao: "Cartão na entrega/retirada", dinheiro: "Dinheiro na entrega/retirada" };

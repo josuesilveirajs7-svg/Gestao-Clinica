@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=34">
+  <link rel="stylesheet" href="estilo.css?v=36">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=34"></script>
-  <script src="comum.js?v=34"></script>
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -66,6 +66,7 @@
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
       <a class="alerta-inicio oculto" id="alerta-copia" href="configuracoes.html#exportar"></a>
+      <a class="alerta-inicio oculto" id="alerta-estoque" href="produtos.html"></a>
       <section class="cartao agenda-hoje oculto" id="agenda-hoje">
         <div class="agenda-hoje-topo"><h2>Agenda de hoje</h2><a href="agenda.html" class="botao secundario">Abrir agenda</a></div>
         <div id="lista-hoje"></div>
@@ -104,8 +105,11 @@
       document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
       const hojeTexto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
       document.getElementById("hoje-extenso").textContent = hojeTexto[0].toUpperCase() + hojeTexto.slice(1);
-      if (moduloAtivo(clinica, "agenda")) resumoDoDia();
-      montarCardOnline(clinica);
+      if (clinica.tipo === "loja") resumoLoja(clinica);
+      else {
+        if (moduloAtivo(clinica, "agenda")) resumoDoDia();
+        montarCardOnline(clinica);
+      }
       // Lembrete da cópia de segurança semanal (só para a dona)
       const ultimaCopia = clinica.ultima_copia_em || (MODO_DEMO && localStorage.getItem("demo_ultima_copia"));
       if (usuario.perfil === "dono" && (!ultimaCopia || Date.now() - new Date(ultimaCopia) > 7 * 864e5)) {
@@ -120,6 +124,53 @@
       document.getElementById("tela-inicio").classList.remove("oculto");
       if (moduloAtivo(clinica, "pacotes")) avisarPacotes(clinica);
       if (moduloAtivo(clinica, "online")) avisarPedidos();
+    }
+
+    // ---------- Início da loja: vendas do dia, pedidos a fazer, estoque ----------
+    async function resumoLoja(c) {
+      try {
+        const [peds, prods, vars] = await Promise.all([listar("pedidos"), listar("produtos"), listar("produto_variantes")]);
+        const hoje = peds.filter((p) => dataISO(new Date(p.criado_em)) === dataISO() && p.status !== "cancelado");
+        const fazer = peds.filter((p) => ["novo", "separando", "saiu", "pronto"].includes(p.status))
+          .sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)));
+        document.getElementById("resumo-dia").innerHTML = `
+          <a class="resumo-item" href="pedidos.html"><strong>${hoje.length}</strong><small>pedido(s) hoje</small></a>
+          <a class="resumo-item" href="pedidos.html"><strong>${dinheiro(hoje.reduce((s, p) => s + Number(p.total), 0)).replace(",00", "")}</strong><small>vendido hoje</small></a>
+          <a class="resumo-item" href="pedidos.html"><strong>${fazer.length}</strong><small>pedido(s) a fazer</small></a>`;
+        // Estoque baixo
+        const ativos = prods.filter((p) => p.ativo !== false && p.controla_estoque !== false);
+        const baixos = ativos.filter((p) => { const vs = vars.filter((v) => v.produto_id === p.id && v.ativo !== false);
+          return vs.length ? vs.some((v) => v.estoque <= (p.estoque_minimo ?? 3)) : p.estoque <= (p.estoque_minimo ?? 3); });
+        if (baixos.length) { const a = document.getElementById("alerta-estoque"); a.textContent = `${baixos.length} produto(s) com estoque baixo ou esgotado — ver produtos ›`; a.classList.remove("oculto"); }
+        // Pedidos a fazer
+        document.querySelector("#agenda-hoje h2").textContent = "Pedidos a fazer";
+        const link = document.querySelector("#agenda-hoje .botao"); link.href = "pedidos.html"; link.textContent = "Ver pedidos";
+        document.getElementById("lista-hoje").innerHTML = fazer.length ? fazer.slice(0, 8).map((p) => `
+          <a class="linha-hoje ${p.status === "novo" ? "proximo" : ""}" href="pedidos.html">
+            <span class="linha-hora">#${p.numero}</span>
+            <span class="linha-info"><strong>${escapar(p.cliente_nome)}</strong><small>${dinheiro(p.total)} · ${p.entrega === "entrega" ? "entrega" : "retirada"}${p.pago ? " · pago" : ""}</small></span>
+            <span class="linha-status st-${p.status === "novo" ? "faltou" : "confirmado"}">${STATUS_PEDIDO[p.status]}</span>
+          </a>`).join("") : `<p class="dica">Nenhum pedido para fazer agora.</p>`;
+        document.getElementById("agenda-hoje").classList.remove("oculto");
+      } catch (e) { console.error(e); }
+      // Cartão da loja online
+      document.querySelector(".card-online-ic").innerHTML = icone("loja");
+      document.querySelector("#card-online h2").textContent = "Sua loja online";
+      const ver = document.getElementById("online-ver");
+      if (MODO_DEMO) {
+        document.getElementById("online-texto").textContent = "Veja a loja como o seu cliente vê: escolhe os produtos, paga com Pix ou na entrega, e o pedido chega aqui. Faça um pedido de teste.";
+        ver.href = "loja.html"; document.getElementById("online-compartilhar").classList.add("oculto");
+      } else {
+        linkOnline = ENDERECO_PUBLICO + "loja.html?c=" + c.apelido;
+        ver.href = linkOnline; ver.target = "_blank";
+        document.getElementById("online-texto").textContent = "Divulgue o link no Instagram e no WhatsApp. Os pedidos chegam aqui, com aviso.";
+        if (!c.loja?.ativa) {
+          document.getElementById("online-texto").textContent = "Sua loja online está fechada. Abra em Configurações → Loja online.";
+          ver.href = "configuracoes.html"; ver.textContent = "Abrir a loja"; ver.removeAttribute("target");
+          document.getElementById("online-compartilhar").classList.add("oculto");
+        }
+      }
+      document.getElementById("card-online").classList.remove("oculto");
     }
 
     // Cartão da página de agendamento online: ver e divulgar o link
@@ -145,7 +196,7 @@
       document.getElementById("card-online").classList.remove("oculto");
     }
     async function compartilharLink() {
-      const texto = "Agende seu horário comigo pelo link:";
+      const texto = usuarioGuardado && document.querySelector("#card-online h2").textContent.includes("loja") ? "Confira nossos produtos e peça pelo link:" : "Agende seu horário comigo pelo link:";
       try {
         if (navigator.share) await navigator.share({ title: "Agendamento online", text: texto, url: linkOnline });
         else { await navigator.clipboard.writeText(linkOnline); mostrarAviso("Link copiado! Cole no WhatsApp ou no Instagram."); }

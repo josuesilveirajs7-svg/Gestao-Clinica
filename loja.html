@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Loja online</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=36">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=36"></script>
+  <script src="comum.js?v=36"></script>
+</head>
+<body class="pagina-publica pagina-loja">
+  <header class="capa-loja">
+    <div class="logo grande" data-marca="logo"></div>
+    <div>
+      <h1 data-marca="nome"></h1>
+      <p class="slogan" data-marca="slogan"></p>
+      <div class="capa-contatos" id="contatos"></div>
+    </div>
+  </header>
+
+  <div class="barra-loja" id="barra-loja">
+    <input id="busca" type="search" placeholder="Buscar produto ou marca" aria-label="Buscar">
+    <button type="button" class="botao-carrinho" onclick="abrirCarrinho()" aria-label="Carrinho">
+      <span id="ic-carrinho"></span><span class="contador oculto" id="qtd-carrinho">0</span>
+    </button>
+  </div>
+
+  <main class="conteudo conteudo-loja">
+    <div id="indisponivel" class="cartao oculto"><h2>Loja indisponível</h2><p>Esta loja não está recebendo pedidos pelo site agora. Fale com ela pelo WhatsApp.</p></div>
+    <div id="aviso-loja" class="aviso-loja oculto"></div>
+    <nav class="chips-categorias" id="categorias"></nav>
+    <div class="grade-produtos" id="produtos"></div>
+
+    <!-- Acompanhar pedido -->
+    <section id="tela-pedido" class="oculto"></section>
+    <div data-rodape></div>
+  </main>
+
+  <!-- Produto -->
+  <div class="janela oculto" id="janela-produto"><div class="cartao janela-caixa janela-produto" id="produto"></div></div>
+
+  <!-- Carrinho e finalização -->
+  <div class="janela oculto" id="janela-carrinho">
+    <div class="cartao janela-caixa">
+      <div id="carrinho"></div>
+      <form id="form-pedido" class="oculto" autocomplete="on">
+        <h2>Finalizar pedido</h2>
+        <label for="c-nome">Seu nome *</label><input id="c-nome" autocomplete="name" required maxlength="80">
+        <label for="c-tel">WhatsApp *</label><input id="c-tel" inputmode="tel" autocomplete="tel" required placeholder="(85) 90000-0000">
+        <label>Como quer receber?</label>
+        <div class="opcoes-linha" id="op-entrega"></div>
+        <div id="bloco-endereco" class="oculto">
+          <label for="c-bairro">Bairro *</label><select id="c-bairro"></select>
+          <input id="c-bairro-outro" class="oculto" placeholder="Digite o bairro" maxlength="80">
+          <label for="c-end">Endereço completo *</label><textarea id="c-end" rows="2" maxlength="300" placeholder="Rua, número, complemento e ponto de referência"></textarea>
+        </div>
+        <p class="dica oculto" id="texto-retirada"></p>
+        <label>Pagamento</label>
+        <div class="opcoes-linha" id="op-pagamento"></div>
+        <div id="bloco-troco" class="oculto"><label for="c-troco">Troco para quanto? (opcional)</label><input id="c-troco" inputmode="decimal" placeholder="Ex.: 100"></div>
+        <label for="c-cupom">Cupom de desconto</label><input id="c-cupom" maxlength="30" style="text-transform:uppercase">
+        <label for="c-obs">Observação</label><textarea id="c-obs" rows="2" maxlength="500"></textarea>
+        <div class="resumo-valores" id="resumo-valores"></div>
+        <p class="dica">Seus dados são usados só para este pedido.</p>
+        <div class="botoes-janela">
+          <button type="button" class="secundario" onclick="voltarCarrinho()">Voltar</button>
+          <span style="flex:1"></span>
+          <button type="submit" id="botao-pedido">Enviar pedido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const apelido = new URLSearchParams(location.search).get("c") || "";
+    const pedidoUrl = new URLSearchParams(location.search).get("pedido");
+    let info = null, categoriaAtual = "todos";
+    const chaveCarrinho = () => "carrinho_" + (apelido || "demo");
+    let carrinho = JSON.parse(localStorage.getItem(chaveCarrinho()) || "[]");
+    const cfg = () => info?.loja || {};
+
+    // ---------- Dados (banco ou demonstração) ----------
+    async function obterLoja() {
+      if (!MODO_DEMO) {
+        const { data, error } = await banco.rpc("loja_publica", { p_apelido: apelido });
+        if (error) console.error(error);
+        return data;
+      }
+      const c = await carregarClinica();
+      if (!c.loja?.ativa) return null;
+      const [cats, prods, vars] = await Promise.all([listar("categorias_produto"), listar("produtos"), listar("produto_variantes")]);
+      return { ...c, categorias: cats, produtos: prods.filter((p) => p.ativo !== false).map((p) => ({
+        ...p, variantes: vars.filter((v) => v.produto_id === p.id && v.ativo !== false) })) };
+    }
+    async function enviarPedido(dados) {
+      if (!MODO_DEMO) {
+        const { data, error } = await banco.rpc("criar_pedido", dados);
+        if (error) { console.error(error); return { ok: false, erro: "Não foi possível enviar. Tente de novo." }; }
+        return data;
+      }
+      return await pedidoDemo(dados);
+    }
+    async function obterPedido(id) {
+      if (!MODO_DEMO) {
+        const { data, error } = await banco.rpc("pedido_publico", { p_id: id });
+        if (error) console.error(error);
+        return data;
+      }
+      const p = (await listar("pedidos")).find((x) => x.id === id);
+      if (!p) return null;
+      const c = await carregarClinica();
+      return { ...p, itens: (await listarPor("pedido_itens", "pedido_id", id)),
+        loja: { nome: c.nome, apelido: c.apelido, whatsapp: c.whatsapp, ...c.loja } };
+    }
+    // Demonstração: mesmas regras do banco, guardadas neste aparelho
+    async function pedidoDemo(d) {
+      const prods = await listar("produtos"), vars = await listar("produto_variantes");
+      let sub = 0; const linhas = [];
+      for (const it of d.p_itens) {
+        const p = prods.find((x) => x.id === it.produto), vs = vars.filter((v) => v.produto_id === p?.id && v.ativo !== false);
+        if (!p) return { ok: false, erro: "Produto indisponível." };
+        const v = vs.find((x) => x.id === it.variante);
+        if (vs.length && !v) return { ok: false, erro: "Escolha a opção de " + p.nome + "." };
+        const est = v ? v.estoque : p.estoque;
+        if (p.controla_estoque !== false && est < it.qtd) return { ok: false, erro: `Só temos ${Math.max(est, 0)} de ${p.nome}.` };
+        const preco = v?.preco ?? p.preco_promocional ?? p.preco;
+        sub += preco * it.qtd;
+        linhas.push({ p, v, qtd: it.qtd, preco });
+      }
+      const frete = freteDe(d.p_entrega, d.p_bairro, sub);
+      if (frete === null) return { ok: false, erro: "Ainda não entregamos neste bairro." };
+      if (sub < (cfg().pedido_minimo || 0)) return { ok: false, erro: "O pedido mínimo é de " + dinheiro(cfg().pedido_minimo) + "." };
+      let desconto = 0;
+      if (d.p_cupom) {
+        const cp = (await listar("cupons")).find((x) => x.ativo !== false && x.codigo.toUpperCase() === d.p_cupom.toUpperCase());
+        if (!cp) return { ok: false, erro: "Cupom inválido ou vencido." };
+        desconto = cp.tipo === "percentual" ? Math.round(sub * cp.valor) / 100 : cp.tipo === "valor" ? Math.min(cp.valor, sub) : frete;
+      }
+      const pedidos = await listar("pedidos");
+      const numero = pedidos.reduce((m, x) => Math.max(m, x.numero), 0) + 1;
+      const ped = await gravar("pedidos", { numero, cliente_nome: d.p_nome, cliente_telefone: d.p_telefone, entrega: d.p_entrega,
+        endereco: d.p_endereco || null, bairro: d.p_bairro || null, frete, subtotal: sub, desconto, total: Math.max(sub + frete - desconto, 0),
+        cupom: d.p_cupom ? d.p_cupom.toUpperCase() : null, pagamento: d.p_pagamento, troco_para: d.p_troco, pago: false, status: "novo", observacoes: d.p_obs || null,
+        origem: "site", criado_em: new Date().toISOString() });
+      for (const l of linhas) {
+        await gravar("pedido_itens", { pedido_id: ped.id, produto_id: l.p.id, variante_id: l.v?.id || null, nome: l.p.nome, variante: l.v?.nome || null,
+          quantidade: l.qtd, preco_unit: l.preco, total: l.preco * l.qtd });
+        if (l.p.controla_estoque !== false) {
+          if (l.v) await gravar("produto_variantes", { id: l.v.id, estoque: l.v.estoque - l.qtd });
+          else await gravar("produtos", { id: l.p.id, estoque: l.p.estoque - l.qtd });
+        }
+      }
+      return { ok: true, id: ped.id, numero, total: ped.total };
+    }
+
+    // ---------- Início ----------
+    async function iniciar() {
+      document.getElementById("ic-carrinho").innerHTML = icone("sacola");
+      info = await obterLoja();
+      if (!info) { document.getElementById("indisponivel").classList.remove("oculto"); document.getElementById("barra-loja").classList.add("oculto"); return; }
+      aplicarMarca(info);
+      document.title = info.nome;
+      const tel = String(info.whatsapp || "").replace(/\D/g, "");
+      document.getElementById("contatos").innerHTML =
+        (tel ? `<a class="chip-capa" href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a>` : "") +
+        (info.instagram ? `<a class="chip-capa" href="https://instagram.com/${info.instagram.replace("@", "")}" target="_blank" rel="noopener">${escapar(info.instagram)}</a>` : "");
+      const avisos = [cfg().mensagem, cfg().prazo_entrega && "Entrega: " + cfg().prazo_entrega,
+        cfg().frete_gratis_acima > 0 && "Frete grátis acima de " + dinheiro(cfg().frete_gratis_acima)].filter(Boolean);
+      if (avisos.length) { const a = document.getElementById("aviso-loja"); a.textContent = avisos.join(" · "); a.classList.remove("oculto"); }
+      if (pedidoUrl) { mostrarPedido(pedidoUrl); return; }
+      desenharCategorias();
+      desenharProdutos();
+      atualizarContador();
+    }
+
+    const precoFinal = (p, v) => v?.preco ?? p.preco_promocional ?? p.preco;
+    const estoqueDe = (p, v) => p.controla_estoque === false ? 99 : v ? v.estoque : (p.variantes?.length ? Math.max(0, ...p.variantes.map((x) => x.estoque)) : p.estoque);
+    const fotoDe = (p) => p.fotos?.[0] || "";
+
+    function desenharCategorias() {
+      const cats = info.categorias.filter((k) => info.produtos.some((p) => p.categoria_id === k.id));
+      const tem = info.produtos.some((p) => p.destaque);
+      document.getElementById("categorias").innerHTML = [["todos", "Todos"], ...(tem ? [["destaques", "Destaques"]] : []), ...cats.map((k) => [k.id, k.nome])]
+        .map(([id, nome]) => `<button type="button" class="chip-cat ${id === categoriaAtual ? "ativo" : ""}" onclick="filtrar('${id}')">${escapar(nome)}</button>`).join("");
+    }
+    function filtrar(id) { categoriaAtual = id; desenharCategorias(); desenharProdutos(); }
+    document.getElementById("busca").addEventListener("input", () => desenharProdutos());
+
+    function desenharProdutos() {
+      const busca = document.getElementById("busca").value.trim().toLowerCase();
+      const lista = info.produtos.filter((p) =>
+        (categoriaAtual === "todos" || (categoriaAtual === "destaques" ? p.destaque : p.categoria_id === categoriaAtual)) &&
+        (!busca || (p.nome + " " + (p.marca || "")).toLowerCase().includes(busca)));
+      document.getElementById("produtos").innerHTML = lista.length ? lista.map((p) => {
+        const esgotado = estoqueDe(p) <= 0, promo = p.preco_promocional != null && !p.variantes?.some((v) => v.preco != null);
+        return `<button type="button" class="card-produto ${esgotado ? "esgotado" : ""}" onclick="abrirProduto('${p.id}')">
+          <div class="foto-produto">${fotoDe(p) ? `<img src="${fotoDe(p)}" alt="" loading="lazy">` : `<span>${escapar(iniciais(p.nome))}</span>`}
+            ${esgotado ? '<em class="selo-esgotado">Esgotado</em>' : promo ? '<em class="selo-promo">Oferta</em>' : ""}</div>
+          <small>${escapar(p.marca || "")}</small>
+          <strong>${escapar(p.nome)}</strong>
+          <span class="preco">${promo ? `<s>${dinheiro(p.preco)}</s> ` : ""}${p.variantes?.length && p.variantes.some((v) => v.preco != null) ? "a partir de " + dinheiro(Math.min(...p.variantes.map((v) => precoFinal(p, v)))) : dinheiro(precoFinal(p))}</span>
+        </button>`;
+      }).join("") : `<p class="vazio">Nenhum produto encontrado.</p>`;
+    }
+
+    // ---------- Produto ----------
+    let escolhaProduto = null;
+    function abrirProduto(id) {
+      const p = info.produtos.find((x) => x.id === id);
+      const vs = p.variantes || [];
+      escolhaProduto = { p, v: vs.find((v) => estoqueDe(p, v) > 0) || null, qtd: 1 };
+      desenharProduto();
+      document.getElementById("janela-produto").classList.remove("oculto");
+    }
+    function desenharProduto() {
+      const { p, v, qtd } = escolhaProduto, vs = p.variantes || [];
+      const disp = estoqueDe(p, v || (vs.length ? null : undefined));
+      const podeComprar = vs.length ? !!v && estoqueDe(p, v) > 0 : disp > 0;
+      document.getElementById("produto").innerHTML = `
+        <div class="fotos-produto">${(p.fotos?.length ? p.fotos : [""]).map((f) => f ? `<img src="${f}" alt="">` : `<div class="foto-vazia">${escapar(iniciais(p.nome))}</div>`).join("")}</div>
+        <small class="marca">${escapar(p.marca || "")}</small>
+        <h2>${escapar(p.nome)}</h2>
+        <p class="preco grande">${p.preco_promocional != null && !(v?.preco != null) ? `<s>${dinheiro(p.preco)}</s> ` : ""}${dinheiro(precoFinal(p, v))}</p>
+        ${p.descricao ? `<p class="descricao">${escapar(p.descricao).replace(/\n/g, "<br>")}</p>` : ""}
+        ${vs.length ? `<label>Escolha</label><div class="opcoes-linha">${vs.map((x) =>
+          `<button type="button" class="opcao ${x.id === v?.id ? "marcada" : ""}" ${estoqueDe(p, x) <= 0 ? "disabled" : ""} onclick="escolherVariante('${x.id}')">${escapar(x.nome)}${estoqueDe(p, x) <= 0 ? " · esgotado" : ""}</button>`).join("")}</div>` : ""}
+        ${podeComprar && (v ? estoqueDe(p, v) : disp) <= 3 && p.controla_estoque !== false ? `<p class="ultimas">Últimas ${v ? estoqueDe(p, v) : disp} unidades</p>` : ""}
+        <div class="linha-comprar">
+          <div class="quantidade"><button type="button" onclick="mudarQtd(-1)">−</button><span>${qtd}</span><button type="button" onclick="mudarQtd(1)">+</button></div>
+          <button type="button" class="largo" ${podeComprar ? "" : "disabled"} onclick="adicionar()">${podeComprar ? "Adicionar · " + dinheiro(precoFinal(p, v) * qtd) : "Esgotado"}</button>
+        </div>
+        <button type="button" class="link-simples" onclick="fecharJanelas()">Continuar comprando</button>`;
+    }
+    function escolherVariante(id) { escolhaProduto.v = escolhaProduto.p.variantes.find((x) => x.id === id); escolhaProduto.qtd = 1; desenharProduto(); }
+    function mudarQtd(d) {
+      const { p, v } = escolhaProduto;
+      const max = Math.min(estoqueDe(p, v || undefined), 50);
+      escolhaProduto.qtd = Math.max(1, Math.min(max, escolhaProduto.qtd + d));
+      desenharProduto();
+    }
+    function adicionar() {
+      const { p, v, qtd } = escolhaProduto;
+      const item = carrinho.find((i) => i.produto === p.id && (i.variante || "") === (v?.id || ""));
+      if (item) item.qtd = Math.min(item.qtd + qtd, estoqueDe(p, v || undefined));
+      else carrinho.push({ produto: p.id, variante: v?.id || "", qtd });
+      salvarCarrinho();
+      fecharJanelas();
+      mostrarAviso(`${p.nome} no carrinho.`);
+    }
+
+    // ---------- Carrinho ----------
+    function salvarCarrinho() { localStorage.setItem(chaveCarrinho(), JSON.stringify(carrinho)); atualizarContador(); }
+    function atualizarContador() {
+      carrinho = carrinho.filter((i) => info.produtos.some((p) => p.id === i.produto));
+      const n = carrinho.reduce((s, i) => s + i.qtd, 0), el = document.getElementById("qtd-carrinho");
+      el.textContent = n; el.classList.toggle("oculto", !n);
+    }
+    const linhasCarrinho = () => carrinho.map((i) => {
+      const p = info.produtos.find((x) => x.id === i.produto), v = p?.variantes?.find((x) => x.id === i.variante);
+      return p ? { ...i, p, v, preco: precoFinal(p, v) } : null;
+    }).filter(Boolean);
+    const subtotal = () => linhasCarrinho().reduce((s, l) => s + l.preco * l.qtd, 0);
+
+    function abrirCarrinho() {
+      document.getElementById("form-pedido").classList.add("oculto");
+      const linhas = linhasCarrinho();
+      document.getElementById("carrinho").classList.remove("oculto");
+      document.getElementById("carrinho").innerHTML = `<h2>Seu carrinho</h2>` + (linhas.length ? linhas.map((l, n) => `
+        <div class="item-carrinho">
+          <div class="mini-foto">${fotoDe(l.p) ? `<img src="${fotoDe(l.p)}" alt="">` : escapar(iniciais(l.p.nome))}</div>
+          <div class="item-info"><strong>${escapar(l.p.nome)}</strong><small>${l.v ? escapar(l.v.nome) + " · " : ""}${dinheiro(l.preco)}</small></div>
+          <div class="quantidade pequena"><button type="button" onclick="mudarItem(${n},-1)">−</button><span>${l.qtd}</span><button type="button" onclick="mudarItem(${n},1)">+</button></div>
+        </div>`).join("") + `
+        <div class="resumo-valores"><div><span>Subtotal</span><strong>${dinheiro(subtotal())}</strong></div></div>
+        ${cfg().pedido_minimo > subtotal() ? `<p class="dica">Pedido mínimo: ${dinheiro(cfg().pedido_minimo)}.</p>` : ""}
+        <div class="botoes-janela"><button type="button" class="secundario" onclick="fecharJanelas()">Continuar comprando</button><span style="flex:1"></span>
+          <button type="button" ${cfg().pedido_minimo > subtotal() ? "disabled" : ""} onclick="irFinalizar()">Finalizar pedido</button></div>`
+        : `<p class="vazio">Seu carrinho está vazio.</p><div class="botoes-janela"><span style="flex:1"></span><button type="button" onclick="fecharJanelas()">Ver produtos</button></div>`);
+      document.getElementById("janela-carrinho").classList.remove("oculto");
+    }
+    function mudarItem(n, d) {
+      const l = linhasCarrinho()[n];
+      const item = carrinho.find((i) => i.produto === l.produto && i.variante === l.variante);
+      item.qtd += d;
+      if (item.qtd > estoqueDe(l.p, l.v || undefined)) { item.qtd -= d; mostrarAviso("Não temos mais unidades desse item.", "erro"); }
+      if (item.qtd <= 0) carrinho = carrinho.filter((i) => i !== item);
+      salvarCarrinho(); abrirCarrinho();
+    }
+
+    // ---------- Finalizar ----------
+    const escolhaFinal = { entrega: null, pagamento: null };
+    function freteDe(entrega, bairro, sub) {
+      if (entrega !== "entrega") return 0;
+      const b = (cfg().bairros || []).find((x) => x.nome.trim().toLowerCase() === String(bairro || "").trim().toLowerCase());
+      let f = b ? Number(b.valor) : (cfg().frete_padrao !== null && cfg().frete_padrao !== undefined && cfg().frete_padrao !== "" ? Number(cfg().frete_padrao) : null);
+      if (f !== null && cfg().frete_gratis_acima > 0 && sub >= cfg().frete_gratis_acima) f = 0;
+      return f;
+    }
+    function irFinalizar() {
+      document.getElementById("carrinho").classList.add("oculto");
+      document.getElementById("form-pedido").classList.remove("oculto");
+      const salvo = JSON.parse(localStorage.getItem("meus_dados") || "{}");
+      if (salvo.nome) { c("c-nome").value = salvo.nome; c("c-tel").value = salvo.tel || ""; c("c-end").value = salvo.end || ""; }
+      const ents = [cfg().entrega && ["entrega", "Entrega"], cfg().retirada && ["retirada", "Retirar na loja"]].filter(Boolean);
+      escolhaFinal.entrega ||= ents[0]?.[0];
+      c("op-entrega").innerHTML = ents.map(([k, n]) => `<button type="button" class="opcao ${k === escolhaFinal.entrega ? "marcada" : ""}" onclick="escolherEntrega('${k}')">${n}</button>`).join("");
+      const bairros = cfg().bairros || [];
+      c("c-bairro").innerHTML = `<option value="">Escolha o bairro</option>` + bairros.map((b) => `<option>${escapar(b.nome)}</option>`).join("") +
+        (cfg().frete_padrao !== null && cfg().frete_padrao !== undefined && cfg().frete_padrao !== "" ? `<option value="__outro">Outro bairro</option>` : "");
+      if (salvo.bairro && [...c("c-bairro").options].some((o) => o.value === salvo.bairro)) c("c-bairro").value = salvo.bairro;
+      const pags = [cfg().pix_chave && ["pix", "Pix"], cfg().aceita_cartao && ["cartao", "Cartão na " + (escolhaFinal.entrega === "retirada" ? "retirada" : "entrega")],
+        cfg().aceita_dinheiro && ["dinheiro", "Dinheiro"]].filter(Boolean);
+      if (!pags.some(([k]) => k === escolhaFinal.pagamento)) escolhaFinal.pagamento = pags[0]?.[0];
+      c("op-pagamento").innerHTML = pags.map(([k, n]) => `<button type="button" class="opcao ${k === escolhaFinal.pagamento ? "marcada" : ""}" onclick="escolherPagamento('${k}')">${n}</button>`).join("");
+      atualizarFinal();
+    }
+    const c = (id) => document.getElementById(id);
+    function escolherEntrega(k) { escolhaFinal.entrega = k; irFinalizar(); }
+    function escolherPagamento(k) { escolhaFinal.pagamento = k; irFinalizar(); }
+    function voltarCarrinho() { abrirCarrinho(); }
+    c("c-bairro").addEventListener("change", atualizarFinal);
+    function bairroEscolhido() { return c("c-bairro").value === "__outro" ? c("c-bairro-outro").value.trim() : c("c-bairro").value; }
+    function atualizarFinal() {
+      const ent = escolhaFinal.entrega === "entrega";
+      c("bloco-endereco").classList.toggle("oculto", !ent);
+      c("c-bairro-outro").classList.toggle("oculto", c("c-bairro").value !== "__outro");
+      c("texto-retirada").classList.toggle("oculto", ent || !cfg().endereco_retirada);
+      c("texto-retirada").textContent = "Retirada em: " + (cfg().endereco_retirada || "");
+      c("bloco-troco").classList.toggle("oculto", escolhaFinal.pagamento !== "dinheiro");
+      const sub = subtotal(), fre = ent ? freteDe("entrega", bairroEscolhido() || (c("c-bairro").value === "__outro" ? "__qualquer" : ""), sub) : 0;
+      c("resumo-valores").innerHTML = `<div><span>Produtos</span><strong>${dinheiro(sub)}</strong></div>
+        ${ent ? `<div><span>Entrega</span><strong>${!bairroEscolhido() && c("c-bairro").value !== "__outro" ? "escolha o bairro" : fre === null ? "não entregamos" : fre === 0 ? "grátis" : dinheiro(fre)}</strong></div>` : ""}
+        <div class="total"><span>Total</span><strong>${dinheiro(sub + (fre || 0))}</strong></div>
+        ${c("c-cupom").value.trim() ? '<small class="dica">O desconto do cupom aparece no resumo do pedido.</small>' : ""}`;
+    }
+    c("c-cupom").addEventListener("input", atualizarFinal);
+    c("c-bairro-outro").addEventListener("input", atualizarFinal);
+    c("c-tel").addEventListener("input", (e) => {
+      const n = e.target.value.replace(/\D/g, "").slice(0, 11);
+      e.target.value = n.length <= 2 ? n : n.length <= 6 ? `(${n.slice(0, 2)}) ${n.slice(2)}`
+        : n.length <= 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
+    });
+
+    c("form-pedido").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!escolhaFinal.entrega || !escolhaFinal.pagamento) { mostrarAviso("Escolha como receber e como pagar.", "erro"); return; }
+      const ent = escolhaFinal.entrega === "entrega";
+      if (ent && !bairroEscolhido()) { mostrarAviso("Escolha o bairro.", "erro"); return; }
+      if (ent && c("c-end").value.trim().length < 8) { mostrarAviso("Informe o endereço completo.", "erro"); return; }
+      const botao = c("botao-pedido");
+      botao.disabled = true; botao.textContent = "Enviando...";
+      const troco = parseFloat(String(c("c-troco").value).replace(",", "."));
+      const r = await enviarPedido({ p_apelido: apelido, p_itens: carrinho.map((i) => ({ produto: i.produto, variante: i.variante, qtd: i.qtd })),
+        p_nome: c("c-nome").value.trim(), p_telefone: c("c-tel").value, p_entrega: escolhaFinal.entrega,
+        p_endereco: ent ? c("c-end").value.trim() : null, p_bairro: ent ? bairroEscolhido() : null, p_pagamento: escolhaFinal.pagamento,
+        p_troco: isNaN(troco) ? null : troco, p_cupom: c("c-cupom").value.trim() || null, p_obs: c("c-obs").value.trim() || null });
+      botao.disabled = false; botao.textContent = "Enviar pedido";
+      if (!r?.ok) { mostrarAviso(r?.erro || "Não foi possível enviar.", "erro"); return; }
+      localStorage.setItem("meus_dados", JSON.stringify({ nome: c("c-nome").value.trim(), tel: c("c-tel").value, end: c("c-end").value.trim(), bairro: c("c-bairro").value }));
+      const meus = JSON.parse(localStorage.getItem("meus_pedidos_" + chaveCarrinho()) || "[]");
+      localStorage.setItem("meus_pedidos_" + chaveCarrinho(), JSON.stringify([{ id: r.id, numero: r.numero }, ...meus].slice(0, 10)));
+      carrinho = []; salvarCarrinho();
+      fecharJanelas();
+      history.replaceState(null, "", `loja.html?${apelido ? "c=" + encodeURIComponent(apelido) + "&" : ""}pedido=${r.id}`);
+      mostrarPedido(r.id, true);
+    });
+
+    // ---------- Acompanhar pedido ----------
+    async function mostrarPedido(id, novo) {
+      ["categorias", "produtos", "aviso-loja"].forEach((x) => c(x).classList.add("oculto"));
+      c("barra-loja").classList.add("oculto");
+      const tela = c("tela-pedido");
+      tela.classList.remove("oculto");
+      tela.innerHTML = `<div class="cartao"><p class="dica">Carregando o pedido...</p></div>`;
+      const p = await obterPedido(id);
+      if (!p) { tela.innerHTML = `<div class="cartao"><h2>Pedido não encontrado</h2><a class="botao" href="loja.html${apelido ? "?c=" + apelido : ""}">Ver a loja</a></div>`; return; }
+      const l = p.loja || {}, tel = String(l.whatsapp || info?.whatsapp || "").replace(/\D/g, "");
+      const etapas = p.entrega === "entrega" ? ["novo", "separando", "saiu", "entregue"] : ["novo", "separando", "pronto", "entregue"];
+      const atual = etapas.indexOf(p.status);
+      const pixTexto = p.pagamento === "pix" && !p.pago && l.pix_chave && p.status !== "cancelado"
+        ? pixCopiaECola({ chave: l.pix_chave, tipo: l.pix_tipo, nome: l.pix_nome || l.nome, cidade: l.pix_cidade || "Fortaleza", valor: p.total, txid: "PEDIDO" + p.numero }) : "";
+      const msg = pixTexto ? `Olá! Fiz o pedido nº ${p.numero} no site (${dinheiro(p.total)}) e paguei pelo Pix. Segue o comprovante:`
+        : `Olá! Fiz o pedido nº ${p.numero} no site (${dinheiro(p.total)}).`;
+      tela.innerHTML = `
+        <div class="cartao pedido-feito">
+          ${novo ? `<div class="icone-pronto">✓</div><h2>Pedido enviado!</h2>` : `<h2>Pedido nº ${p.numero}</h2>`}
+          <p>${novo ? `Seu pedido <strong>nº ${p.numero}</strong> chegou na loja.` : ""} ${p.status === "cancelado" ? "<strong>Este pedido foi cancelado.</strong>" : ""}</p>
+          ${p.status !== "cancelado" ? `<ol class="linha-status">${etapas.map((e, i) => `<li class="${i <= atual ? "feita" : ""}">${STATUS_PEDIDO[e]}</li>`).join("")}</ol>` : ""}
+          ${pixTexto ? `
+            <div class="caixa-pix">
+              <h3>Pague com Pix: ${dinheiro(p.total)}</h3>
+              <div class="qr-pix" id="qr-pix"></div>
+              <label>Pix copia e cola</label>
+              <textarea readonly rows="3" id="pix-texto">${pixTexto}</textarea>
+              <button type="button" class="secundario largo" onclick="copiarPix()">Copiar código Pix</button>
+              <small class="dica">Depois de pagar, mande o comprovante pelo WhatsApp. A loja confirma e separa seu pedido.</small>
+            </div>` : p.pago ? `<p class="pago-ok">Pagamento confirmado ✓</p>` : ""}
+          ${tel && p.status !== "cancelado" ? `<a class="botao largo" href="https://wa.me/55${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${pixTexto ? "Enviar comprovante pelo WhatsApp" : "Falar com a loja no WhatsApp"}</a>` : ""}
+          <h3 class="subtitulo-form">Resumo</h3>
+          ${p.itens.map((i) => `<div class="linha-resumo"><span>${i.quantidade}× ${escapar(i.nome)}${i.variante ? " · " + escapar(i.variante) : ""}</span><strong>${dinheiro(i.total)}</strong></div>`).join("")}
+          <div class="resumo-valores">
+            <div><span>Produtos</span><strong>${dinheiro(p.subtotal)}</strong></div>
+            ${p.entrega === "entrega" ? `<div><span>Entrega</span><strong>${Number(p.frete) ? dinheiro(p.frete) : "grátis"}</strong></div>` : ""}
+            ${Number(p.desconto) ? `<div><span>Desconto ${escapar(p.cupom || "")}</span><strong>− ${dinheiro(p.desconto)}</strong></div>` : ""}
+            <div class="total"><span>Total</span><strong>${dinheiro(p.total)}</strong></div>
+          </div>
+          <p class="dica">${p.entrega === "entrega" ? "Entrega em: " + escapar([p.endereco, p.bairro].filter(Boolean).join(" · ")) : "Retirada na loja" + (l.endereco_retirada ? ": " + escapar(l.endereco_retirada) : "")}<br>
+            Pagamento: ${PAGAMENTO_PEDIDO[p.pagamento]}${p.troco_para ? " (troco para " + dinheiro(p.troco_para) + ")" : ""}</p>
+          <p class="dica">Guarde este link para acompanhar o pedido.</p>
+          <a class="botao secundario largo" href="loja.html${apelido ? "?c=" + apelido : ""}">Voltar para a loja</a>
+          ${MODO_DEMO ? `<a class="botao largo" href="pedidos.html" style="margin-top:10px">Ver o pedido no painel da loja</a>` : ""}
+        </div>`;
+      if (pixTexto) desenharQR(c("qr-pix"), pixTexto);
+    }
+    async function copiarPix() {
+      try { await navigator.clipboard.writeText(c("pix-texto").value); mostrarAviso("Código Pix copiado! Cole no app do seu banco."); }
+      catch { c("pix-texto").select(); mostrarAviso("Selecione e copie o código.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>
