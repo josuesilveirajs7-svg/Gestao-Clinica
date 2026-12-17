@@ -197,3 +197,51 @@ input[type=search] { margin-top: 4px; }
 .dados dd { margin: 0; overflow-wrap: anywhere; }
 .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .subtitulo-form { margin: 22px 0 0; font-size: 1rem; }
+.linha-horario { display: grid; grid-template-columns: 1fr minmax(92px,120px) auto minmax(92px,120px); align-items: center; gap: 6px; margin: 4px 0; }
+.linha-horario .interruptor { margin: 0; }
+.linha-horario input[type=time] { padding: 8px 6px; }
+.linha-horario input:disabled { opacity: .35; }
+.linha-horario span { color: #6b7785; font-size: .85rem; }
+
+/* ---------- Agenda ---------- */
+.nav-data { display: flex; align-items: center; gap: 10px; }
+.nav-data button { padding: 8px 16px; font-size: 1.3rem; line-height: 1; }
+.titulo-data { flex: 1; text-align: center; font-family: var(--fonte-titulo); font-weight: 600; color: var(--cor-secundaria); font-size: 1.1rem; }
+.nav-opcoes { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+.nav-opcoes input[type=date] { width: auto; padding: 6px 10px; font-size: .85rem; }
+.alternador { display: flex; gap: 4px; }
+.resumo-dia { color: #6b7785; font-size: .9rem; margin: 6px 0 12px; }
+.item-agenda { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 12px 14px; margin-bottom: 8px;
+               display: flex; align-items: center; gap: 12px; cursor: pointer; border-left: 5px solid var(--cor-clara); }
+.item-agenda .hora { font-weight: 700; color: var(--cor-secundaria); min-width: 48px; line-height: 1.2; }
+.item-agenda .hora small { font-weight: 400; color: #6b7785; }
+.item-agenda .corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item-agenda .corpo strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-agenda .corpo small { color: #6b7785; }
+.item-agenda.compacto { padding: 8px 12px; box-shadow: none; border: 1px solid #e6eaef; border-left-width: 5px; }
+.item-agenda.bloqueio { background: repeating-linear-gradient(45deg, #f1f3f5, #f1f3f5 8px, #e9ecef 8px, #e9ecef 16px);
+                        border-left-color: #9aa5b1; box-shadow: none; }
+.chip-status { font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap;
+               background: var(--cor-clara); color: var(--cor-secundaria); }
+.status-confirmado { border-left-color: var(--cor-primaria); }
+.status-confirmado .chip-status, .chip-status.status-confirmado { background: var(--cor-primaria); color: var(--sobre-primaria); }
+.status-atendido { border-left-color: #1f7a4d; }
+.status-atendido .chip-status, .chip-status.status-atendido { background: #d9f2e4; color: #14543a; }
+.status-faltou { border-left-color: var(--cor-destaque); }
+.status-faltou .chip-status, .chip-status.status-faltou { background: var(--cor-destaque); color: #fff; }
+.status-cancelado { opacity: .55; border-left-color: #c9d1da; }
+.status-cancelado .corpo strong { text-decoration: line-through; }
+.status-cancelado .chip-status, .chip-status.status-cancelado { background: #e6eaef; color: #56616d; }
+.cabeca-dia { width: 100%; display: flex; justify-content: space-between; align-items: baseline; background: transparent;
+              color: var(--cor-secundaria); padding: 14px 2px 6px; border-bottom: 1px solid #e1e6ec; border-radius: 0; margin-bottom: 8px; }
+.cabeca-dia small { color: #6b7785; font-weight: 400; }
+.cabeca-dia.hoje strong { color: var(--cor-primaria); }
+.vazio-curto { color: #9aa5b1; margin: 0 0 6px 4px; }
+.botoes-status { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.botoes-status button { flex: 1; padding: 10px 8px; font-size: .9rem; background: var(--cor-clara); color: var(--cor-secundaria); }
+.botoes-status button.status-confirmado { background: var(--cor-primaria); color: var(--sobre-primaria); }
+.botoes-status button.status-atendido { background: #1f7a4d; color: #fff; }
+.botoes-status button.status-faltou { background: var(--cor-destaque); color: #fff; }
+.botoes-status button.status-cancelado { background: #e6eaef; color: #56616d; }
+.alertas { background: #fff4e5; border: 1px solid var(--cor-destaque2); border-radius: 10px; padding: 10px 12px; margin-top: 14px; font-size: .9rem; }
+.alertas ul { margin: 6px 0; padding-left: 18px; }

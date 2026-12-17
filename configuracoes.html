@@ -65,6 +65,18 @@
         <div id="modalidades"></div>
       </section>
 
+      <!-- ===== Horários ===== -->
+      <section class="cartao">
+        <h2>Horário de atendimento</h2>
+        <p class="dica">A agenda avisa quando um horário marcado fica fora destes.</p>
+        <div id="horarios"></div>
+        <label for="intervalo_min">Folga entre atendimentos (deslocamento)</label>
+        <select id="intervalo_min">
+          <option value="0">Sem folga</option><option value="15">15 min</option><option value="30">30 min</option>
+          <option value="45">45 min</option><option value="60">1 hora</option>
+        </select>
+      </section>
+
       <!-- ===== Contatos ===== -->
       <section class="cartao">
         <h2>Contatos e registro</h2>
@@ -141,6 +153,7 @@
       montarPaletas();
       montarFontes();
       montarModalidades();
+      montarHorarios();
       preencher(clinica);
     }
 
@@ -177,6 +190,43 @@
         mudar("modalidades", [...document.querySelectorAll("[data-modalidade]:checked")].map((x) => x.dataset.modalidade))));
     }
 
+    // Uma linha por dia da semana: atende? de que horas a que horas?
+    function montarHorarios() {
+      const ordem = [1, 2, 3, 4, 5, 6, 0]; // segunda primeiro
+      document.getElementById("horarios").innerHTML = ordem.map((d) => `
+        <div class="linha-horario">
+          <label class="interruptor"><input type="checkbox" data-dia="${d}"> ${DIAS_SEMANA[d]}</label>
+          <input type="time" data-inicio="${d}" step="900" aria-label="Início ${DIAS_SEMANA[d]}">
+          <span>às</span>
+          <input type="time" data-fim="${d}" step="900" aria-label="Fim ${DIAS_SEMANA[d]}">
+        </div>`).join("");
+      document.querySelectorAll("#horarios input").forEach((el) => el.addEventListener("change", lerHorarios));
+      document.getElementById("intervalo_min").addEventListener("change", (e) => mudar("intervalo_min", Number(e.target.value)));
+    }
+
+    function lerHorarios() {
+      const h = {};
+      document.querySelectorAll("[data-dia]").forEach((c) => {
+        const d = c.dataset.dia;
+        const ini = document.querySelector(`[data-inicio="${d}"]`), fim = document.querySelector(`[data-fim="${d}"]`);
+        ini.disabled = fim.disabled = !c.checked;
+        if (c.checked) h[d] = [ini.value || "08:00", fim.value || "18:00"];
+      });
+      mudar("horarios", h);
+    }
+
+    function preencherHorarios(c) {
+      const h = c.horarios || {};
+      document.querySelectorAll("[data-dia]").forEach((cx) => {
+        const d = cx.dataset.dia;
+        cx.checked = !!h[d];
+        document.querySelector(`[data-inicio="${d}"]`).value = h[d]?.[0] || "08:00";
+        document.querySelector(`[data-fim="${d}"]`).value = h[d]?.[1] || "18:00";
+        document.querySelector(`[data-inicio="${d}"]`).disabled = document.querySelector(`[data-fim="${d}"]`).disabled = !h[d];
+      });
+      document.getElementById("intervalo_min").value = c.intervalo_min || 0;
+    }
+
     function montarFontes() {
       const opcoes = FONTES.map((f) => `<option value="${f}">${f}</option>`).join("");
       document.getElementById("fonte_titulo").innerHTML = opcoes;
@@ -193,6 +243,7 @@
       });
       document.querySelectorAll("[data-modalidade]").forEach((cx) =>
         (cx.checked = (c.modalidades || []).includes(cx.dataset.modalidade)));
+      preencherHorarios(c);
       atualizarPrevia();
     }
 
@@ -253,6 +304,8 @@
         .concat(CORES.map(([c]) => c))
         .forEach((campo) => (dados[campo] = rascunho[campo] || null));
       dados.modalidades = rascunho.modalidades;
+      dados.horarios = rascunho.horarios || {};
+      dados.intervalo_min = rascunho.intervalo_min || 0;
       try {
         await salvarClinica(clinica.id, dados);
         clinica = { ...clinica, ...dados };

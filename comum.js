@@ -31,7 +31,10 @@ const CLINICA_DEMO = {
   email: "fisiopatriciapcast@gmail.com",
   endereco: "",
   registro: "Crefito-6 394992-F",
-  modalidades: ["domicilio"]
+  modalidades: ["domicilio"],
+  horarios: { 1: ["08:00", "17:00"], 2: ["12:00", "21:00"], 3: ["08:00", "17:00"],
+              4: ["12:00", "21:00"], 5: ["12:00", "21:00"], 6: ["08:00", "18:00"] },
+  intervalo_min: 30
 };
 
 // Fontes que podem ser escolhidas nas configurações
@@ -201,7 +204,13 @@ function ultimaMarca() {
 // ---------------------------------------------------------------------
 
 // Dados de exemplo usados só no modo demonstração
+const HOJE_DEMO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
 const DEMO_DADOS = {
+  agendamentos: [
+    { id: "a1", paciente_id: "p1", servico_id: "s1", data: HOJE_DEMO, hora: "13:00", duracao_min: 60, modalidade: "domicilio", preco: 180, status: "confirmado" },
+    { id: "a2", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "15:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "agendado" }
+  ],
+  bloqueios: [],
   categorias: [
     { id: "cat1", nome: "Fisioterapia", ordem: 1 },
     { id: "cat2", nome: "Estética corporal e bem-estar", ordem: 2 },
@@ -222,16 +231,50 @@ const DEMO_DADOS = {
   ]
 };
 
-// Lista todos os registros de uma tabela da clínica do usuário.
-async function listar(tabela) {
+// Lista os registros de uma tabela da clínica do usuário.
+// periodo (opcional): { campo: "data", de: "2026-12-01", ate: "2026-12-31" }
+async function listar(tabela, periodo) {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_" + tabela);
-    return salvo ? JSON.parse(salvo) : structuredClone(DEMO_DADOS[tabela] || []);
+    let lista = salvo ? JSON.parse(salvo) : structuredClone(DEMO_DADOS[tabela] || []);
+    if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
+    return lista;
   }
-  const { data, error } = await banco.from(tabela).select("*");
+  let consulta = banco.from(tabela).select("*");
+  if (periodo) consulta = consulta.gte(periodo.campo, periodo.de).lte(periodo.campo, periodo.ate);
+  const { data, error } = await consulta;
   if (error) throw error;
   return data;
 }
+
+// Apaga um registro (usado só onde apagar é permitido, ex.: bloqueios).
+async function apagar(tabela, id) {
+  if (MODO_DEMO) {
+    const lista = (await listar(tabela)).filter((r) => r.id !== id);
+    localStorage.setItem("demo_" + tabela, JSON.stringify(lista));
+    return;
+  }
+  const { error } = await banco.from(tabela).delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------
+// DATAS (sempre no horário local, nunca em UTC)
+// ---------------------------------------------------------------------
+
+// Data de hoje no formato do banco: "2026-12-17"
+function dataISO(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// "2026-12-17" -> objeto Date ao meio-dia (evita erro de fuso)
+function paraData(iso) { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d, 12); }
+// Soma dias a uma data "AAAA-MM-DD"
+function somarDias(iso, dias) { const d = paraData(iso); d.setDate(d.getDate() + dias); return dataISO(d); }
+// "09:30" -> 570 minutos
+function minutos(hora) { const [h, m] = String(hora).slice(0, 5).split(":").map(Number); return h * 60 + m; }
+// 570 -> "09:30"
+function hora(min) { return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`; }
+const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 // Cria (sem id) ou altera (com id) um registro. Devolve o registro salvo.
 async function gravar(tabela, registro) {

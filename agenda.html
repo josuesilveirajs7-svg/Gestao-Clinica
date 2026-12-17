@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Agenda</title>
+  <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Agenda</div>
+  </header>
+
+  <main class="conteudo">
+    <!-- Navegação de datas -->
+    <div class="nav-data">
+      <button type="button" class="secundario" onclick="mover(-1)" aria-label="Anterior">‹</button>
+      <div class="titulo-data" id="titulo-data"></div>
+      <button type="button" class="secundario" onclick="mover(1)" aria-label="Próximo">›</button>
+    </div>
+    <div class="nav-opcoes">
+      <button type="button" class="filtro" onclick="irPara(dataISO())">Hoje</button>
+      <input type="date" id="escolher-data" aria-label="Escolher data">
+      <span style="flex:1"></span>
+      <div class="alternador">
+        <button type="button" class="filtro" id="ver-dia" onclick="trocarVisao('dia')">Dia</button>
+        <button type="button" class="filtro" id="ver-semana" onclick="trocarVisao('semana')">Semana</button>
+      </div>
+    </div>
+    <p class="resumo-dia" id="resumo-dia"></p>
+    <div id="agenda"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" class="secundario" onclick="abrirBloqueio()">Bloquear</button>
+    <button type="button" onclick="abrirAgendamento()">+ Agendar</button>
+  </div>
+
+  <!-- ===== Janela: detalhe do atendimento ===== -->
+  <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
+
+  <!-- ===== Janela: agendar / editar ===== -->
+  <div class="janela oculto" id="janela-form">
+    <form class="cartao janela-caixa" id="form-agendamento" autocomplete="off">
+      <h2 id="titulo-form">Novo agendamento</h2>
+
+      <label for="f-paciente">Paciente *</label>
+      <input id="f-paciente" list="lista-pacientes" placeholder="Digite o nome..." required>
+      <datalist id="lista-pacientes"></datalist>
+      <small class="dica">Paciente novo? <a href="pacientes.html">Cadastre aqui</a> e volte.</small>
+
+      <label for="f-servico">Serviço *</label>
+      <select id="f-servico" required></select>
+
+      <div class="duas-colunas">
+        <div><label for="f-data">Data *</label><input id="f-data" type="date" required></div>
+        <div><label for="f-hora">Hora *</label><input id="f-hora" type="time" step="900" required></div>
+      </div>
+      <div class="duas-colunas">
+        <div><label for="f-duracao">Duração</label><select id="f-duracao"></select></div>
+        <div><label for="f-modalidade">Onde</label><select id="f-modalidade"></select></div>
+      </div>
+
+      <label for="f-preco">Preço (R$)</label>
+      <input id="f-preco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="a definir">
+
+      <label for="f-obs">Observações</label>
+      <textarea id="f-obs" rows="2" maxlength="300"></textarea>
+
+      <div class="alertas oculto" id="alertas"></div>
+
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===== Janela: bloqueio ===== -->
+  <div class="janela oculto" id="janela-bloqueio">
+    <form class="cartao janela-caixa" id="form-bloqueio">
+      <h2>Bloquear horário</h2>
+      <p class="dica">Folga, feriado ou compromisso: a agenda avisa se alguém marcar nesse período.</p>
+      <label for="b-data">Data</label>
+      <input id="b-data" type="date" required>
+      <label class="interruptor"><input type="checkbox" id="b-dia-todo" checked> Dia inteiro</label>
+      <div class="duas-colunas oculto" id="b-horas">
+        <div><label for="b-inicio">Das</label><input id="b-inicio" type="time" step="900" value="12:00"></div>
+        <div><label for="b-fim">Às</label><input id="b-fim" type="time" step="900" value="14:00"></div>
+      </div>
+      <label for="b-motivo">Motivo (opcional)</label>
+      <input id="b-motivo" maxlength="80" placeholder="Ex.: feriado, consulta médica">
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit">Bloquear</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const STATUS = {
+      agendado:   { nome: "Agendado",   acao: "Agendado" },
+      confirmado: { nome: "Confirmado", acao: "Confirmar" },
+      atendido:   { nome: "Atendido",   acao: "Atendido" },
+      faltou:     { nome: "Faltou",     acao: "Faltou" },
+      cancelado:  { nome: "Cancelado",  acao: "Cancelar" }
+    };
+    const DURACOES = [15, 30, 45, 60, 75, 90, 120, 150, 180];
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+    let clinica, pacientes = [], servicos = [], agendamentos = [], bloqueios = [];
+    let dataAtual = new URLSearchParams(location.search).get("data") || dataISO();
+    let visao = localStorage.getItem("agenda_visao") || "dia";
+    let editando = null;     // agendamento aberto no formulário
+    let confirmarMesmoAssim = false;
+
+    // ---------- Início ----------
+    async function iniciar() {
+      if (!(await exigirLogin())) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      try {
+        [pacientes, servicos] = await Promise.all([listar("pacientes"), listar("servicos")]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar dados.", "erro"); return; }
+      pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      servicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      document.getElementById("f-duracao").innerHTML = DURACOES.map((m) => `<option value="${m}">${duracaoTexto(m)}</option>`).join("");
+      await carregarPeriodo();
+    }
+
+    // ---------- Ajudantes ----------
+    const paciente = (id) => pacientes.find((p) => p.id === id) || { nome: "Paciente removido" };
+    const servico = (id) => servicos.find((s) => s.id === id) || { nome: "Serviço" };
+    const ativo = (a) => a.status !== "cancelado" && a.status !== "faltou";
+    function duracaoTexto(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h}h${m ? " " + m + "min" : ""}` : `${m} min`; }
+    function dataTexto(iso, curto) {
+      const d = paraData(iso);
+      return curto ? `${DIAS_SEMANA[d.getDay()].slice(0, 3)}, ${d.getDate()}/${d.getMonth() + 1}`
+                   : `${DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
+    }
+    const horarioDoDia = (iso) => (clinica.horarios || {})[paraData(iso).getDay()];
+    function inicioDaSemana(iso) { const d = paraData(iso).getDay(); return somarDias(iso, d === 0 ? -6 : 1 - d); }
+
+    // ---------- Carregar e navegar ----------
+    async function carregarPeriodo() {
+      const de = visao === "dia" ? dataAtual : inicioDaSemana(dataAtual);
+      const ate = visao === "dia" ? dataAtual : somarDias(de, 6);
+      try {
+        [agendamentos, bloqueios] = await Promise.all([
+          listar("agendamentos", { campo: "data", de, ate }),
+          listar("bloqueios", { campo: "data", de, ate })]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar a agenda.", "erro"); return; }
+      agendamentos.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+      desenhar(de, ate);
+    }
+
+    function mover(passo) { irPara(somarDias(dataAtual, passo * (visao === "dia" ? 1 : 7))); }
+    function irPara(iso) { dataAtual = iso; history.replaceState(null, "", "?data=" + iso); carregarPeriodo(); }
+    function trocarVisao(v) { visao = v; localStorage.setItem("agenda_visao", v); carregarPeriodo(); }
+    document.getElementById("escolher-data").addEventListener("change", (e) => e.target.value && irPara(e.target.value));
+
+    // ---------- Desenhar ----------
+    function desenhar(de, ate) {
+      document.getElementById("ver-dia").classList.toggle("ativo", visao === "dia");
+      document.getElementById("ver-semana").classList.toggle("ativo", visao === "semana");
+      document.getElementById("escolher-data").value = dataAtual;
+      document.getElementById("titulo-data").textContent = visao === "dia"
+        ? (dataAtual === dataISO() ? "Hoje · " : "") + dataTexto(dataAtual)
+        : `${dataTexto(de, true)} a ${dataTexto(ate, true)}`;
+
+      const validos = agendamentos.filter(ativo);
+      const previsto = validos.reduce((s, a) => s + (Number(a.preco) || 0), 0);
+      const partes = [`${validos.length} atendimento(s)`];
+      if (previsto) partes.push("previsão " + dinheiro(previsto));
+      if (visao === "dia") {
+        const h = horarioDoDia(dataAtual);
+        partes.unshift(h ? `Atende ${h[0]}–${h[1]}` : "Fechado neste dia");
+      }
+      document.getElementById("resumo-dia").textContent = partes.join(" · ");
+
+      const agenda = document.getElementById("agenda");
+      if (visao === "dia") {
+        agenda.innerHTML = itensDoDia(dataAtual) || `<p class="vazio">Nenhum atendimento neste dia.</p>`;
+      } else {
+        let html = "";
+        for (let i = 0; i < 7; i++) {
+          const dia = somarDias(de, i), h = horarioDoDia(dia);
+          html += `<button type="button" class="cabeca-dia ${dia === dataISO() ? "hoje" : ""}" onclick="visao='dia';irPara('${dia}')">
+              <strong>${dataTexto(dia)}</strong><small>${h ? h[0] + "–" + h[1] : "fechado"}</small></button>
+            ${itensDoDia(dia, true) || '<p class="vazio-curto">—</p>'}`;
+        }
+        agenda.innerHTML = html;
+      }
+    }
+
+    // Cartões do dia: atendimentos e bloqueios em ordem de horário
+    function itensDoDia(dia, compacto) {
+      const itens = [
+        ...agendamentos.filter((a) => a.data === dia).map((a) => ({ tipo: "a", ordem: a.hora.slice(0, 5), a })),
+        ...bloqueios.filter((b) => b.data === dia).map((b) => ({ tipo: "b", ordem: b.hora_inicio ? b.hora_inicio.slice(0, 5) : "00:00", b }))
+      ].sort((x, y) => x.ordem.localeCompare(y.ordem));
+
+      return itens.map(({ tipo, a, b }) => {
+        if (tipo === "b") return `
+          <div class="item-agenda bloqueio" onclick="abrirDetalheBloqueio('${b.id}')">
+            <div class="hora">${b.hora_inicio ? b.hora_inicio.slice(0, 5) + "<br>" + b.hora_fim.slice(0, 5) : "Dia<br>todo"}</div>
+            <div class="corpo"><strong>Bloqueado</strong><small>${escapar(b.motivo || "")}</small></div>
+          </div>`;
+        const p = paciente(a.paciente_id), s = servico(a.servico_id);
+        const fim = hora(minutos(a.hora) + a.duracao_min);
+        return `
+          <div class="item-agenda status-${a.status} ${compacto ? "compacto" : ""}" onclick="abrirDetalhe('${a.id}')">
+            <div class="hora">${a.hora.slice(0, 5)}${compacto ? "" : "<br><small>" + fim + "</small>"}</div>
+            <div class="corpo">
+              <strong>${escapar(p.nome)}</strong>
+              <small>${escapar(s.nome)}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
+            </div>
+            <span class="chip-status">${STATUS[a.status].nome}</span>
+          </div>`;
+      }).join("");
+    }
+
+    // ---------- Detalhe ----------
+    function abrirDetalhe(id) {
+      const a = agendamentos.find((x) => x.id === id);
+      const p = paciente(a.paciente_id), s = servico(a.servico_id);
+      const tel = String(p.telefone || "").replace(/\D/g, "");
+      const endereco = [p.rua, p.numero, p.complemento, p.bairro, p.cidade].filter(Boolean).join(", ");
+      const quando = `${dataTexto(a.data).toLowerCase()} às ${a.hora.slice(0, 5)}`;
+      const lembrete = `Olá, ${p.nome.split(" ")[0]}! Passando para confirmar seu atendimento de ${s.nome} ${a.data === dataISO() ? "hoje" : ([0, 6].includes(paraData(a.data).getDay()) ? "no " : "na ") + quando.split(" às")[0]} às ${a.hora.slice(0, 5)}. Posso confirmar? ${clinica.nome}`;
+
+      const linhas = [
+        ["Quando", `${dataTexto(a.data)}, ${a.hora.slice(0, 5)}–${hora(minutos(a.hora) + a.duracao_min)}`],
+        ["Serviço", `${s.nome} (${duracaoTexto(a.duracao_min)})`],
+        ["Onde", MODALIDADES[a.modalidade] || ""],
+        ["Endereço", a.modalidade === "domicilio" ? endereco : ""],
+        ["Referência", a.modalidade === "domicilio" ? p.referencia : ""],
+        ["Preço", a.preco != null ? dinheiro(a.preco) : "a definir"],
+        ["Observações", a.observacoes]
+      ].filter(([, v]) => v);
+
+      document.getElementById("detalhe").innerHTML = `
+        <div class="cabeca-resumo">
+          <span class="avatar grande">${escapar(iniciais(p.nome))}</span>
+          <div><h2>${escapar(p.nome)}</h2><span class="chip-status status-${a.status}">${STATUS[a.status].nome}</span></div>
+        </div>
+        <label>Mudar status</label>
+        <div class="botoes-status">${Object.entries(STATUS).filter(([k]) => k !== a.status && k !== "agendado")
+          .map(([k, v]) => `<button type="button" class="status-${k}" onclick="mudarStatus('${a.id}','${k}')">${v.acao}</button>`).join("")}
+        </div>
+        <div class="acoes-rapidas">
+          ${tel ? `<a class="botao" href="https://wa.me/55${tel}?text=${encodeURIComponent(lembrete)}" target="_blank" rel="noopener">Lembrete no WhatsApp</a>` : ""}
+          ${a.modalidade === "domicilio" && endereco ? `<a class="botao secundario-link" target="_blank" rel="noopener"
+             href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}">Mapa</a>` : ""}
+        </div>
+        <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+        <div class="botoes-janela"><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          <button type="button" onclick="abrirAgendamento('${a.id}')">Editar / remarcar</button>
+        </div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function mudarStatus(id, status) {
+      try {
+        await gravar("agendamentos", { id, status });
+        fecharJanelas();
+        mostrarAviso("Status: " + STATUS[status].nome);
+        await carregarPeriodo();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao mudar status.", "erro"); }
+    }
+
+    // ---------- Formulário de agendamento ----------
+    const rotuloPaciente = (p) => p.telefone ? `${p.nome} — ${p.telefone}` : p.nome;
+
+    function abrirAgendamento(id) {
+      fecharJanelas();
+      confirmarMesmoAssim = false;
+      document.getElementById("alertas").classList.add("oculto");
+      editando = id ? { ...agendamentos.find((a) => a.id === id) } : { data: dataAtual, status: "agendado" };
+      document.getElementById("titulo-form").textContent = id ? "Editar agendamento" : "Novo agendamento";
+
+      // Listas: pacientes ativos e serviços ativos (+ o do agendamento, se estiver inativo)
+      document.getElementById("lista-pacientes").innerHTML = pacientes.filter((p) => p.ativo !== false)
+        .map((p) => `<option value="${escapar(rotuloPaciente(p))}">`).join("");
+      const lista = servicos.filter((s) => s.ativo !== false || s.id === editando.servico_id);
+      document.getElementById("f-servico").innerHTML = `<option value="">Escolha...</option>` +
+        lista.map((s) => `<option value="${s.id}">${escapar(s.nome)}</option>`).join("");
+
+      document.getElementById("f-paciente").value = editando.paciente_id ? rotuloPaciente(paciente(editando.paciente_id)) : "";
+      document.getElementById("f-servico").value = editando.servico_id || "";
+      document.getElementById("f-data").value = editando.data;
+      document.getElementById("f-hora").value = editando.hora ? editando.hora.slice(0, 5) : sugerirHora(editando.data);
+      preencherModalidades(editando.modalidade);
+      const dur = document.getElementById("f-duracao");
+      if (editando.duracao_min && !DURACOES.includes(editando.duracao_min))
+        dur.insertAdjacentHTML("beforeend", `<option value="${editando.duracao_min}">${duracaoTexto(editando.duracao_min)}</option>`);
+      dur.value = editando.duracao_min || 60;
+      document.getElementById("f-preco").value = editando.preco ?? "";
+      document.getElementById("f-obs").value = editando.observacoes || "";
+      document.getElementById("janela-form").classList.remove("oculto");
+    }
+
+    // Próximo horário livre do dia (depois do último atendimento + folga)
+    function sugerirHora(dia) {
+      const h = horarioDoDia(dia);
+      let livre = h ? minutos(h[0]) : 8 * 60;
+      agendamentos.filter((a) => a.data === dia && ativo(a)).forEach((a) => {
+        livre = Math.max(livre, minutos(a.hora) + a.duracao_min + (clinica.intervalo_min || 0));
+      });
+      return hora(Math.min(Math.ceil(livre / 15) * 15, 23 * 60));
+    }
+
+    // Opções de "Onde": as do serviço que a clínica atende
+    function preencherModalidades(escolhida) {
+      const s = servicos.find((x) => x.id === document.getElementById("f-servico").value);
+      const doServico = s?.modalidades?.length ? s.modalidades : (clinica.modalidades || ["domicilio"]);
+      const opcoes = doServico.filter((m) => (clinica.modalidades || ["domicilio"]).includes(m));
+      const sel = document.getElementById("f-modalidade");
+      sel.innerHTML = (opcoes.length ? opcoes : doServico).map((m) => `<option value="${m}">${MODALIDADES[m]}</option>`).join("");
+      if (escolhida && [...sel.options].some((o) => o.value === escolhida)) sel.value = escolhida;
+    }
+
+    // Ao trocar o serviço: duração, onde e preço vêm do cadastro do serviço
+    document.getElementById("f-servico").addEventListener("change", () => {
+      const s = servicos.find((x) => x.id === document.getElementById("f-servico").value);
+      if (!s) return;
+      preencherModalidades();
+      const dur = document.getElementById("f-duracao");
+      if (!DURACOES.includes(s.duracao_min)) dur.insertAdjacentHTML("beforeend", `<option value="${s.duracao_min}">${duracaoTexto(s.duracao_min)}</option>`);
+      dur.value = s.duracao_min || 60;
+      atualizarPreco();
+    });
+    document.getElementById("f-modalidade").addEventListener("change", atualizarPreco);
+    function atualizarPreco() {
+      const s = servicos.find((x) => x.id === document.getElementById("f-servico").value);
+      const p = s?.["preco_" + document.getElementById("f-modalidade").value];
+      document.getElementById("f-preco").value = p ?? "";
+    }
+    // Mexeu em data/hora: verifica conflitos de novo
+    ["f-data", "f-hora", "f-duracao"].forEach((id) =>
+      document.getElementById(id).addEventListener("change", () => { confirmarMesmoAssim = false; document.getElementById("alertas").classList.add("oculto"); }));
+
+    // Confere choque de horário, bloqueio e horário de atendimento
+    async function verificarConflitos(r) {
+      const avisos = [];
+      const ini = minutos(r.hora), fim = ini + r.duracao_min, folga = clinica.intervalo_min || 0;
+      const h = horarioDoDia(r.data);
+      if (!h) avisos.push(`${DIAS_SEMANA[paraData(r.data).getDay()]} está marcado como dia fechado.`);
+      else if (ini < minutos(h[0]) || fim > minutos(h[1])) avisos.push(`Fora do horário de atendimento (${h[0]}–${h[1]}).`);
+
+      const [doDia, bloqDia] = await Promise.all([
+        listar("agendamentos", { campo: "data", de: r.data, ate: r.data }),
+        listar("bloqueios", { campo: "data", de: r.data, ate: r.data })]);
+      doDia.filter((a) => a.id !== r.id && ativo(a)).forEach((a) => {
+        const aIni = minutos(a.hora), aFim = aIni + a.duracao_min;
+        // Choque considerando a folga de deslocamento nos dois sentidos
+        if (ini < aFim + folga && aIni < fim + folga) {
+          avisos.push(`Choca com ${paciente(a.paciente_id).nome} às ${a.hora.slice(0, 5)}${folga ? ` (com ${folga} min de folga)` : ""}.`);
+        }
+      });
+      bloqDia.forEach((b) => {
+        if (!b.hora_inicio || (ini < minutos(b.hora_fim) && minutos(b.hora_inicio) < fim))
+          avisos.push(`Horário bloqueado${b.motivo ? ": " + b.motivo : ""}.`);
+      });
+      return avisos;
+    }
+
+    document.getElementById("form-agendamento").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const texto = document.getElementById("f-paciente").value.trim();
+      const p = pacientes.find((x) => rotuloPaciente(x) === texto) ||
+                pacientes.filter((x) => x.nome.toLowerCase() === texto.toLowerCase()).at(0);
+      if (!p) { mostrarAviso("Escolha um paciente da lista.", "erro"); return; }
+
+      const precoTexto = document.getElementById("f-preco").value;
+      const registro = {
+        id: editando.id,
+        paciente_id: p.id,
+        servico_id: document.getElementById("f-servico").value || null,
+        data: document.getElementById("f-data").value,
+        hora: document.getElementById("f-hora").value,
+        duracao_min: Number(document.getElementById("f-duracao").value),
+        modalidade: document.getElementById("f-modalidade").value,
+        preco: precoTexto === "" ? null : Number(precoTexto),
+        observacoes: document.getElementById("f-obs").value.trim() || null,
+        status: editando.status || "agendado"
+      };
+      // Remarcou para outro dia/hora: volta para "agendado"
+      if (editando.id && (registro.data !== editando.data || registro.hora !== editando.hora.slice(0, 5)) && registro.status !== "cancelado")
+        registro.status = "agendado";
+
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      try {
+        if (!confirmarMesmoAssim) {
+          const avisos = await verificarConflitos(registro);
+          if (avisos.length) {
+            const caixa = document.getElementById("alertas");
+            caixa.innerHTML = `<strong>Atenção:</strong><ul>${avisos.map((a) => `<li>${escapar(a)}</li>`).join("")}</ul>
+              <small>Toque em "Salvar mesmo assim" para encaixar.</small>`;
+            caixa.classList.remove("oculto");
+            botao.textContent = "Salvar mesmo assim";
+            confirmarMesmoAssim = true;
+            botao.disabled = false;
+            return;
+          }
+        }
+        await gravar("agendamentos", registro);
+        fecharJanelas();
+        mostrarAviso(editando.id ? "Agendamento atualizado!" : "Agendado!");
+        dataAtual = registro.data;
+        await carregarPeriodo();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+      botao.disabled = false;
+      botao.textContent = "Salvar";
+    });
+
+    // ---------- Bloqueios ----------
+    function abrirBloqueio() {
+      fecharJanelas();
+      document.getElementById("b-data").value = dataAtual;
+      document.getElementById("b-motivo").value = "";
+      document.getElementById("janela-bloqueio").classList.remove("oculto");
+    }
+    document.getElementById("b-dia-todo").addEventListener("change", (e) =>
+      document.getElementById("b-horas").classList.toggle("oculto", e.target.checked));
+
+    document.getElementById("form-bloqueio").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const diaTodo = document.getElementById("b-dia-todo").checked;
+      const r = {
+        data: document.getElementById("b-data").value,
+        hora_inicio: diaTodo ? null : document.getElementById("b-inicio").value,
+        hora_fim: diaTodo ? null : document.getElementById("b-fim").value,
+        motivo: document.getElementById("b-motivo").value.trim() || null
+      };
+      if (!diaTodo && minutos(r.hora_fim) <= minutos(r.hora_inicio)) { mostrarAviso("O fim deve ser depois do início.", "erro"); return; }
+      try {
+        await gravar("bloqueios", r);
+        fecharJanelas();
+        mostrarAviso("Horário bloqueado.");
+        await carregarPeriodo();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao bloquear.", "erro"); }
+    });
+
+    function abrirDetalheBloqueio(id) {
+      const b = bloqueios.find((x) => x.id === id);
+      document.getElementById("detalhe").innerHTML = `
+        <h2>Horário bloqueado</h2>
+        <dl class="dados"><dt>Quando</dt><dd>${dataTexto(b.data)}, ${b.hora_inicio ? b.hora_inicio.slice(0, 5) + "–" + b.hora_fim.slice(0, 5) : "dia inteiro"}</dd>
+          ${b.motivo ? `<dt>Motivo</dt><dd>${escapar(b.motivo)}</dd>` : ""}</dl>
+        <div class="botoes-janela"><button type="button" class="destaque" onclick="removerBloqueio('${b.id}')">Desbloquear</button>
+          <span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button></div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function removerBloqueio(id) {
+      try { await apagar("bloqueios", id); fecharJanelas(); mostrarAviso("Desbloqueado."); await carregarPeriodo(); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao desbloquear.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>
