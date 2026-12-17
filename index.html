@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=24">
+  <link rel="stylesheet" href="estilo.css?v=25">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=24"></script>
-  <script src="comum.js?v=24"></script>
+  <script src="config.js?v=25"></script>
+  <script src="comum.js?v=25"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -56,7 +56,7 @@
         <a class="item-menu" data-modulo="ficha" data-perfis="dono,admin_sistema" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
         <a class="item-menu" data-perfis="dono,admin_sistema" href="equipe.html"><span class="icone">👥</span><strong>Equipe</strong><small>Usuários, perfis e convites</small></a>
         <a class="item-menu" data-perfis="dono,admin_sistema" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Marca, horários, online e recibo</small></a>
-        <a class="item-menu item-admin" data-perfis="admin_sistema" href="admin.html"><span class="icone">🛠</span><strong>Painel do administrador</strong><small>Clínicas, módulos e suporte</small></a>
+        <a class="item-menu item-admin" data-perfis="admin_sistema" href="admin.html"><span class="icone">🛠</span><strong>Painel do administrador</strong><small>Empresas clientes, módulos e suporte</small></a>
       </nav>
       <div data-rodape></div>
     </main>
@@ -65,7 +65,7 @@
   <script>
     // Ao abrir: mostra a marca do último acesso e decide entre login e início.
     async function iniciar() {
-      aplicarMarca(ultimaMarca());
+      aplicarMarca(MARCA_JP); // login sempre com a marca da JP Sistemas
       if (MODO_DEMO) document.getElementById("faixa-demo").classList.remove("oculto");
 
       const usuario = await usuarioAtual();

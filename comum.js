@@ -49,6 +49,14 @@ const CLINICA_DEMO = {
   aviso_falta_h: 24
 };
 
+// Marca da JP Sistemas: aparece no login, antes de saber de qual empresa é a pessoa
+const MARCA_JP = {
+  id: "jp", nome: "JP Sistemas", slogan: "Agenda e gestão para o seu negócio", logo_url: "icone-512.png",
+  cor_primaria: "#1A1D23", cor_secundaria: "#0A0B0D", cor_clara: "#DCE7FF", cor_fundo: "#F4F5F7",
+  cor_texto: "#111317", cor_destaque: "#5B9BFF", cor_destaque2: "#9CC2FF",
+  fonte_titulo: "Poppins", fonte_texto: "Inter"
+};
+
 // Fontes que podem ser escolhidas nas configurações
 const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond", "Lora",
                 "Montserrat", "Poppins", "Nunito", "Raleway", "Inter", "Quicksand"];
@@ -230,6 +238,7 @@ function aplicarMarca(c, alvo = document.documentElement) {
 
   if (alvo === document.documentElement) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.cor_secundaria);
+    if (c.id === "jp") return; // marca da JP: não guarda nem troca palavras
     // Guarda a marca para a tela de login já abrir com a cara da clínica
     localStorage.setItem("ultima_marca", JSON.stringify(c));
     aplicarPalavras(c);
