@@ -212,6 +212,13 @@ const DEMO_DADOS = {
     { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
     { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
     { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["domicilio"], ativo: true }
+  ],
+  pacientes: [
+    { id: "p1", nome: "Maria Exemplo da Silva", telefone: "(85) 90000-0001", data_nascimento: "1968-04-12",
+      cep: "60000-000", rua: "Rua Exemplo", numero: "100", bairro: "Aldeota", cidade: "Fortaleza",
+      referencia: "Prédio azul, apto 302", origem: "Indicação", ativo: true },
+    { id: "p2", nome: "João Exemplo Souza", telefone: "(85) 90000-0002", data_nascimento: "1990-09-30",
+      bairro: "Messejana", cidade: "Fortaleza", origem: "Instagram", ativo: true }
   ]
 };
 

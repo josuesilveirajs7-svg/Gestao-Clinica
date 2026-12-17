@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Pacientes</title>
+  <meta name="claude:search" content="Tela de pacientes de um sistema para clínicas: busca por nome ou telefone, lista em ordem alfabética, resumo com atalhos para WhatsApp e mapa, e cadastro com endereço preenchido pelo CEP.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Pacientes</div>
+  </header>
+
+  <main class="conteudo">
+    <input id="busca" type="search" placeholder="Buscar por nome ou telefone..." aria-label="Buscar paciente">
+    <div class="linha-contagem">
+      <span id="contagem"></span>
+      <label class="interruptor"><input type="checkbox" id="ver-inativos"> Mostrar inativos</label>
+    </div>
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" onclick="abrirFormulario()">+ Novo paciente</button>
+  </div>
+
+  <!-- ===== Janela: resumo do paciente ===== -->
+  <div class="janela oculto" id="janela-resumo">
+    <div class="cartao janela-caixa" id="resumo"></div>
+  </div>
+
+  <!-- ===== Janela: cadastro/edição ===== -->
+  <div class="janela oculto" id="janela-form">
+    <form class="cartao janela-caixa" id="form-paciente" autocomplete="off">
+      <h2 id="titulo-form">Novo paciente</h2>
+
+      <label for="f-nome">Nome completo *</label>
+      <input id="f-nome" data-campo="nome" required maxlength="100">
+
+      <div class="duas-colunas">
+        <div><label for="f-telefone">WhatsApp</label>
+          <input id="f-telefone" data-campo="telefone" inputmode="tel" placeholder="(85) 90000-0000" maxlength="15"></div>
+        <div><label for="f-nascimento">Nascimento</label>
+          <input id="f-nascimento" data-campo="data_nascimento" type="date"></div>
+      </div>
+
+      <div class="duas-colunas">
+        <div><label for="f-sexo">Sexo</label>
+          <select id="f-sexo" data-campo="sexo">
+            <option value="">—</option><option>Feminino</option><option>Masculino</option><option>Outro</option>
+          </select></div>
+        <div><label for="f-cpf">CPF (opcional)</label>
+          <input id="f-cpf" data-campo="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div>
+      </div>
+
+      <label for="f-email">E-mail</label>
+      <input id="f-email" data-campo="email" type="email" maxlength="100">
+
+      <h3 class="subtitulo-form">Endereço</h3>
+      <div class="duas-colunas">
+        <div><label for="f-cep">CEP</label>
+          <input id="f-cep" data-campo="cep" inputmode="numeric" placeholder="00000-000" maxlength="9"></div>
+        <div><label for="f-numero">Número</label>
+          <input id="f-numero" data-campo="numero" maxlength="10"></div>
+      </div>
+      <label for="f-rua">Rua</label>
+      <input id="f-rua" data-campo="rua" maxlength="120">
+      <div class="duas-colunas">
+        <div><label for="f-bairro">Bairro</label><input id="f-bairro" data-campo="bairro" maxlength="60"></div>
+        <div><label for="f-cidade">Cidade</label><input id="f-cidade" data-campo="cidade" maxlength="60"></div>
+      </div>
+      <label for="f-complemento">Complemento</label>
+      <input id="f-complemento" data-campo="complemento" maxlength="60" placeholder="Apto, bloco, casa...">
+      <label for="f-referencia">Ponto de referência</label>
+      <input id="f-referencia" data-campo="referencia" maxlength="150" placeholder="Ex.: portão verde, ao lado da farmácia">
+
+      <h3 class="subtitulo-form">Outros</h3>
+      <label for="f-origem">Como conheceu a clínica</label>
+      <input id="f-origem" data-campo="origem" list="origens" maxlength="60">
+      <datalist id="origens">
+        <option>Indicação</option><option>Instagram</option><option>Google</option>
+        <option>WhatsApp</option><option>Médico</option><option>Outro</option>
+      </datalist>
+      <label for="f-observacoes">Observações (recados práticos, não clínicos)</label>
+      <textarea id="f-observacoes" data-campo="observacoes" rows="2" maxlength="500"></textarea>
+
+      <div class="botoes-janela">
+        <button type="button" class="secundario oculto" id="botao-ativo" onclick="alternarAtivo()">Desativar</button>
+        <span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    let pacientes = [];
+    let editando = null;
+    const CAMPOS = [...document.querySelectorAll("#form-paciente [data-campo]")].map((el) => el.dataset.campo);
+
+    // ---------- Início ----------
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      aplicarMarca(await carregarClinica());
+      await recarregar();
+    }
+
+    async function recarregar() {
+      try {
+        pacientes = await listar("pacientes");
+      } catch (erro) {
+        console.error(erro);
+        mostrarAviso("Não foi possível carregar os pacientes.", "erro");
+        return;
+      }
+      pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      desenharLista();
+    }
+
+    // ---------- Ajudantes ----------
+    const soNumeros = (t) => String(t || "").replace(/\D/g, "");
+
+    // Ignora acentos e maiúsculas na busca ("jose" acha "José")
+    const normalizar = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+    function idade(nascimento) {
+      if (!nascimento) return "";
+      const [a, m, d] = nascimento.split("-").map(Number);
+      const hoje = new Date();
+      let anos = hoje.getFullYear() - a;
+      if (hoje.getMonth() + 1 < m || (hoje.getMonth() + 1 === m && hoje.getDate() < d)) anos--;
+      return anos + " anos";
+    }
+
+    function enderecoTexto(p) {
+      const linha1 = [p.rua, p.numero].filter(Boolean).join(", ");
+      return [linha1, p.complemento, p.bairro, p.cidade].filter(Boolean).join(" · ");
+    }
+
+    // Máscaras de digitação
+    function mascaraTelefone(v) {
+      const n = soNumeros(v).slice(0, 11);
+      if (n.length <= 2) return n;
+      if (n.length <= 6) return `(${n.slice(0, 2)}) ${n.slice(2)}`;
+      if (n.length <= 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
+      return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
+    }
+    function mascaraCpf(v) {
+      return soNumeros(v).slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+    }
+    function mascaraCep(v) { return soNumeros(v).slice(0, 8).replace(/(\d{5})(\d)/, "$1-$2"); }
+
+    document.getElementById("f-telefone").addEventListener("input", (e) => (e.target.value = mascaraTelefone(e.target.value)));
+    document.getElementById("f-cpf").addEventListener("input", (e) => (e.target.value = mascaraCpf(e.target.value)));
+    document.getElementById("f-cep").addEventListener("input", async (e) => {
+      e.target.value = mascaraCep(e.target.value);
+      if (soNumeros(e.target.value).length === 8) await buscarCep(soNumeros(e.target.value));
+    });
+
+    // Preenche rua, bairro e cidade pelo CEP (serviço gratuito ViaCEP)
+    async function buscarCep(cep) {
+      try {
+        const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+        const d = await r.json();
+        if (d.erro) { mostrarAviso("CEP não encontrado.", "erro"); return; }
+        document.getElementById("f-rua").value = d.logradouro || "";
+        document.getElementById("f-bairro").value = d.bairro || "";
+        document.getElementById("f-cidade").value = d.localidade || "";
+        document.getElementById("f-numero").focus();
+      } catch { /* sem internet: preenche à mão */ }
+    }
+
+    // ---------- Lista ----------
+    function desenharLista() {
+      const termo = normalizar(document.getElementById("busca").value.trim());
+      const termoNumeros = soNumeros(termo);
+      const verInativos = document.getElementById("ver-inativos").checked;
+
+      const achados = pacientes.filter((p) =>
+        (verInativos || p.ativo !== false) &&
+        (!termo || normalizar(p.nome).includes(termo) ||
+         (termoNumeros.length >= 3 && soNumeros(p.telefone).includes(termoNumeros))));
+
+      const ativos = pacientes.filter((p) => p.ativo !== false).length;
+      document.getElementById("contagem").textContent =
+        termo ? `${achados.length} encontrado(s)` : `${ativos} paciente(s) ativo(s)`;
+
+      const mostrar = achados.slice(0, 200); // limite para a tela continuar rápida
+      document.getElementById("lista").innerHTML = mostrar.length ? mostrar.map((p) => `
+        <div class="item-paciente ${p.ativo === false ? "inativo" : ""}" onclick="abrirResumo('${p.id}')">
+          <span class="avatar">${escapar(iniciais(p.nome))}</span>
+          <div class="info">
+            <strong>${escapar(p.nome)}</strong>
+            <small>${[escapar(p.telefone), idade(p.data_nascimento), escapar(p.bairro)].filter(Boolean).join(" · ")}
+              ${p.ativo === false ? ' · <span class="etiqueta">inativo</span>' : ""}</small>
+          </div>
+          <span class="seta">›</span>
+        </div>`).join("")
+        : `<p class="vazio">${termo ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado ainda."}</p>`;
+    }
+
+    document.getElementById("busca").addEventListener("input", desenharLista);
+    document.getElementById("ver-inativos").addEventListener("change", desenharLista);
+
+    // ---------- Resumo ----------
+    function abrirResumo(id) {
+      const p = pacientes.find((x) => x.id === id);
+      const tel = soNumeros(p.telefone);
+      const endereco = enderecoTexto(p);
+      const linkMapa = "https://www.google.com/maps/search/?api=1&query=" +
+        encodeURIComponent([p.rua, p.numero, p.bairro, p.cidade, p.cep].filter(Boolean).join(", "));
+
+      const linhas = [
+        ["Nascimento", p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") + " (" + idade(p.data_nascimento) + ")" : ""],
+        ["WhatsApp", p.telefone], ["E-mail", p.email], ["CPF", p.cpf], ["Sexo", p.sexo],
+        ["Endereço", endereco], ["Referência", p.referencia],
+        ["Como conheceu", p.origem], ["Observações", p.observacoes]
+      ].filter(([, v]) => v);
+
+      document.getElementById("resumo").innerHTML = `
+        <div class="cabeca-resumo">
+          <span class="avatar grande">${escapar(iniciais(p.nome))}</span>
+          <div><h2>${escapar(p.nome)}</h2>${p.ativo === false ? '<span class="etiqueta">inativo</span>' : ""}</div>
+        </div>
+        <div class="acoes-rapidas">
+          ${tel ? `<a class="botao" href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+          ${endereco ? `<a class="botao secundario-link" href="${linkMapa}" target="_blank" rel="noopener">Abrir no mapa</a>` : ""}
+        </div>
+        <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+        <p class="dica">Em breve aqui: histórico de atendimentos, pacotes e ficha clínica.</p>
+        <div class="botoes-janela"><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          <button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>
+        </div>`;
+      document.getElementById("janela-resumo").classList.remove("oculto");
+    }
+
+    // ---------- Formulário ----------
+    function abrirFormulario(id) {
+      fecharJanelas();
+      editando = id ? { ...pacientes.find((p) => p.id === id) } : { ativo: true };
+      document.getElementById("titulo-form").textContent = id ? "Editar paciente" : "Novo paciente";
+      document.querySelectorAll("#form-paciente [data-campo]").forEach((el) => (el.value = editando[el.dataset.campo] || ""));
+      const botaoAtivo = document.getElementById("botao-ativo");
+      botaoAtivo.classList.toggle("oculto", !id);
+      botaoAtivo.textContent = editando.ativo === false ? "Reativar" : "Desativar";
+      document.getElementById("janela-form").classList.remove("oculto");
+      document.getElementById("f-nome").focus();
+    }
+
+    document.getElementById("form-paciente").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const registro = { id: editando.id };
+      CAMPOS.forEach((c) => {
+        const v = document.querySelector(`#form-paciente [data-campo="${c}"]`).value.trim();
+        registro[c] = v || null;
+      });
+
+      // Aviso de possível cadastro repetido (mesmo telefone)
+      const tel = soNumeros(registro.telefone);
+      const repetido = tel && pacientes.find((p) => p.id !== editando.id && soNumeros(p.telefone) === tel);
+      if (repetido && !document.getElementById("botao-salvar").dataset.confirmado) {
+        mostrarAviso(`Telefone já usado por ${repetido.nome}. Toque em Salvar de novo para confirmar.`, "erro");
+        document.getElementById("botao-salvar").dataset.confirmado = "1";
+        return;
+      }
+      await salvarPaciente(registro, "Paciente salvo!");
+    });
+
+    async function salvarPaciente(registro, mensagem) {
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      try {
+        const salvo = await gravar("pacientes", registro);
+        fecharJanelas();
+        mostrarAviso(mensagem);
+        await recarregar();
+        if (registro.nome) abrirResumo(salvo.id);
+      } catch (erro) {
+        console.error(erro);
+        mostrarAviso("Erro ao salvar. Tente de novo.", "erro");
+      }
+      botao.disabled = false;
+      delete botao.dataset.confirmado;
+    }
+
+    function alternarAtivo() {
+      salvarPaciente({ id: editando.id, ativo: editando.ativo === false },
+        editando.ativo === false ? "Paciente reativado." : "Paciente desativado.");
+    }
+
+    function fecharJanelas() {
+      document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto"));
+    }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>

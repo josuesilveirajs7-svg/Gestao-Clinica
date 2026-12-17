@@ -5,12 +5,14 @@
 |---|---|
 | `index.html` | Login e tela inicial (menu) |
 | `configuracoes.html` | Nome, logo, cores, fontes, tipos de atendimento e contatos, com prévia ao vivo |
+| `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
 | `comum.js` | Funções de todas as telas: login, carregar/salvar clínica, aplicar a marca, avisos |
 | `config.js` | Endereço e chave pública do Supabase |
 | `banco.sql` | Parte 1: clínicas, usuários, segurança (RLS) e a clínica piloto |
 | `servicos.sql` | Parte 2: categorias e serviços (rodar depois do banco.sql) |
+| `pacientes.sql` | Parte 3: pacientes |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
