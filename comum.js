@@ -80,7 +80,7 @@ const MARCA_JP = {
 
 // WhatsApp da JP Sistemas para vendas e suporte (só números com DDD, ex.: "85999998888").
 // Vazio = a página de vendas esconde o botão de WhatsApp.
-const WHATSAPP_JP = "";
+const WHATSAPP_JP = "85921980418";
 
 // Versão dos termos de uso (termos-uso.html). Mudou o texto? Mude aqui e a dona aceita de novo.
 const TERMOS_VERSAO = "1.0 de 17/12/2026";
