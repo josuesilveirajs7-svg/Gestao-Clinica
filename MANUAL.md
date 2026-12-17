@@ -47,7 +47,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=13`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=14`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
@@ -57,5 +57,6 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 | Trocar nome, logo, cores, fontes ou contatos | Tela Configurações (sem código) |
 | Nova paleta pronta | `configuracoes.html`, lista `PALETAS` |
 | Nova fonte na lista | `comum.js`, lista `FONTES` |
+| Endereço do link de agendamento online | `comum.js`, constante `ENDERECO_PUBLICO` |
 | Nome no rodapé "Desenvolvido por" | `comum.js`, constante `DESENVOLVEDOR` |
 | Nome e ícone do app instalado | `manifest.json` e `icone-*.png` |

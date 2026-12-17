@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=12">
+  <link rel="stylesheet" href="estilo.css?v=13">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=12"></script>
-  <script src="comum.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="comum.js?v=13"></script>
 </head>
 <body>
   <header class="topo">
@@ -291,7 +291,7 @@
       document.getElementById("online_mostrar_preco").checked = !!c.online_mostrar_preco;
       document.getElementById("online_antecedencia_h").value = c.online_antecedencia_h ?? 2;
       document.getElementById("online_dias").value = c.online_dias ?? 30;
-      const link = location.href.replace(/[^/]*$/, "") + "agendar.html?c=" + encodeURIComponent(c.apelido || "");
+      const link = (ENDERECO_PUBLICO || location.href.replace(/[^/]*$/, "")) + "agendar.html?c=" + encodeURIComponent(c.apelido || "");
       document.getElementById("link-online").value = link;
       document.getElementById("abrir-online").href = link;
       atualizarPrevia();
