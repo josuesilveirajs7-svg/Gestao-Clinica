@@ -61,8 +61,8 @@ const CLINICA_DEMO = {
 const SALAO_DEMO = {
   ...CLINICA_DEMO, tipo: "salao",
   nome: "Studio Bella", apelido: "studio-bella", slogan: "Cabelo, unhas e barba com hora marcada",
-  cor_primaria: "#B85C6E", cor_secundaria: "#6B2E3A", cor_clara: "#F6DDE2", cor_fundo: "#FFF8F9",
-  cor_texto: "#3A1F25", cor_destaque: "#E8899A", cor_destaque2: "#F2C46D",
+  cor_primaria: "#4A4E57", cor_secundaria: "#24272D", cor_clara: "#E8E6E1", cor_fundo: "#F7F6F3",
+  cor_texto: "#1F2125", cor_destaque: "#B89B72", cor_destaque2: "#D8C3A0",
   fonte_titulo: "Playfair Display", fonte_texto: "Poppins",
   instagram: "@studiobella.exemplo", registro: "", responsavel: "Bella Souza", modalidades: ["clinica"],
   horarios: { 2: ["09:00", "19:00"], 3: ["09:00", "19:00"], 4: ["09:00", "19:00"], 5: ["09:00", "20:00"], 6: ["08:00", "18:00"] },
@@ -856,7 +856,7 @@ const NOMES_PERFIL = { dono: "Dona", profissional: "Profissional", recepcao: "Re
 // Itens do menu que este usuário vê nesta empresa
 function itensMenu(clinica, usuario) {
   const perfil = usuario?.perfil;
-  return MENU.filter((i) => (!i.perfis || i.perfis.includes(perfil)) &&
+  return MENU.filter((i) => !(i.href === "modelos.html" && clinica?.tipo === "salao")).filter((i) => (!i.perfis || i.perfis.includes(perfil)) &&
     (!i.modulo || perfil === "admin_sistema" || moduloAtivo(clinica, i.modulo)));
 }
 

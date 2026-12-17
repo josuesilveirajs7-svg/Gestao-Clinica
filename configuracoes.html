@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=32">
+  <link rel="stylesheet" href="estilo.css?v=33">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=32"></script>
-  <script src="comum.js?v=32"></script>
+  <script src="config.js?v=33"></script>
+  <script src="comum.js?v=33"></script>
 </head>
 <body>
   <header class="topo">
@@ -58,6 +58,7 @@
           <div><label for="v-evolucao">Em vez de "evolução"</label><input id="v-evolucao" data-palavra="evolucao" maxlength="30"></div>
           <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
         </div>
+        <p class="dica"><a href="modelos.html">Editar os modelos de ficha ›</a></p>
         <div class="so-dono-config" id="caixa-modelos-prontos">
           <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem, serviços e pacotes de exemplo sem preço. São instalados sozinhos ao mudar para salão. Não apaga nem duplica nada.</p>
           <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
@@ -225,7 +226,8 @@
       "Azul (Patrícia)": ["#004AAD", "#042C60", "#CADFFE", "#F8F8F8", "#0F2427", "#FF8A5B", "#FFC857"],
       "Terroso calmo":   ["#8B5E3C", "#5A3E2B", "#EAD9C6", "#FAF6F1", "#3A2A20", "#C97B5A", "#D9B56A"],
       "Rosé":            ["#B85C6E", "#6B2E3A", "#F6DDE2", "#FFF8F9", "#3A1F25", "#E8899A", "#F2C46D"],
-      "Verde sálvia":    ["#4F7F62", "#2F4F3E", "#DCEBDF", "#F7FAF7", "#1F2D25", "#E39B6A", "#E8C872"]
+      "Verde sálvia":    ["#4F7F62", "#2F4F3E", "#DCEBDF", "#F7FAF7", "#1F2D25", "#E39B6A", "#E8C872"],
+      "Grafite neutro":  ["#4A4E57", "#24272D", "#E8E6E1", "#F7F6F3", "#1F2125", "#B89B72", "#D8C3A0"]
     };
 
     let clinica = null;   // como está salvo no banco
