@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=10">
+  <link rel="stylesheet" href="estilo.css?v=11">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10"></script>
-  <script src="comum.js?v=10"></script>
+  <script src="config.js?v=11"></script>
+  <script src="comum.js?v=11"></script>
 </head>
 <body>
   <header class="topo">
@@ -63,6 +63,7 @@
         <h2>Atendimento</h2>
         <p class="dica">Onde a clínica atende. Os serviços terão um preço para cada opção marcada.</p>
         <div id="modalidades"></div>
+        <label class="interruptor"><input type="checkbox" id="falta_desconta"> Falta conta como sessão usada do pacote</label>
       </section>
 
       <!-- ===== Horários ===== -->
@@ -257,6 +258,7 @@
       document.querySelectorAll("[data-modalidade]").forEach((cx) =>
         (cx.checked = (c.modalidades || []).includes(cx.dataset.modalidade)));
       preencherHorarios(c);
+      document.getElementById("falta_desconta").checked = !!c.falta_desconta;
       atualizarPrevia();
     }
 
@@ -320,6 +322,7 @@
       dados.modalidades = rascunho.modalidades;
       dados.horarios = rascunho.horarios || {};
       dados.intervalo_min = rascunho.intervalo_min || 0;
+      dados.falta_desconta = document.getElementById("falta_desconta").checked;
       try {
         await salvarClinica(clinica.id, dados);
         clinica = { ...clinica, ...dados };

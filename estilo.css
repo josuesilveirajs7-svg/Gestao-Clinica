@@ -323,3 +323,27 @@ button.pequeno { padding: 7px 12px; font-size: .85rem; }
 .chip-pago { font-size: .7rem; font-weight: 700; padding: 3px 7px; border-radius: 20px; background: #d9f2e4; color: #14543a; white-space: nowrap; }
 a.botao.largo { display: block; margin: 8px 0; }
 @media (max-width: 420px) { .barra-linha { grid-template-columns: 80px minmax(0, 1fr) auto; } }
+
+/* ---------- Pacotes ---------- */
+.item-pacote { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 14px 16px; margin-bottom: 10px;
+               cursor: pointer; border-left: 5px solid var(--cor-primaria); display: flex; flex-direction: column; gap: 4px; }
+.item-pacote small { color: #6b7785; }
+.progresso { display: flex; height: 10px; background: var(--cor-fundo); border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
+.progresso .usado { background: var(--cor-primaria); }
+.progresso .agendado { background: var(--cor-clara); }
+.chip-situacao { font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: var(--cor-clara); color: var(--cor-secundaria); white-space: nowrap; }
+.situacao-acabando { border-left-color: var(--cor-destaque2); }
+.situacao-acabando .chip-situacao, .chip-situacao.situacao-acabando { background: var(--cor-destaque2); color: #3b2a00; }
+.situacao-vencido { border-left-color: var(--cor-destaque); }
+.situacao-vencido .chip-situacao, .chip-situacao.situacao-vencido { background: var(--cor-destaque); color: #fff; }
+.situacao-concluido { border-left-color: #1f7a4d; }
+.situacao-concluido .chip-situacao, .chip-situacao.situacao-concluido { background: #d9f2e4; color: #14543a; }
+.situacao-cancelado { opacity: .55; border-left-color: #c9d1da; }
+.mini-pacote { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0;
+               background: var(--cor-fundo); border-radius: 10px; border-left: 4px solid var(--cor-primaria); }
+.mini-pacote div { display: flex; flex-direction: column; }
+.mini-pacote small { color: #6b7785; }
+.chip-pacote { background: var(--cor-clara); color: var(--cor-secundaria); }
+.alerta-inicio { display: block; background: #fff4e5; border: 1px solid var(--cor-destaque2); color: #5a3d00; border-radius: 12px;
+                 padding: 12px 14px; margin-bottom: 14px; text-decoration: none; font-weight: 600; font-size: .9rem; }
+input:disabled { background: var(--cor-fundo); }

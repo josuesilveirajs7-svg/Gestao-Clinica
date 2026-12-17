@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=10">
+  <link rel="stylesheet" href="estilo.css?v=11">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10"></script>
-  <script src="comum.js?v=10"></script>
+  <script src="config.js?v=11"></script>
+  <script src="comum.js?v=11"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -43,10 +43,12 @@
     </header>
     <main class="conteudo">
       <h1 class="saudacao" id="saudacao">Olá!</h1>
+      <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
       <nav class="grade-menu">
         <a class="item-menu" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
         <a class="item-menu" href="pacientes.html"><span class="icone">👤</span><strong>Pacientes</strong><small>Cadastro, contato e endereço</small></a>
         <a class="item-menu" href="servicos.html"><span class="icone">💆</span><strong>Serviços</strong><small>Preços, duração e categorias</small></a>
+        <a class="item-menu" href="pacotes.html"><span class="icone">📦</span><strong>Pacotes</strong><small>Sessões usadas e restantes</small></a>
         <a class="item-menu so-financeiro" href="financeiro.html"><span class="icone">💰</span><strong>Financeiro</strong><small>Recebimentos, a receber e recibos</small></a>
         <a class="item-menu so-dono" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
         <a class="item-menu so-dono" id="menu-config" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Nome, logo, cores e contatos</small></a>
@@ -78,6 +80,20 @@
         document.querySelectorAll(".so-financeiro").forEach((el) => el.classList.add("oculto"));
       }
       document.getElementById("tela-inicio").classList.remove("oculto");
+      avisarPacotes(clinica);
+    }
+
+    // Aviso de pacotes acabando ou vencidos (não trava a tela se falhar)
+    async function avisarPacotes(clinica) {
+      try {
+        const lista = await carregarPacotesComUso(null, clinica.falta_desconta);
+        const acabando = lista.filter((p) => p.situacao === "acabando").length;
+        const vencidos = lista.filter((p) => p.situacao === "vencido").length;
+        if (!acabando && !vencidos) return;
+        const el = document.getElementById("alerta-pacotes");
+        el.textContent = [acabando && `${acabando} pacote(s) acabando`, vencidos && `${vencidos} vencido(s)`].filter(Boolean).join(" · ") + " — ver pacotes ›";
+        el.classList.remove("oculto");
+      } catch (e) { console.error(e); }
     }
 
     // Botão Entrar

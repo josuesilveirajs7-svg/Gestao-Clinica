@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de pacientes de um sistema para clínicas: busca por nome ou telefone, lista em ordem alfabética, resumo com atalhos para WhatsApp e mapa, e cadastro com endereço preenchido pelo CEP.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=10">
+  <link rel="stylesheet" href="estilo.css?v=11">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10"></script>
-  <script src="comum.js?v=10"></script>
+  <script src="config.js?v=11"></script>
+  <script src="comum.js?v=11"></script>
 </head>
 <body>
   <header class="topo">
@@ -103,7 +103,7 @@
   </div>
 
   <script>
-    let pacientes = [], usuario;
+    let pacientes = [], usuario, clinica;
     let editando = null;
     const CAMPOS = [...document.querySelectorAll("#form-paciente [data-campo]")].map((el) => el.dataset.campo);
 
@@ -111,7 +111,8 @@
     async function iniciar() {
       usuario = await exigirLogin();
       if (!usuario) return;
-      aplicarMarca(await carregarClinica());
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
       await recarregar();
     }
 
@@ -238,12 +239,28 @@
         </div>
         ${PERFIS_CLINICOS.includes(usuario.perfil) ? `<a class="botao botao-ficha" href="ficha.html?paciente=${p.id}">Ficha clínica</a>` : ""}
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
-        <p class="dica">Em breve aqui: histórico de atendimentos e pacotes.</p>
+        <div id="pacotes-resumo"></div>
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>
         </div>`;
       document.getElementById("janela-resumo").classList.remove("oculto");
+      mostrarPacotes(p.id);
+    }
+
+    // Pacotes do paciente no resumo
+    async function mostrarPacotes(pacienteId) {
+      const caixa = document.getElementById("pacotes-resumo");
+      let lista = [];
+      try { lista = (await carregarPacotesComUso(pacienteId, clinica.falta_desconta)).filter((x) => !x.cancelado); }
+      catch (e) { console.error(e); return; }
+      const vende = PERFIS_FINANCEIRO.includes(usuario.perfil);
+      caixa.innerHTML = (lista.length ? `<h3 class="subtitulo-form">Pacotes</h3>` + lista.map((x) => `
+        <div class="mini-pacote situacao-${x.situacao}">
+          <div><strong>${escapar(x.nome)}</strong><small>${x.usadas} de ${x.sessoes_total} usadas · ${x.restantes} restante(s)</small></div>
+          <span class="chip-situacao">${SITUACAO_PACOTE[x.situacao]}</span>
+        </div>`).join("") : "") +
+        (vende ? `<a class="link-ficha" href="pacotes.html?paciente=${pacienteId}">+ Vender pacote</a>` : "");
     }
 
     // ---------- Formulário ----------

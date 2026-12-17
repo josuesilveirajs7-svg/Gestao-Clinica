@@ -10,6 +10,7 @@
 | `modelos.html` | Editor dos modelos de ficha (perguntas, tipos, opções, ordem), com prévia |
 | `financeiro.html` | Recebimentos, a receber, atrasados, resumo por forma de pagamento |
 | `recibo.html` | Recibo para imprimir ou salvar em PDF |
+| `pacotes.html` | Pacotes: catálogo, venda (com recebimento), sessões usadas/agendadas/restantes, alertas |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -21,6 +22,7 @@
 | `agenda.sql` | Parte 4: horários, agendamentos e bloqueios |
 | `ficha.sql` | Parte 5: modelos de ficha, registros, fotos privadas, auditoria |
 | `financeiro.sql` | Parte 6: recebimentos e dados do recibo |
+| `pacotes.sql` | Parte 7: pacotes e sessões |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
@@ -43,7 +45,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=11`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=12`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 

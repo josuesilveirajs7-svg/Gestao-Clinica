@@ -40,7 +40,8 @@ const CLINICA_DEMO = {
   intervalo_min: 30,
   documento: "",
   cidade: "Fortaleza",
-  responsavel: "Patrícia E. P. Castro da Silveira"
+  responsavel: "Patrícia E. P. Castro da Silveira",
+  falta_desconta: false
 };
 
 // Fontes que podem ser escolhidas nas configurações
@@ -219,6 +220,14 @@ const DEMO_DADOS = {
   bloqueios: [],
   registros: [],
   fotos: [],
+  pacotes: [
+    { id: "pc1", nome: "Pacote 10 sessões – Drenagem", servico_id: "s3", sessoes: 10, preco: 900, validade_dias: 120, ativo: true },
+    { id: "pc2", nome: "Pacote 5 sessões – Fisioterapia", servico_id: "s1", sessoes: 5, preco: 800, validade_dias: 60, ativo: true }
+  ],
+  pacotes_paciente: [
+    { id: "pp1", paciente_id: "p2", pacote_id: "pc1", nome: "Pacote 10 sessões – Drenagem", servico_id: "s3",
+      sessoes_total: 10, preco: 900, data_compra: HOJE_DEMO, validade: null, pagamento_id: "pg2", cancelado: false }
+  ],
   pagamentos: [
     { id: "pg1", paciente_id: "p1", agendamento_id: "a1", descricao: "Fisioterapia traumato-ortopédica", valor: 180,
       forma: "Pix", parcelas: 1, status: "pago", vencimento: HOJE_DEMO, data_pagamento: HOJE_DEMO },
@@ -330,6 +339,32 @@ function valorPorExtenso(valor) {
   if (centavos) texto += (inteiro ? " e " : "") + ate999(centavos) + (centavos === 1 ? " centavo" : " centavos");
   return texto || "zero real";
 }
+
+// ---------------------------------------------------------------------
+// PACOTES: quantas sessões foram usadas, agendadas e quantas restam
+// ---------------------------------------------------------------------
+
+// Carrega pacotes vendidos (de um paciente ou de todos) já com o uso calculado
+async function carregarPacotesComUso(pacienteId, faltaDesconta) {
+  const lista = pacienteId ? await listarPor("pacotes_paciente", "paciente_id", pacienteId) : await listar("pacotes_paciente");
+  const ags = await listarEm("agendamentos", "pacote_paciente_id", lista.map((p) => p.id));
+  return lista.map((p) => calcularUso(p, ags.filter((a) => a.pacote_paciente_id === p.id), faltaDesconta));
+}
+
+function calcularUso(p, ags, faltaDesconta) {
+  const conta = (a) => a.status === "atendido" || (faltaDesconta && a.status === "faltou");
+  const usadas = ags.filter(conta).length;
+  const agendadas = ags.filter((a) => a.status === "agendado" || a.status === "confirmado").length;
+  const restantes = Math.max(0, p.sessoes_total - usadas);
+  const livres = Math.max(0, restantes - agendadas);
+  let situacao = "ativo";
+  if (p.cancelado) situacao = "cancelado";
+  else if (restantes === 0) situacao = "concluido";
+  else if (p.validade && p.validade < dataISO()) situacao = "vencido";
+  else if ((restantes <= 2 && p.sessoes_total > 2) || (p.validade && p.validade <= somarDias(dataISO(), 7))) situacao = "acabando";
+  return { ...p, usadas, agendadas, restantes, livres, situacao };
+}
+const SITUACAO_PACOTE = { ativo: "Ativo", acabando: "Acabando", vencido: "Vencido", concluido: "Concluído", cancelado: "Cancelado" };
 
 // Perfis que podem ver dados clínicos (ficha, evolução, fotos)
 const PERFIS_CLINICOS = ["dono", "profissional"];

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=10">
+  <link rel="stylesheet" href="estilo.css?v=11">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10"></script>
-  <script src="comum.js?v=10"></script>
+  <script src="config.js?v=11"></script>
+  <script src="comum.js?v=11"></script>
 </head>
 <body>
   <header class="topo">
@@ -60,6 +60,11 @@
 
       <label for="f-servico">Serviço *</label>
       <select id="f-servico" required></select>
+
+      <div id="bloco-pacote" class="oculto">
+        <label for="f-pacote">Usar sessão de pacote</label>
+        <select id="f-pacote"></select>
+      </div>
 
       <div class="duas-colunas">
         <div><label for="f-data">Data *</label><input id="f-data" type="date" required></div>
@@ -117,7 +122,8 @@
     const DURACOES = [15, 30, 45, 60, 75, 90, 120, 150, 180];
     const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-    let pagamentosAg = [];   // recebimentos ligados aos atendimentos do período
+    let pagamentosAg = [];
+    let pacotesPac = [];     // pacotes vendidos, com sessões usadas/restantes   // recebimentos ligados aos atendimentos do período
     let usuario, clinica, pacientes = [], servicos = [], agendamentos = [], bloqueios = [];
     let dataAtual = new URLSearchParams(location.search).get("data") || dataISO();
     let visao = localStorage.getItem("agenda_visao") || "dia";
@@ -135,8 +141,13 @@
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar dados.", "erro"); return; }
       pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       servicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      await carregarPacotes();
       document.getElementById("f-duracao").innerHTML = DURACOES.map((m) => `<option value="${m}">${duracaoTexto(m)}</option>`).join("");
       await carregarPeriodo();
+    }
+
+    async function carregarPacotes() {
+      try { pacotesPac = await carregarPacotesComUso(null, clinica.falta_desconta); } catch (e) { console.error(e); pacotesPac = []; }
     }
 
     // ---------- Ajudantes ----------
@@ -231,6 +242,7 @@
               <strong>${escapar(p.nome)}</strong>
               <small>${escapar(s.nome)}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
             </div>
+            ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : ""}
             ${pagamentosAg.some((pg) => pg.agendamento_id === a.id && pg.status === "pago") ? '<span class="chip-pago" title="Pago">R$ ✓</span>' : ""}
             <span class="chip-status">${STATUS[a.status].nome}</span>
           </div>`;
@@ -252,7 +264,8 @@
         ["Onde", MODALIDADES[a.modalidade] || ""],
         ["Endereço", a.modalidade === "domicilio" ? endereco : ""],
         ["Referência", a.modalidade === "domicilio" ? p.referencia : ""],
-        ["Preço", a.preco != null ? dinheiro(a.preco) : "a definir"],
+        ["Pacote", (() => { const pp = pacotesPac.find((x) => x.id === a.pacote_paciente_id); return pp ? `${pp.nome} (${pp.usadas}/${pp.sessoes_total} usadas)` : ""; })()],
+        ["Preço", a.pacote_paciente_id ? "incluído no pacote" : (a.preco != null ? dinheiro(a.preco) : "a definir")],
         ["Observações", a.observacoes]
       ].filter(([, v]) => v);
 
@@ -278,6 +291,7 @@ ${(() => {
           const pg = pagamentosAg.find((x) => x.agendamento_id === a.id);
           if (pg?.status === "pago") return `<a class="link-ficha" href="recibo.html?id=${pg.id}">✓ Pago (${dinheiro(pg.valor)}) · ver recibo</a>`;
           if (pg) return `<a class="link-ficha" href="financeiro.html">A receber: ${dinheiro(pg.valor)} · abrir financeiro</a>`;
+          if (a.pacote_paciente_id) return "";
           return `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
         })()}
                 <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
@@ -291,6 +305,7 @@ ${(() => {
     async function mudarStatus(id, status) {
       try {
         await gravar("agendamentos", { id, status });
+        await carregarPacotes();
         fecharJanelas();
         mostrarAviso("Status: " + STATUS[status].nome);
         await carregarPeriodo();
@@ -325,8 +340,40 @@ ${(() => {
       dur.value = editando.duracao_min || 60;
       document.getElementById("f-preco").value = editando.preco ?? "";
       document.getElementById("f-obs").value = editando.observacoes || "";
+      atualizarPacotes(editando.pacote_paciente_id || "auto");
       document.getElementById("janela-form").classList.remove("oculto");
     }
+
+    // Pacotes do paciente que servem para o serviço escolhido
+    function pacienteDoCampo() {
+      const texto = document.getElementById("f-paciente").value.trim();
+      return pacientes.find((x) => rotuloPaciente(x) === texto) || pacientes.find((x) => x.nome.toLowerCase() === texto.toLowerCase());
+    }
+    function atualizarPacotes(escolhido) {
+      const p = pacienteDoCampo();
+      const servicoId = document.getElementById("f-servico").value;
+      const opcoes = p ? pacotesPac.filter((pp) => pp.paciente_id === p.id && !pp.cancelado &&
+        (pp.restantes > 0 || pp.id === escolhido) && (!pp.servico_id || !servicoId || pp.servico_id === servicoId)) : [];
+      const sel = document.getElementById("f-pacote");
+      sel.innerHTML = `<option value="">Não usar pacote</option>` + opcoes.map((pp) =>
+        `<option value="${pp.id}">${escapar(pp.nome)} · ${pp.livres} livre(s)${pp.situacao === "vencido" ? " · VENCIDO" : ""}</option>`).join("");
+      document.getElementById("bloco-pacote").classList.toggle("oculto", !opcoes.length);
+      // Sugere sozinho o pacote quando há só um com sessão livre
+      if (escolhido === "auto") {
+        const livres = opcoes.filter((pp) => pp.livres > 0 && pp.situacao !== "vencido");
+        sel.value = livres.length === 1 ? livres[0].id : "";
+      } else sel.value = escolhido || "";
+      aplicarPacoteNoPreco();
+    }
+    function aplicarPacoteNoPreco() {
+      const usa = !!document.getElementById("f-pacote").value;
+      const preco = document.getElementById("f-preco");
+      preco.disabled = usa;
+      if (usa) preco.value = "";
+      preco.placeholder = usa ? "incluído no pacote" : "a definir";
+    }
+    document.getElementById("f-paciente").addEventListener("change", () => atualizarPacotes("auto"));
+    document.getElementById("f-pacote").addEventListener("change", aplicarPacoteNoPreco);
 
     // Próximo horário livre do dia (depois do último atendimento + folga)
     function sugerirHora(dia) {
@@ -357,9 +404,11 @@ ${(() => {
       if (!DURACOES.includes(s.duracao_min)) dur.insertAdjacentHTML("beforeend", `<option value="${s.duracao_min}">${duracaoTexto(s.duracao_min)}</option>`);
       dur.value = s.duracao_min || 60;
       atualizarPreco();
+      atualizarPacotes("auto");
     });
     document.getElementById("f-modalidade").addEventListener("change", atualizarPreco);
     function atualizarPreco() {
+      if (document.getElementById("f-pacote").value) return;
       const s = servicos.find((x) => x.id === document.getElementById("f-servico").value);
       const p = s?.["preco_" + document.getElementById("f-modalidade").value];
       document.getElementById("f-preco").value = p ?? "";
@@ -411,8 +460,10 @@ ${(() => {
         modalidade: document.getElementById("f-modalidade").value,
         preco: precoTexto === "" ? null : Number(precoTexto),
         observacoes: document.getElementById("f-obs").value.trim() || null,
-        status: editando.status || "agendado"
+        status: editando.status || "agendado",
+        pacote_paciente_id: document.getElementById("f-pacote").value || null
       };
+      if (registro.pacote_paciente_id) registro.preco = null;
       // Remarcou para outro dia/hora: volta para "agendado"
       if (editando.id && (registro.data !== editando.data || registro.hora !== editando.hora.slice(0, 5)) && registro.status !== "cancelado")
         registro.status = "agendado";
@@ -422,6 +473,9 @@ ${(() => {
       try {
         if (!confirmarMesmoAssim) {
           const avisos = await verificarConflitos(registro);
+          const pp = pacotesPac.find((x) => x.id === registro.pacote_paciente_id);
+          if (pp && pp.id !== editando.pacote_paciente_id && pp.livres <= 0) avisos.push(`O pacote "${pp.nome}" não tem sessão livre.`);
+          if (pp?.situacao === "vencido") avisos.push(`O pacote "${pp.nome}" está vencido.`);
           if (avisos.length) {
             const caixa = document.getElementById("alertas");
             caixa.innerHTML = `<strong>Atenção:</strong><ul>${avisos.map((a) => `<li>${escapar(a)}</li>`).join("")}</ul>
@@ -434,6 +488,7 @@ ${(() => {
           }
         }
         await gravar("agendamentos", registro);
+        await carregarPacotes();
         fecharJanelas();
         mostrarAviso(editando.id ? "Agendamento atualizado!" : "Agendado!");
         dataAtual = registro.data;

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Pacotes</title>
+  <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=11">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=11"></script>
+  <script src="comum.js?v=11"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Pacotes</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="abas">
+      <button type="button" class="filtro ativo" id="aba-vendidos" onclick="trocarAba('vendidos')">Pacientes</button>
+      <button type="button" class="filtro" id="aba-catalogo" onclick="trocarAba('catalogo')">Catálogo</button>
+    </div>
+
+    <section id="painel-vendidos">
+      <input id="busca" type="search" placeholder="Buscar paciente..." aria-label="Buscar paciente">
+      <div class="filtros" id="filtros"></div>
+      <div id="lista-vendidos"></div>
+    </section>
+
+    <section id="painel-catalogo" class="oculto">
+      <p class="dica">Pacotes que a clínica oferece. Na venda, os dados vêm daqui e podem ser ajustados.</p>
+      <div id="lista-catalogo"></div>
+    </section>
+  </main>
+
+  <div class="barra-salvar so-vende">
+    <button type="button" class="secundario so-dono oculto" id="botao-novo-catalogo" onclick="abrirCatalogo()">+ No catálogo</button>
+    <button type="button" onclick="abrirVenda()">Vender pacote</button>
+  </div>
+
+  <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
+
+  <!-- Venda -->
+  <div class="janela oculto" id="janela-venda">
+    <form class="cartao janela-caixa" id="form-venda" autocomplete="off">
+      <h2>Vender pacote</h2>
+      <label for="v-paciente">Paciente *</label>
+      <input id="v-paciente" list="lista-pacientes" required placeholder="Digite o nome...">
+      <datalist id="lista-pacientes"></datalist>
+      <label for="v-modelo">Pacote</label>
+      <select id="v-modelo"></select>
+      <label for="v-nome">Nome no pacote do paciente *</label>
+      <input id="v-nome" required maxlength="100">
+      <label for="v-servico">Serviço</label>
+      <select id="v-servico"></select>
+      <div class="duas-colunas">
+        <div><label for="v-sessoes">Sessões *</label><input id="v-sessoes" type="number" min="1" max="200" required></div>
+        <div><label for="v-preco">Preço total (R$)</label><input id="v-preco" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      </div>
+      <div class="duas-colunas">
+        <div><label for="v-compra">Data da venda</label><input id="v-compra" type="date" required></div>
+        <div><label for="v-validade">Válido até (opcional)</label><input id="v-validade" type="date"></div>
+      </div>
+
+      <h3 class="subtitulo-form">Pagamento</h3>
+      <div class="abas">
+        <button type="button" class="filtro" id="vp-pago" onclick="statusVenda('pago')">Já foi pago</button>
+        <button type="button" class="filtro" id="vp-pendente" onclick="statusVenda('pendente')">Vai pagar depois</button>
+        <button type="button" class="filtro" id="vp-nao" onclick="statusVenda('nao')">Não registrar</button>
+      </div>
+      <div class="duas-colunas" id="bloco-pagamento">
+        <div><label for="v-forma">Forma</label><select id="v-forma"></select></div>
+        <div><label for="v-parcelas">Parcelas</label><select id="v-parcelas"></select></div>
+      </div>
+      <label for="v-obs">Observações</label>
+      <textarea id="v-obs" rows="2" maxlength="300"></textarea>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-vender">Vender</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Catálogo -->
+  <div class="janela oculto" id="janela-catalogo">
+    <form class="cartao janela-caixa" id="form-catalogo" autocomplete="off">
+      <h2 id="titulo-catalogo">Pacote do catálogo</h2>
+      <label for="c-nome">Nome *</label>
+      <input id="c-nome" required maxlength="100" placeholder="Ex.: Pacote 10 sessões de drenagem">
+      <label for="c-servico">Serviço</label>
+      <select id="c-servico"></select>
+      <div class="duas-colunas">
+        <div><label for="c-sessoes">Sessões *</label><input id="c-sessoes" type="number" min="1" max="200" required></div>
+        <div><label for="c-preco">Preço (R$)</label><input id="c-preco" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      </div>
+      <label for="c-validade">Validade</label>
+      <select id="c-validade">
+        <option value="">Sem validade</option><option value="30">30 dias</option><option value="60">60 dias</option>
+        <option value="90">90 dias</option><option value="120">120 dias</option><option value="180">6 meses</option><option value="365">1 ano</option>
+      </select>
+      <div class="botoes-janela">
+        <button type="button" class="secundario oculto" id="botao-ativo-cat" onclick="alternarCatalogo()">Desativar</button>
+        <span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    let usuario, clinica, pacientes = [], servicos = [], catalogo = [], vendidos = [];
+    let filtro = "ativos", editandoCat = null, situacaoVenda = "pago";
+    const FILTROS = { ativos: "Ativos", acabando: "Acabando", vencido: "Vencidos", concluido: "Concluídos", cancelado: "Cancelados" };
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      const vende = PERFIS_FINANCEIRO.includes(usuario.perfil);
+      if (!vende) document.querySelectorAll(".so-vende").forEach((el) => el.classList.add("oculto"));
+      document.getElementById("v-forma").innerHTML = FORMAS_PAGAMENTO.map((f) => `<option>${f}</option>`).join("");
+      document.getElementById("v-parcelas").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join("");
+      try {
+        [pacientes, servicos] = await Promise.all([listar("pacientes"), listar("servicos")]);
+      } catch (e) { console.error(e); }
+      pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      servicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      const opcoesServico = `<option value="">Qualquer serviço</option>` +
+        servicos.filter((s) => s.ativo !== false).map((s) => `<option value="${s.id}">${escapar(s.nome)}</option>`).join("");
+      document.getElementById("v-servico").innerHTML = opcoesServico;
+      document.getElementById("c-servico").innerHTML = opcoesServico;
+      await recarregar();
+      if (params.get("paciente") && vende) abrirVenda(params.get("paciente"));
+    }
+
+    async function recarregar() {
+      try {
+        [catalogo, vendidos] = await Promise.all([listar("pacotes"), carregarPacotesComUso(null, clinica.falta_desconta)]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar pacotes.", "erro"); return; }
+      catalogo.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      desenharVendidos();
+      desenharCatalogo();
+    }
+
+    const nomePaciente = (id) => pacientes.find((p) => p.id === id)?.nome || "Paciente";
+    const nomeServico = (id) => id ? (servicos.find((s) => s.id === id)?.nome || "Serviço") : "Qualquer serviço";
+    const dataBR = (iso) => iso ? iso.split("-").reverse().join("/") : "";
+
+    function trocarAba(x) {
+      ["vendidos", "catalogo"].forEach((a) => {
+        document.getElementById("aba-" + a).classList.toggle("ativo", a === x);
+        document.getElementById("painel-" + a).classList.toggle("oculto", a !== x);
+      });
+      document.getElementById("botao-novo-catalogo").classList.toggle("oculto",
+        x !== "catalogo" || !["dono", "admin_sistema"].includes(usuario.perfil));
+    }
+
+    // ---------- Pacotes dos pacientes ----------
+    function desenharVendidos() {
+      const contagem = (k) => vendidos.filter((v) => k === "ativos" ? ["ativo", "acabando"].includes(v.situacao) : v.situacao === k).length;
+      document.getElementById("filtros").innerHTML = Object.entries(FILTROS).map(([k, v]) =>
+        `<button type="button" class="filtro ${k === filtro ? "ativo" : ""}" onclick="filtro='${k}';desenharVendidos()">${v} (${contagem(k)})</button>`).join("");
+
+      const termo = document.getElementById("busca").value.trim().toLowerCase();
+      const lista = vendidos
+        .filter((v) => filtro === "ativos" ? ["ativo", "acabando"].includes(v.situacao) : v.situacao === filtro)
+        .filter((v) => !termo || nomePaciente(v.paciente_id).toLowerCase().includes(termo))
+        .sort((a, b) => nomePaciente(a.paciente_id).localeCompare(nomePaciente(b.paciente_id), "pt-BR"));
+
+      document.getElementById("lista-vendidos").innerHTML = lista.length ? lista.map(cartaoPacote).join("")
+        : `<p class="vazio">Nenhum pacote aqui.</p>`;
+    }
+    document.getElementById("busca").addEventListener("input", desenharVendidos);
+
+    function cartaoPacote(v) {
+      const pctUsado = (v.usadas / v.sessoes_total) * 100, pctAgendado = (v.agendadas / v.sessoes_total) * 100;
+      return `
+        <div class="item-pacote situacao-${v.situacao}" onclick="abrirDetalhe('${v.id}')">
+          <div class="topo-registro">
+            <strong>${escapar(nomePaciente(v.paciente_id))}</strong>
+            <span class="chip-situacao">${SITUACAO_PACOTE[v.situacao]}</span>
+          </div>
+          <small>${escapar(v.nome)}</small>
+          <div class="progresso" title="${v.usadas} usadas, ${v.agendadas} agendadas">
+            <div class="usado" style="width:${pctUsado}%"></div><div class="agendado" style="width:${Math.min(pctAgendado, 100 - pctUsado)}%"></div>
+          </div>
+          <small><strong>${v.usadas} de ${v.sessoes_total}</strong> usadas · ${v.agendadas} agendada(s) · ${v.restantes} restante(s)${v.validade ? " · até " + dataBR(v.validade) : ""}</small>
+        </div>`;
+    }
+
+    async function abrirDetalhe(id) {
+      const v = vendidos.find((x) => x.id === id);
+      const p = pacientes.find((x) => x.id === v.paciente_id);
+      let sessoes = [];
+      try { sessoes = await listarPor("agendamentos", "pacote_paciente_id", id); } catch (e) { console.error(e); }
+      sessoes.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+      const vende = PERFIS_FINANCEIRO.includes(usuario.perfil);
+      const tel = String(p?.telefone || "").replace(/\D/g, "");
+      const aviso = `Olá, ${(p?.nome || "").split(" ")[0]}! Passando para avisar que seu ${v.nome} está com ${v.restantes} sessão(ões) restante(s). Quer agendar as próximas ou renovar? ${clinica.nome}`;
+      const nomesStatus = { agendado: "Agendado", confirmado: "Confirmado", atendido: "Atendido", faltou: "Faltou", cancelado: "Cancelado" };
+
+      document.getElementById("detalhe").innerHTML = `
+        <span class="chip-situacao situacao-${v.situacao}">${SITUACAO_PACOTE[v.situacao]}</span>
+        <h2>${escapar(v.nome)}</h2>
+        <p class="dica">${escapar(nomePaciente(v.paciente_id))} · ${escapar(nomeServico(v.servico_id))}</p>
+        <div class="indicadores">
+          <div><strong>${v.usadas}/${v.sessoes_total}</strong><small>usadas</small></div>
+          <div><strong>${v.agendadas}</strong><small>agendadas</small></div>
+          <div><strong>${v.restantes}</strong><small>restantes</small></div>
+        </div>
+        <dl class="dados">
+          <dt>Compra</dt><dd>${dataBR(v.data_compra)}</dd>
+          ${v.validade ? `<dt>Válido até</dt><dd>${dataBR(v.validade)}</dd>` : ""}
+          ${v.preco != null ? `<dt>Valor</dt><dd>${dinheiro(v.preco)}</dd>` : ""}
+          ${v.observacoes ? `<dt>Observações</dt><dd>${escapar(v.observacoes)}</dd>` : ""}
+        </dl>
+        <h3 class="subtitulo-form">Sessões</h3>
+        ${sessoes.length ? `<ol class="historico">${sessoes.map((a) => `<li>${dataBR(a.data)} às ${a.hora.slice(0, 5)} · ${nomesStatus[a.status]}</li>`).join("")}</ol>`
+          : `<p class="dica">Nenhuma sessão agendada ainda. Na Agenda, ao marcar este paciente, escolha o pacote.</p>`}
+        ${tel && ["acabando", "vencido", "concluido"].includes(v.situacao) ? `<a class="botao largo" target="_blank" rel="noopener"
+            href="https://wa.me/55${tel}?text=${encodeURIComponent(aviso)}">Avisar no WhatsApp</a>` : ""}
+        <div class="botoes-janela">
+          ${vende && v.situacao !== "cancelado" ? `<button type="button" class="secundario" onclick="cancelarPacote('${v.id}', this)">Cancelar pacote</button>` : ""}
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          ${vende ? `<button type="button" onclick="abrirVenda('${v.paciente_id}', '${v.pacote_id || ""}')">Renovar</button>` : ""}
+        </div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function cancelarPacote(id, botao) {
+      if (!botao.dataset.confirmar) { botao.dataset.confirmar = "1"; botao.textContent = "Toque de novo para cancelar"; return; }
+      try { await gravar("pacotes_paciente", { id, cancelado: true }); fecharJanelas(); mostrarAviso("Pacote cancelado."); await recarregar(); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao cancelar.", "erro"); }
+    }
+
+    // ---------- Catálogo ----------
+    function desenharCatalogo() {
+      const podeEditar = ["dono", "admin_sistema"].includes(usuario.perfil);
+      document.getElementById("lista-catalogo").innerHTML = catalogo.length ? catalogo.map((c) => `
+        <div class="item-servico ${c.ativo === false ? "inativo" : ""}" ${podeEditar ? `onclick="abrirCatalogo('${c.id}')"` : ""}>
+          <div class="info"><strong>${escapar(c.nome)}</strong>
+            <small>${c.sessoes} sessões · ${escapar(nomeServico(c.servico_id))}${c.validade_dias ? ` · validade ${c.validade_dias} dias` : ""}${c.ativo === false ? ' · <span class="etiqueta">inativo</span>' : ""}</small></div>
+          <div class="precos"><span>${c.preco != null ? dinheiro(c.preco) : '<i class="a-definir">a definir</i>'}</span></div>
+        </div>`).join("") : `<p class="vazio">Nenhum pacote no catálogo ainda.</p>`;
+    }
+
+    function abrirCatalogo(id) {
+      editandoCat = id ? { ...catalogo.find((c) => c.id === id) } : { ativo: true, sessoes: 10 };
+      document.getElementById("titulo-catalogo").textContent = id ? "Editar pacote" : "Novo pacote";
+      document.getElementById("c-nome").value = editandoCat.nome || "";
+      document.getElementById("c-servico").value = editandoCat.servico_id || "";
+      document.getElementById("c-sessoes").value = editandoCat.sessoes || "";
+      document.getElementById("c-preco").value = editandoCat.preco ?? "";
+      document.getElementById("c-validade").value = editandoCat.validade_dias || "";
+      const b = document.getElementById("botao-ativo-cat");
+      b.classList.toggle("oculto", !id);
+      b.textContent = editandoCat.ativo === false ? "Reativar" : "Desativar";
+      document.getElementById("janela-catalogo").classList.remove("oculto");
+    }
+    document.getElementById("form-catalogo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const preco = document.getElementById("c-preco").value, val = document.getElementById("c-validade").value;
+      try {
+        await gravar("pacotes", { id: editandoCat.id, nome: document.getElementById("c-nome").value.trim(),
+          servico_id: document.getElementById("c-servico").value || null, sessoes: Number(document.getElementById("c-sessoes").value),
+          preco: preco === "" ? null : Number(preco), validade_dias: val ? Number(val) : null, ativo: editandoCat.ativo !== false });
+        fecharJanelas(); mostrarAviso("Pacote salvo no catálogo."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar.", "erro"); }
+    });
+    async function alternarCatalogo() {
+      try { await gravar("pacotes", { id: editandoCat.id, ativo: editandoCat.ativo === false }); fecharJanelas(); await recarregar(); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao alterar.", "erro"); }
+    }
+
+    // ---------- Venda ----------
+    const rotuloPaciente = (p) => p.telefone ? `${p.nome} — ${p.telefone}` : p.nome;
+
+    function abrirVenda(pacienteId, pacoteId) {
+      fecharJanelas();
+      document.getElementById("lista-pacientes").innerHTML = pacientes.filter((p) => p.ativo !== false)
+        .map((p) => `<option value="${escapar(rotuloPaciente(p))}">`).join("");
+      const pac = pacientes.find((p) => p.id === pacienteId);
+      document.getElementById("v-paciente").value = pac ? rotuloPaciente(pac) : "";
+      document.getElementById("v-modelo").innerHTML = `<option value="">Personalizado</option>` +
+        catalogo.filter((c) => c.ativo !== false).map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("");
+      document.getElementById("v-modelo").value = pacoteId || (catalogo.find((c) => c.ativo !== false)?.id || "");
+      document.getElementById("v-compra").value = dataISO();
+      document.getElementById("v-obs").value = "";
+      preencherDoCatalogo();
+      statusVenda("pago");
+      document.getElementById("janela-venda").classList.remove("oculto");
+    }
+
+    // Escolheu um pacote do catálogo: copia nome, serviço, sessões, preço e validade
+    function preencherDoCatalogo() {
+      const c = catalogo.find((x) => x.id === document.getElementById("v-modelo").value);
+      document.getElementById("v-nome").value = c?.nome || "";
+      document.getElementById("v-servico").value = c?.servico_id || "";
+      document.getElementById("v-sessoes").value = c?.sessoes || "";
+      document.getElementById("v-preco").value = c?.preco ?? "";
+      atualizarValidade();
+    }
+    function atualizarValidade() {
+      const c = catalogo.find((x) => x.id === document.getElementById("v-modelo").value);
+      const compra = document.getElementById("v-compra").value;
+      document.getElementById("v-validade").value = c?.validade_dias && compra ? somarDias(compra, c.validade_dias) : "";
+    }
+    document.getElementById("v-modelo").addEventListener("change", preencherDoCatalogo);
+    document.getElementById("v-compra").addEventListener("change", atualizarValidade);
+
+    function statusVenda(s) {
+      situacaoVenda = s;
+      ["pago", "pendente", "nao"].forEach((x) => document.getElementById("vp-" + x).classList.toggle("ativo", x === s));
+      document.getElementById("bloco-pagamento").classList.toggle("oculto", s === "nao");
+    }
+
+    document.getElementById("form-venda").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const texto = document.getElementById("v-paciente").value.trim();
+      const p = pacientes.find((x) => rotuloPaciente(x) === texto || x.nome.toLowerCase() === texto.toLowerCase());
+      if (!p) { mostrarAviso("Escolha um paciente da lista.", "erro"); return; }
+      const precoTxt = document.getElementById("v-preco").value;
+      const preco = precoTxt === "" ? null : Number(precoTxt);
+      if (situacaoVenda !== "nao" && preco == null) { mostrarAviso("Informe o preço para registrar o pagamento.", "erro"); return; }
+      const compra = document.getElementById("v-compra").value;
+      const nome = document.getElementById("v-nome").value.trim();
+      const botao = document.getElementById("botao-vender");
+      botao.disabled = true;
+      try {
+        // 1) Recebimento no financeiro (se escolhido)
+        let pagamentoId = null;
+        if (situacaoVenda !== "nao") {
+          const forma = document.getElementById("v-forma").value;
+          const pg = await gravar("pagamentos", {
+            paciente_id: p.id, descricao: nome, valor: preco, forma,
+            parcelas: forma === "Cartão de crédito" ? Number(document.getElementById("v-parcelas").value) : 1,
+            status: situacaoVenda, vencimento: compra, data_pagamento: situacaoVenda === "pago" ? compra : null });
+          pagamentoId = pg.id;
+        }
+        // 2) O pacote do paciente
+        await gravar("pacotes_paciente", {
+          paciente_id: p.id, pacote_id: document.getElementById("v-modelo").value || null, nome,
+          servico_id: document.getElementById("v-servico").value || null,
+          sessoes_total: Number(document.getElementById("v-sessoes").value), preco,
+          data_compra: compra, validade: document.getElementById("v-validade").value || null,
+          pagamento_id: pagamentoId, cancelado: false,
+          observacoes: document.getElementById("v-obs").value.trim() || null });
+        fecharJanelas();
+        mostrarAviso("Pacote vendido!");
+        filtro = "ativos";
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao vender. Tente de novo.", "erro"); }
+      botao.disabled = false;
+    });
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>
