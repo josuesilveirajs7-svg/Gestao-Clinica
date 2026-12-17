@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Financeiro de um sistema para clínicas: resumo do mês com recebido, a receber e atrasado, recebimentos por forma de pagamento, lista de contas a receber e recibo para imprimir.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=37">
+  <link rel="stylesheet" href="estilo.css?v=38">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=37"></script>
-  <script src="comum.js?v=37"></script>
+  <script src="config.js?v=38"></script>
+  <script src="comum.js?v=38"></script>
 </head>
 <body>
   <header class="topo">
@@ -191,7 +191,8 @@
       document.getElementById("detalhe").innerHTML = `
         <h2>${escapar(p.descricao)}</h2>
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
-        ${p.status === "pendente" ? `<button type="button" class="largo" onclick="marcarPago('${p.id}')">Marcar como pago hoje</button>` : ""}
+        ${p.status === "pendente" ? `<button type="button" class="largo" onclick="cobrar('${p.id}')">Cobrar (Pix ou cartão)</button>
+          <button type="button" class="secundario largo" onclick="marcarPago('${p.id}')">Marcar como pago hoje</button>` : ""}
         ${p.status === "pago" ? `<a class="botao largo" href="recibo.html?id=${p.id}">Recibo</a>` : ""}
         ${p.status === "pago" && moduloAtivo(clinica, "nota_fiscal") ? (p.nf_numero
           ? `<p class="nota-emitida">🧾 NFS-e nº <strong>${escapar(p.nf_numero)}</strong>${p.nf_data ? " · " + dataBR(p.nf_data) : ""}${p.nf_status === "cancelada" ? " · CANCELADA" : ""}
@@ -214,6 +215,11 @@
         mostrarAviso(mensagem);
         await carregar();
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+    }
+    function cobrar(id) {
+      const p = [...pagamentos, ...atrasados].find((x) => x.id === id);
+      const pac = pacientes.find((x) => x.id === p.paciente_id);
+      abrirCobranca({ valor: p.valor, descricao: p.descricao, telefone: pac?.telefone, nome: pac?.nome, txid: "PG" + String(p.id).replace(/\W/g, "").slice(0, 10) });
     }
     const marcarPago = (id) => salvar({ id, status: "pago", data_pagamento: dataISO() }, "Marcado como pago!");
     function cancelar(id, botao) {

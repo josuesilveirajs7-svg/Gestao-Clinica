@@ -56,7 +56,8 @@ const CLINICA_DEMO = {
   responsavel: "Ana Lima",
   falta_desconta: false,
   aviso_falta_h: 24,
-  online_ativo: true, online_mostrar_preco: true, online_dias: 30
+  online_ativo: true, online_mostrar_preco: true, online_dias: 30,
+  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Bem Viver", pix_cidade: "Fortaleza" }
 };
 const SALAO_DEMO = {
   ...CLINICA_DEMO, tipo: "salao",
@@ -1092,3 +1093,51 @@ async function desenharQR(elemento, texto) {
 }
 const STATUS_PEDIDO = { novo: "Novo", separando: "Separando", saiu: "Saiu para entrega", pronto: "Pronto para retirar", entregue: "Entregue", cancelado: "Cancelado" };
 const PAGAMENTO_PEDIDO = { pix: "Pix", cartao: "Cartão na entrega/retirada", dinheiro: "Dinheiro na entrega/retirada" };
+
+
+// ---------------------------------------------------------------------
+// COBRAR: Pix com QR Code e copia e cola + link de cartão (opcional),
+// com mensagem pronta para o WhatsApp do cliente.
+// ---------------------------------------------------------------------
+async function abrirCobranca({ valor, descricao, telefone, nome, txid }) {
+  const c = await carregarClinica(), l = c.loja || {};
+  let jan = document.getElementById("janela-cobranca");
+  if (!jan) {
+    jan = document.createElement("div");
+    jan.id = "janela-cobranca"; jan.className = "janela";
+    jan.addEventListener("click", (e) => { if (e.target === jan) jan.classList.add("oculto"); });
+    document.body.appendChild(jan);
+  }
+  const pix = l.pix_chave ? pixCopiaECola({ chave: l.pix_chave, tipo: l.pix_tipo, nome: l.pix_nome || c.nome, cidade: l.pix_cidade || c.cidade || "Fortaleza",
+    valor, txid: txid || "COBRANCA" }) : "";
+  const tel = String(telefone || "").replace(/\D/g, "");
+  jan.innerHTML = `<div class="cartao janela-caixa cobranca">
+    <h2>Cobrar ${dinheiro(valor)}</h2>
+    <p class="dica">${escapar(descricao || "")}${nome ? " · " + escapar(nome) : ""}</p>
+    ${pix ? `<div class="caixa-pix"><div class="qr-pix" id="qr-cobranca"></div>
+        <label>Pix copia e cola</label><textarea readonly rows="3" id="pix-cobranca">${pix}</textarea>
+        <button type="button" class="secundario largo" onclick="copiarTexto(document.getElementById('pix-cobranca').value,'Código Pix copiado!')">Copiar código Pix</button>
+        <small class="dica">Mostre o QR na tela para o cliente ler, ou mande o código pelo WhatsApp.</small></div>`
+      : `<p class="aviso-loja">Cadastre sua chave Pix em Configurações → Recebimento por Pix para gerar o QR Code.</p>`}
+    <label for="link-cartao">Link de pagamento no cartão (opcional)</label>
+    <input id="link-cartao" placeholder="Cole aqui o link criado no app da sua maquininha ou banco" >
+    <small class="dica">Ex.: link de pagamento do Mercado Pago, InfinitePay, PagBank ou outro. O cliente paga no cartão pelo celular.</small>
+    <div class="botoes-janela">
+      <button type="button" class="secundario" onclick="document.getElementById('janela-cobranca').classList.add('oculto')">Fechar</button>
+      <span style="flex:1"></span>
+      ${tel ? `<button type="button" id="botao-cobrar-whats">Enviar no WhatsApp</button>` : ""}
+    </div></div>`;
+  jan.classList.remove("oculto");
+  if (pix) desenharQR(document.getElementById("qr-cobranca"), pix);
+  document.getElementById("botao-cobrar-whats")?.addEventListener("click", () => {
+    const link = document.getElementById("link-cartao").value.trim();
+    const texto = `Olá${nome ? ", " + nome.split(" ")[0] : ""}! Segue a cobrança de ${dinheiro(valor)}${descricao ? " (" + descricao + ")" : ""}.` +
+      (pix ? `\n\nPix copia e cola:\n${pix}` : "") + (link ? `\n\nPara pagar no cartão: ${link}` : "") +
+      `\n\nDepois, é só mandar o comprovante aqui. Obrigado!`;
+    window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(texto)}`, "_blank");
+  });
+}
+async function copiarTexto(texto, aviso) {
+  try { await navigator.clipboard.writeText(texto); mostrarAviso(aviso || "Copiado!"); }
+  catch { mostrarAviso("Não foi possível copiar. Selecione e copie.", "erro"); }
+}

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=37">
+  <link rel="stylesheet" href="estilo.css?v=38">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=37"></script>
-  <script src="comum.js?v=37"></script>
+  <script src="config.js?v=38"></script>
+  <script src="comum.js?v=38"></script>
 </head>
 <body>
   <header class="topo">
@@ -94,17 +94,6 @@
         <label for="link-loja">Link da sua loja</label>
         <div class="linha-form"><input id="link-loja" readonly><button type="button" class="secundario" onclick="copiarLinkLoja()">Copiar</button></div>
 
-        <h3 class="subtitulo-form">Pix</h3>
-        <div class="duas-colunas">
-          <div><label for="l-pix-tipo">Tipo da chave</label><select id="l-pix-tipo"><option value="email">E-mail</option><option value="telefone">Celular</option><option value="cpf">CPF ou CNPJ</option><option value="aleatoria">Chave aleatória</option></select></div>
-          <div><label for="l-pix-chave">Chave Pix</label><input id="l-pix-chave" maxlength="80"></div>
-        </div>
-        <div class="duas-colunas">
-          <div><label for="l-pix-nome">Nome de quem recebe</label><input id="l-pix-nome" maxlength="25" placeholder="Como aparece no banco"></div>
-          <div><label for="l-pix-cidade">Cidade</label><input id="l-pix-cidade" maxlength="15" placeholder="Fortaleza"></div>
-        </div>
-        <p class="dica">Com a chave preenchida, o cliente vê o QR Code e o Pix copia e cola com o valor certo e manda o comprovante pelo WhatsApp.</p>
-
         <h3 class="subtitulo-form">Entrega</h3>
         <label class="interruptor"><input type="checkbox" id="l-entrega"> Faz entrega</label>
         <div id="bloco-entrega">
@@ -173,6 +162,24 @@
           <button type="button" onclick="copiarLink()">Copiar</button>
         </div>
         <p class="dica">Coloque na bio do Instagram e no WhatsApp Business. <a id="abrir-online" target="_blank" rel="noopener">Abrir a página</a></p>
+      </section>
+
+      <!-- ===== Recebimento por Pix (todos os tipos) ===== -->
+      <section class="cartao so-dono-config" id="secao-pix">
+        <h2>Recebimento por Pix</h2>
+        <p class="dica">Com a chave preenchida, o sistema gera QR Code e Pix copia e cola com o valor certo: na loja online e no botão "Cobrar" do Financeiro.</p>
+        
+        <div class="duas-colunas">
+          <div><label for="l-pix-tipo">Tipo da chave</label><select id="l-pix-tipo"><option value="email">E-mail</option><option value="telefone">Celular</option><option value="cpf">CPF ou CNPJ</option><option value="aleatoria">Chave aleatória</option></select></div>
+          <div><label for="l-pix-chave">Chave Pix</label><input id="l-pix-chave" maxlength="80"></div>
+        </div>
+        <div class="duas-colunas">
+          <div><label for="l-pix-nome">Nome de quem recebe</label><input id="l-pix-nome" maxlength="25" placeholder="Como aparece no banco"></div>
+          <div><label for="l-pix-cidade">Cidade</label><input id="l-pix-cidade" maxlength="15" placeholder="Fortaleza"></div>
+        </div>
+        
+
+        <p class="dica">Confira a chave com cuidado: o dinheiro vai direto para ela.</p>
       </section>
 
       <!-- ===== Horários ===== -->
@@ -488,6 +495,7 @@
       // Na loja, as configurações da loja vêm logo depois da identidade
       const identidade = document.querySelector("main section.cartao");
       if (loja && identidade && identidade.nextElementSibling !== secao) identidade.after(secao);
+      if (loja) secao.after(document.getElementById("secao-pix"));
       document.getElementById("titulo-horarios").textContent = loja ? "Horário de funcionamento" : "Horário de atendimento";
       document.getElementById("titulo-tipo").textContent = loja ? "Tipo de negócio" : "Tipo de negócio e palavras";
       document.getElementById("titulo-contatos").textContent = loja ? "Contatos" : "Contatos e registro";
@@ -696,7 +704,10 @@
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
       dados.online_dias = Number(document.getElementById("online_dias").value);
       dados.tipo = document.getElementById("tipo-negocio").value;
-      if (dados.tipo === "loja") dados.loja = lerLoja();
+      // Pix vale para todos; o resto da loja só para o tipo Loja
+      const pix = { pix_tipo: document.getElementById("l-pix-tipo").value, pix_chave: document.getElementById("l-pix-chave").value.trim(),
+        pix_nome: document.getElementById("l-pix-nome").value.trim(), pix_cidade: document.getElementById("l-pix-cidade").value.trim() };
+      dados.loja = { ...(clinica.loja || {}), ...(dados.tipo === "loja" ? lerLoja() : {}), ...pix };
       dados.vocabulario = lerPalavras();
       clinica.tipoAnterior = clinica.tipo || "clinica";
       const palavrasMudaram = dados.tipo !== (clinica.tipo || "clinica") ||
