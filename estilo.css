@@ -399,3 +399,8 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .acoes-rapidas .botao-ficha { margin: 0; }
 .quadro-assinatura { user-select: none; -webkit-user-select: none; }
 .sem-contrato { color: var(--cor-destaque) !important; font-weight: 600; }
+
+/* ---------- Equipe e administrador ---------- */
+.dica-perfis ul { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; color: #4a5563; }
+.dica-perfis li { margin-bottom: 4px; }
+.item-admin { border-top-color: #2b2b2b; }

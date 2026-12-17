@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Criar acesso</title>
+  <meta name="claude:search" content="Página de cadastro de um sistema para clínicas, onde a pessoa convidada cria a própria senha com o e-mail do convite.">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=17">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=17"></script>
+  <script src="comum.js?v=17"></script>
+</head>
+<body>
+  <section class="tela-login">
+    <div class="caixa-login cartao">
+      <div class="logo grande" data-marca="logo"></div>
+      <h1>Criar seu acesso</h1>
+      <p class="dica">Use o mesmo e-mail em que você recebeu o convite.</p>
+      <form id="form-cadastro">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <label for="senha">Crie uma senha (mínimo 8 caracteres)</label>
+        <input id="senha" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="senha2">Repita a senha</label>
+        <input id="senha2" type="password" autocomplete="new-password" minlength="8" required>
+        <button id="botao" type="submit">Criar acesso</button>
+      </form>
+      <div id="pronto" class="oculto">
+        <p id="msg-pronto"></p>
+        <a class="botao largo" href="index.html">Ir para o login</a>
+      </div>
+      <div data-rodape></div>
+    </div>
+  </section>
+  <script>
+    // Mostra a marca guardada (se a pessoa já abriu o app neste aparelho)
+    aplicarMarca(ultimaMarca());
+    document.getElementById("form-cadastro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (MODO_DEMO) { mostrarAviso("Disponível só com o banco ligado.", "erro"); return; }
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      const senha = document.getElementById("senha").value;
+      if (senha !== document.getElementById("senha2").value) { mostrarAviso("As senhas não são iguais.", "erro"); return; }
+      const botao = document.getElementById("botao");
+      botao.disabled = true;
+      const { data, error } = await banco.auth.signUp({ email, password: senha,
+        options: { emailRedirectTo: location.href.replace(/[^/]*$/, "") + "index.html" } });
+      botao.disabled = false;
+      if (error) {
+        const ja = /registered|already/i.test(error.message);
+        mostrarAviso(ja ? "Este e-mail já tem acesso. Entre pela tela de login." : "Não foi possível criar: " + error.message, "erro");
+        if (ja) setTimeout(() => (location.href = "index.html"), 2000);
+        return;
+      }
+      document.getElementById("form-cadastro").classList.add("oculto");
+      document.getElementById("pronto").classList.remove("oculto");
+      document.getElementById("msg-pronto").textContent = data.session
+        ? "Acesso criado! Você já pode entrar."
+        : "Quase lá! Enviamos um e-mail de confirmação. Abra o e-mail, confirme e depois entre pelo login.";
+    });
+  </script>
+</body>
+</html>

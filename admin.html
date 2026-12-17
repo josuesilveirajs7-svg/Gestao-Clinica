@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Painel do administrador</title>
+  <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=17">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=17"></script>
+  <script src="comum.js?v=17"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="nome">Painel do administrador · <span id="marca-dev"></span></div>
+  </header>
+
+  <main class="conteudo">
+    <div class="cartoes-resumo" id="totais"></div>
+    <p class="dica" id="clinica-atual"></p>
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" onclick="abrirNova()">+ Nova clínica</button>
+  </div>
+
+  <div class="janela oculto" id="janela-nova">
+    <form class="cartao janela-caixa" id="form-nova" autocomplete="off">
+      <h2>Nova clínica</h2>
+      <label for="n-nome">Nome da clínica *</label><input id="n-nome" required maxlength="80">
+      <label for="n-apelido">Apelido no link (sem espaço) *</label>
+      <input id="n-apelido" required maxlength="40" pattern="[a-z0-9-]+" placeholder="ex.: clinica-bella">
+      <div class="duas-colunas">
+        <div><label for="n-whats">WhatsApp</label><input id="n-whats" inputmode="tel" maxlength="15"></div>
+        <div><label for="n-cor">Cor principal</label><input id="n-cor" type="color" value="#004AAD"></div>
+      </div>
+      <label for="n-modalidade">Atende</label>
+      <select id="n-modalidade"><option value="clinica">Na clínica</option><option value="domicilio">A domicílio</option><option value="ambos">Clínica e domicílio</option></select>
+      <label for="n-copiar">Copiar modelos de ficha e termos de</label>
+      <select id="n-copiar"></select>
+      <label class="interruptor"><input type="checkbox" id="n-servicos"> Copiar também categorias e serviços (sem preços)</label>
+      <p class="dica">Depois: entre na clínica, ajuste logo e cores em Configurações e convide a dona em Equipe.</p>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-criar">Criar clínica</button></div>
+    </form>
+  </div>
+  <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
+
+  <script>
+    let usuario, clinicas = [];
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      if (usuario.perfil !== "admin_sistema") { location.href = "index.html"; return; }
+      document.getElementById("marca-dev").textContent = DESENVOLVEDOR;
+      await recarregar();
+    }
+
+    async function recarregar() {
+      if (MODO_DEMO) {
+        clinicas = [{ ...CLINICA_DEMO, ativo: true, online_ativo: true, modulos: {}, usuarios: 2, pacientes: 2, agendamentos_30d: 3, ultimo_acesso: new Date().toISOString(), criado_em: new Date().toISOString() }];
+      } else {
+        const { data, error } = await banco.rpc("resumo_clinicas");
+        if (error) { console.error(error); mostrarAviso("Erro ao carregar clínicas.", "erro"); return; }
+        clinicas = data || [];
+      }
+      const ativas = clinicas.filter((c) => c.ativo);
+      document.getElementById("totais").innerHTML = `
+        <div class="cartao-numero"><small>Clínicas ativas</small><strong>${ativas.length}</strong></div>
+        <div class="cartao-numero"><small>Pacientes</small><strong>${clinicas.reduce((s, c) => s + Number(c.pacientes || 0), 0)}</strong></div>
+        <div class="cartao-numero"><small>Atend. 30 dias</small><strong>${clinicas.reduce((s, c) => s + Number(c.agendamentos_30d || 0), 0)}</strong></div>`;
+      const atual = clinicas.find((c) => c.id === usuario.clinica_id);
+      document.getElementById("clinica-atual").textContent = atual ? `Você está dentro de: ${atual.nome}` : "";
+      document.getElementById("lista").innerHTML = clinicas.map((c) => `
+        <div class="item-servico ${c.ativo ? "" : "inativo"}" onclick="abrirClinica('${c.id}')">
+          <div class="info"><strong>${escapar(c.nome)}${c.id === usuario.clinica_id ? " · (atual)" : ""}</strong>
+            <small>${c.usuarios} usuário(s) · ${c.pacientes} paciente(s) · ${c.agendamentos_30d} atend. em 30 dias
+              · último acesso ${c.ultimo_acesso ? new Date(c.ultimo_acesso).toLocaleDateString("pt-BR") : "nunca"}
+              ${c.ativo ? "" : ' · <span class="etiqueta">pausada</span>'}</small></div>
+          <span class="seta">›</span>
+        </div>`).join("");
+    }
+
+    // ---------- Detalhe da clínica ----------
+    function abrirClinica(id) {
+      const c = clinicas.find((x) => x.id === id);
+      const mods = c.modulos || {};
+      document.getElementById("detalhe").innerHTML = `
+        <h2>${escapar(c.nome)}</h2>
+        <p class="dica">Apelido: ${escapar(c.apelido)} · cliente desde ${new Date(c.criado_em).toLocaleDateString("pt-BR")}</p>
+        ${c.id !== usuario.clinica_id ? `<button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta clínica</button>` : ""}
+        <h3 class="subtitulo-form">Módulos contratados</h3>
+        <div id="modulos">${Object.entries(MODULOS).map(([k, v]) =>
+          `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
+        <div class="botoes-janela">
+          <button type="button" class="secundario" onclick="pausar('${c.id}', ${!c.ativo}, this)">${c.ativo ? "Pausar clínica" : "Reativar clínica"}</button>
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          <button type="button" onclick="salvarModulos('${c.id}')">Salvar módulos</button>
+        </div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function atualizarClinica(id, dados, msg) {
+      if (MODO_DEMO) { mostrarAviso("No modo demonstração nada muda aqui."); return; }
+      const { error } = await banco.from("clinicas").update(dados).eq("id", id);
+      if (error) { console.error(error); mostrarAviso("Erro ao salvar.", "erro"); return; }
+      fecharJanelas(); mostrarAviso(msg); await recarregar();
+    }
+    function salvarModulos(id) {
+      const modulos = {};
+      document.querySelectorAll("[data-mod]").forEach((c) => (modulos[c.dataset.mod] = c.checked));
+      atualizarClinica(id, { modulos }, "Módulos salvos.");
+    }
+    function pausar(id, ativar, botao) {
+      if (!ativar && !botao.dataset.ok) { botao.dataset.ok = 1; botao.textContent = "Toque de novo: ninguém da clínica entra"; return; }
+      atualizarClinica(id, { ativo: ativar }, ativar ? "Clínica reativada." : "Clínica pausada.");
+    }
+    async function entrar(id) {
+      if (MODO_DEMO) return;
+      const { data, error } = await banco.rpc("entrar_clinica", { p_clinica: id });
+      if (error || !data) { console.error(error); mostrarAviso("Não foi possível entrar.", "erro"); return; }
+      localStorage.removeItem("ultima_marca");
+      location.href = "index.html";
+    }
+
+    // ---------- Nova clínica ----------
+    const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    document.getElementById("n-nome").addEventListener("input", (e) => (document.getElementById("n-apelido").value = slug(e.target.value)));
+
+    function abrirNova() {
+      document.getElementById("form-nova").reset();
+      document.getElementById("n-copiar").innerHTML = `<option value="">Não copiar (começar vazio)</option>` +
+        clinicas.map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("");
+      document.getElementById("janela-nova").classList.remove("oculto");
+    }
+
+    document.getElementById("form-nova").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (MODO_DEMO) { mostrarAviso("Disponível só com o banco ligado.", "erro"); return; }
+      const apelido = slug(document.getElementById("n-apelido").value);
+      if (clinicas.some((c) => c.apelido === apelido)) { mostrarAviso("Esse apelido já existe.", "erro"); return; }
+      const mod = document.getElementById("n-modalidade").value;
+      const botao = document.getElementById("botao-criar");
+      botao.disabled = true;
+      const { data, error } = await banco.from("clinicas").insert({
+        nome: document.getElementById("n-nome").value.trim(), apelido,
+        whatsapp: document.getElementById("n-whats").value.trim() || null,
+        cor_primaria: document.getElementById("n-cor").value.toUpperCase(),
+        modalidades: mod === "ambos" ? ["clinica", "domicilio"] : [mod], modulos: {}
+      }).select().single();
+      if (error) { botao.disabled = false; console.error(error); mostrarAviso("Erro ao criar: " + error.message, "erro"); return; }
+      const origem = document.getElementById("n-copiar").value;
+      if (origem) {
+        const { data: msg } = await banco.rpc("copiar_modelos", { p_origem: origem, p_destino: data.id, p_servicos: document.getElementById("n-servicos").checked });
+        mostrarAviso(msg || "Clínica criada.");
+      } else mostrarAviso("Clínica criada.");
+      botao.disabled = false;
+      fecharJanelas();
+      await recarregar();
+      abrirClinica(data.id);
+    });
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>

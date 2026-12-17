@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Equipe</title>
+  <meta name="claude:search" content="Equipe da clínica: lista de usuários com perfil (dona, profissional, recepção), convites por link para novos membros e ativar ou desativar acessos.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=17">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=17"></script>
+  <script src="comum.js?v=17"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Equipe</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="cartao dica-perfis">
+      <strong>O que cada perfil vê</strong>
+      <ul>
+        <li><strong>Dona:</strong> tudo, inclusive configurações, financeiro e ficha clínica.</li>
+        <li><strong>Profissional:</strong> agenda, pacientes, ficha clínica e termos. Não vê o financeiro.</li>
+        <li><strong>Recepção:</strong> agenda, pacientes, financeiro, pacotes e contratos. Não vê a ficha clínica.</li>
+      </ul>
+    </div>
+    <h3 class="titulo-grupo">Pessoas com acesso</h3>
+    <div id="lista"></div>
+    <h3 class="titulo-grupo">Convites pendentes</h3>
+    <div id="convites"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" onclick="abrirConvite()">+ Convidar pessoa</button>
+  </div>
+
+  <div class="janela oculto" id="janela-convite">
+    <form class="cartao janela-caixa" id="form-convite" autocomplete="off">
+      <h2>Convidar para a equipe</h2>
+      <label for="c-nome">Nome *</label><input id="c-nome" required maxlength="100">
+      <label for="c-email">E-mail *</label><input id="c-email" type="email" required maxlength="120">
+      <label for="c-perfil">Perfil</label>
+      <select id="c-perfil"><option value="profissional">Profissional</option><option value="recepcao">Recepção</option><option value="dono">Dona/dono</option></select>
+      <p class="dica">A pessoa recebe um link, cria a própria senha e já entra na clínica com esse perfil.</p>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit">Criar convite</button></div>
+    </form>
+  </div>
+  <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
+
+  <script>
+    const PERFIS = { dono: "Dona/dono", profissional: "Profissional", recepcao: "Recepção", admin_sistema: "Administrador do sistema" };
+    let usuario, clinica, pessoas = [], convites = [];
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) { location.href = "index.html"; return; }
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+    }
+
+    async function recarregar() {
+      try {
+        pessoas = MODO_DEMO ? [{ id: "u1", nome: "Patrícia Castro", perfil: "dono", email: "demo@exemplo.com", ativo: true }]
+          : (await listarPor("usuarios", "clinica_id", usuario.clinica_id));
+        convites = (await listar("convites")).filter((c) => c.clinica_id === usuario.clinica_id || MODO_DEMO);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar a equipe.", "erro"); return; }
+      pessoas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      document.getElementById("lista").innerHTML = pessoas.map((p) => `
+        <div class="item-paciente ${p.ativo === false ? "inativo" : ""}" onclick="abrirPessoa('${p.id}')">
+          <span class="avatar">${escapar(iniciais(p.nome))}</span>
+          <div class="info"><strong>${escapar(p.nome)}</strong>
+            <small>${PERFIS[p.perfil]}${p.email ? " · " + escapar(p.email) : ""}${p.ativo === false ? ' · <span class="etiqueta">desativado</span>' : ""}</small></div>
+          <span class="seta">›</span>
+        </div>`).join("");
+      const pendentes = convites.filter((c) => !c.usado_em && !c.cancelado);
+      document.getElementById("convites").innerHTML = pendentes.length ? pendentes.map((c) => `
+        <div class="item-paciente" onclick="mostrarConvite('${c.id}')">
+          <span class="avatar">✉</span>
+          <div class="info"><strong>${escapar(c.nome)}</strong><small>${PERFIS[c.perfil]} · ${escapar(c.email)}</small></div>
+          <span class="seta">›</span>
+        </div>`).join("") : `<p class="vazio-curto">Nenhum convite pendente.</p>`;
+    }
+
+    // ---------- Convites ----------
+    function abrirConvite() {
+      document.getElementById("form-convite").reset();
+      document.getElementById("janela-convite").classList.remove("oculto");
+    }
+    document.getElementById("form-convite").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("c-email").value.trim().toLowerCase();
+      if (pessoas.some((p) => (p.email || "").toLowerCase() === email)) { mostrarAviso("Essa pessoa já faz parte da equipe.", "erro"); return; }
+      try {
+        const cv = await gravar("convites", { email, nome: document.getElementById("c-nome").value.trim(),
+          perfil: document.getElementById("c-perfil").value, usado_em: null, cancelado: false });
+        fecharJanelas();
+        await recarregar();
+        mostrarConvite(cv.id);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao criar convite.", "erro"); }
+    });
+
+    const linkCadastro = () => (ENDERECO_PUBLICO || location.href.replace(/[^/]*$/, "")) + "cadastro.html?c=" + encodeURIComponent(clinica.apelido || "");
+    function mostrarConvite(id) {
+      const c = convites.find((x) => x.id === id);
+      const link = linkCadastro();
+      const msg = `Olá, ${c.nome.split(" ")[0]}! Você foi convidado(a) para acessar o sistema da ${clinica.nome}. ` +
+        `Crie sua senha neste link usando o e-mail ${c.email}: ${link}`;
+      document.getElementById("detalhe").innerHTML = `
+        <h2>Convite para ${escapar(c.nome)}</h2>
+        <p>Envie este link para a pessoa. Ela deve se cadastrar com o e-mail <strong>${escapar(c.email)}</strong>.</p>
+        <div class="linha-nova"><input id="link-convite" readonly value="${escapar(link)}"><button type="button" onclick="copiar()">Copiar</button></div>
+        <a class="botao largo" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar pelo WhatsApp</a>
+        <div class="botoes-janela"><button type="button" class="secundario" onclick="cancelarConvite('${c.id}', this)">Cancelar convite</button>
+          <span style="flex:1"></span><button type="button" onclick="fecharJanelas()">Fechar</button></div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+    async function copiar() {
+      try { await navigator.clipboard.writeText(document.getElementById("link-convite").value); mostrarAviso("Link copiado!"); }
+      catch { document.getElementById("link-convite").select(); }
+    }
+    async function cancelarConvite(id, botao) {
+      if (!botao.dataset.ok) { botao.dataset.ok = 1; botao.textContent = "Toque de novo para cancelar"; return; }
+      try { await gravar("convites", { id, cancelado: true }); fecharJanelas(); await recarregar(); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao cancelar.", "erro"); }
+    }
+
+    // ---------- Pessoas ----------
+    function abrirPessoa(id) {
+      const p = pessoas.find((x) => x.id === id);
+      const proprio = p.id === usuario.id || p.perfil === "admin_sistema";
+      document.getElementById("detalhe").innerHTML = `
+        <h2>${escapar(p.nome)}</h2>
+        <p class="dica">${escapar(p.email || "")}</p>
+        ${proprio ? `<p>${PERFIS[p.perfil]}</p><p class="dica">Você não pode mudar o próprio perfil nem o do administrador.</p>` : `
+        <label for="p-perfil">Perfil</label>
+        <select id="p-perfil">${["dono", "profissional", "recepcao"].map((k) => `<option value="${k}" ${k === p.perfil ? "selected" : ""}>${PERFIS[k]}</option>`).join("")}</select>`}
+        <div class="botoes-janela">
+          ${proprio ? "" : `<button type="button" class="secundario" onclick="salvarPessoa('${p.id}', {ativo: ${p.ativo === false}})">${p.ativo === false ? "Reativar acesso" : "Desativar acesso"}</button>`}
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          ${proprio ? "" : `<button type="button" onclick="salvarPessoa('${p.id}', {perfil: document.getElementById('p-perfil').value})">Salvar</button>`}
+        </div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+    async function salvarPessoa(id, dados) {
+      if (MODO_DEMO) { mostrarAviso("No modo demonstração a equipe não muda."); return; }
+      try {
+        const { error } = await banco.from("usuarios").update(dados).eq("id", id);
+        if (error) throw error;
+        fecharJanelas(); mostrarAviso("Salvo."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>

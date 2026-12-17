@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=16">
+  <link rel="stylesheet" href="estilo.css?v=17">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=16"></script>
-  <script src="comum.js?v=16"></script>
+  <script src="config.js?v=17"></script>
+  <script src="comum.js?v=17"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -46,13 +46,17 @@
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
       <nav class="grade-menu">
-        <a class="item-menu" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
-        <a class="item-menu" href="pacientes.html"><span class="icone">👤</span><strong>Pacientes</strong><small>Cadastro, contato e endereço</small></a>
-        <a class="item-menu" href="servicos.html"><span class="icone">💆</span><strong>Serviços</strong><small>Preços, duração e categorias</small></a>
-        <a class="item-menu" href="pacotes.html"><span class="icone">📦</span><strong>Pacotes</strong><small>Sessões usadas e restantes</small></a>
-        <a class="item-menu so-financeiro" href="financeiro.html"><span class="icone">💰</span><strong>Financeiro</strong><small>Recebimentos, a receber e recibos</small></a>
-        <a class="item-menu so-dono" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
-        <a class="item-menu so-dono" id="menu-config" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Nome, logo, cores e contatos</small></a>
+        <a class="item-menu" data-modulo="agenda" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
+        <a class="item-menu" data-modulo="pacientes" href="pacientes.html"><span class="icone">👤</span><strong>Pacientes</strong><small>Cadastro, ficha e termos</small></a>
+        <a class="item-menu" data-modulo="servicos" href="servicos.html"><span class="icone">💆</span><strong>Serviços</strong><small>Preços, duração e categorias</small></a>
+        <a class="item-menu" data-modulo="pacotes" href="pacotes.html"><span class="icone">📦</span><strong>Pacotes</strong><small>Sessões usadas e restantes</small></a>
+        <a class="item-menu" data-modulo="financeiro" data-perfis="dono,recepcao,admin_sistema" href="financeiro.html"><span class="icone">💰</span><strong>Financeiro</strong><small>Recebimentos, a receber e recibos</small></a>
+        <a class="item-menu" data-modulo="relatorios" data-perfis="dono,admin_sistema" href="relatorios.html"><span class="icone">📊</span><strong>Relatórios</strong><small>Faturamento, faltas e pacientes</small></a>
+        <a class="item-menu" data-modulo="lembretes" data-perfis="dono,recepcao,profissional,admin_sistema" href="lembretes.html"><span class="icone">💬</span><strong>Lembretes</strong><small>WhatsApp de amanhã, aniversários e retornos</small></a>
+        <a class="item-menu" data-modulo="ficha" data-perfis="dono,admin_sistema" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
+        <a class="item-menu" data-perfis="dono,admin_sistema" href="equipe.html"><span class="icone">👥</span><strong>Equipe</strong><small>Usuários, perfis e convites</small></a>
+        <a class="item-menu" data-perfis="dono,admin_sistema" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Marca, horários, online e recibo</small></a>
+        <a class="item-menu item-admin" data-perfis="admin_sistema" href="admin.html"><span class="icone">🛠</span><strong>Painel do administrador</strong><small>Clínicas, módulos e suporte</small></a>
       </nav>
       <div data-rodape></div>
     </main>
@@ -73,16 +77,16 @@
       aplicarMarca(clinica);
       document.title = clinica.nome;
       document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
-      // Só o dono e o administrador mexem nas configurações
-      if (!["dono", "admin_sistema"].includes(usuario.perfil)) {
-        document.querySelectorAll(".so-dono").forEach((el) => el.classList.add("oculto"));
-      }
-      if (!PERFIS_FINANCEIRO.includes(usuario.perfil)) {
-        document.querySelectorAll(".so-financeiro").forEach((el) => el.classList.add("oculto"));
-      }
+      // Menu: some o que o perfil não acessa ou o módulo que a clínica não contratou
+      document.querySelectorAll(".grade-menu .item-menu").forEach((el) => {
+        const perfis = el.dataset.perfis ? el.dataset.perfis.split(",") : null;
+        const semPerfil = perfis && !perfis.includes(usuario.perfil);
+        const semModulo = el.dataset.modulo && !moduloAtivo(clinica, el.dataset.modulo) && usuario.perfil !== "admin_sistema";
+        el.classList.toggle("oculto", !!(semPerfil || semModulo));
+      });
       document.getElementById("tela-inicio").classList.remove("oculto");
-      avisarPacotes(clinica);
-      avisarPedidos();
+      if (moduloAtivo(clinica, "pacotes")) avisarPacotes(clinica);
+      if (moduloAtivo(clinica, "online")) avisarPedidos();
     }
 
     // Aviso de pacotes acabando ou vencidos (não trava a tela se falhar)

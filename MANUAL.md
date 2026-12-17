@@ -14,6 +14,9 @@
 | `agendar.html` | Página PÚBLICA de agendamento online (`agendar.html?c=apelido-da-clinica`) |
 | `termos.html` | Termos do paciente: assinatura com o dedo, revogação da imagem, modelos de termo |
 | `termo.html` | Termo assinado para imprimir ou salvar em PDF |
+| `admin.html` | Painel do administrador: clínicas, módulos, pausar, entrar para suporte, nova clínica |
+| `equipe.html` | Equipe da clínica: perfis, ativar/desativar, convites |
+| `cadastro.html` | Página em que o convidado cria a própria senha |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -29,6 +32,7 @@
 | `online.sql` | Parte 8: agendamento online (funções públicas seguras) |
 | `termos.sql` | Parte 9: termos assinados e modelos de termo |
 | `contrato.sql` | Parte 10: contrato de pacote (tipo contrato, assinatura das duas partes) |
+| `admin.sql` | Parte 11: convites, equipe e funções do administrador |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
@@ -51,7 +55,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=17`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=18`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
@@ -64,3 +68,11 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 | Endereço do link de agendamento online | `comum.js`, constante `ENDERECO_PUBLICO` |
 | Nome no rodapé "Desenvolvido por" | `comum.js`, constante `DESENVOLVEDOR` |
 | Nome e ícone do app instalado | `manifest.json` e `icone-*.png` |
+
+## Cliente novo (passo a passo)
+1. Painel do administrador → **+ Nova clínica** (nome, apelido, cor, copiar modelos de outra clínica).
+2. Na clínica criada → **Entrar nesta clínica**.
+3. **Configurações**: logo, cores, horários, contatos, dados do recibo, agendamento online.
+4. **Equipe** → convidar a dona (perfil Dona). Enviar o link pelo WhatsApp.
+5. **Painel do administrador** → marcar os módulos contratados.
+6. Para voltar à sua clínica: Painel → clínica → Entrar nesta clínica.

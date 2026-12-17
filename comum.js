@@ -4,7 +4,7 @@
 // =====================================================================
 
 // Marca de quem desenvolveu o sistema (aparece no rodapé). Mude aqui se trocar o nome.
-const DESENVOLVEDOR = "JS Sistemas";
+const DESENVOLVEDOR = "JP Sistemas";
 
 // Endereço oficial do sistema (usado no link de agendamento online).
 // Vazio = usa o endereço em que o app foi aberto.
@@ -62,10 +62,20 @@ const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond
 let usuarioGuardado = null;
 async function usuarioAtual() {
   if (usuarioGuardado) return usuarioGuardado;
-  if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: "dono", clinica_id: "demo" };
+  if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: localStorage.getItem("demo_perfil") || "dono", clinica_id: "demo", email: "demo@exemplo.com" };
   const { data } = await banco.auth.getUser();
   if (!data.user) return null;
-  const { data: u, error } = await banco.from("usuarios").select("*").eq("id", data.user.id).single();
+  let { data: u, error } = await banco.from("usuarios").select("*").eq("id", data.user.id).maybeSingle();
+  // Login novo sem cadastro: tenta usar um convite pendente para o e-mail
+  if (!u) {
+    const { data: aceitou } = await banco.rpc("aceitar_convite");
+    if (aceitou) ({ data: u } = await banco.from("usuarios").select("*").eq("id", data.user.id).maybeSingle());
+  }
+  if (u && u.ativo === false) {
+    mostrarAviso("Seu acesso foi desativado. Fale com a clínica.", "erro");
+    await banco.auth.signOut();
+    return null;
+  }
   if (!u) {
     // Login válido, mas sem cadastro na tabela usuarios
     mostrarAviso("Login sem clínica ligada. Fale com o administrador.", "erro");
@@ -81,8 +91,28 @@ async function usuarioAtual() {
 async function exigirLogin() {
   const u = await usuarioAtual();
   if (!u) { location.href = "index.html"; return null; }
+  // Clínica pausada: só o administrador do sistema continua entrando
+  if (!MODO_DEMO && u.perfil !== "admin_sistema") {
+    const { data: c } = await banco.from("clinicas").select("ativo").eq("id", u.clinica_id).maybeSingle();
+    if (c && c.ativo === false) {
+      document.body.innerHTML = `<main class="conteudo"><div class="cartao"><h2>Acesso pausado</h2>
+        <p>O acesso desta clínica está pausado. Fale com o suporte do sistema.</p>
+        <button type="button" onclick="sair()">Sair</button></div></main>`;
+      return null;
+    }
+  }
   return u;
 }
+
+// Módulo ligado para a clínica? (módulo que não aparece na lista conta como ligado)
+function moduloAtivo(clinica, chave) {
+  return (clinica?.modulos || {})[chave] !== false;
+}
+const MODULOS = {
+  agenda: "Agenda", pacientes: "Pacientes", servicos: "Serviços", ficha: "Ficha clínica", pacotes: "Pacotes",
+  financeiro: "Financeiro", termos: "Termos e contratos", online: "Agendamento online", relatorios: "Relatórios",
+  lembretes: "Lembretes WhatsApp", nota_fiscal: "Nota fiscal"
+};
 
 async function entrar(email, senha) {
   const { error } = await banco.auth.signInWithPassword({ email, password: senha });
