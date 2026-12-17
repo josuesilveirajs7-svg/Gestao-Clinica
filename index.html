@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=8">
+  <link rel="stylesheet" href="estilo.css?v=9">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8"></script>
-  <script src="comum.js?v=8"></script>
+  <script src="config.js?v=9"></script>
+  <script src="comum.js?v=9"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -47,7 +47,8 @@
         <a class="item-menu" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
         <a class="item-menu" href="pacientes.html"><span class="icone">👤</span><strong>Pacientes</strong><small>Cadastro, contato e endereço</small></a>
         <a class="item-menu" href="servicos.html"><span class="icone">💆</span><strong>Serviços</strong><small>Preços, duração e categorias</small></a>
-        <a class="item-menu" id="menu-config" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Nome, logo, cores e contatos</small></a>
+        <a class="item-menu so-dono" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
+        <a class="item-menu so-dono" id="menu-config" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Nome, logo, cores e contatos</small></a>
       </nav>
       <div data-rodape></div>
     </main>
@@ -70,7 +71,7 @@
       document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
       // Só o dono e o administrador mexem nas configurações
       if (!["dono", "admin_sistema"].includes(usuario.perfil)) {
-        document.getElementById("menu-config").classList.add("oculto");
+        document.querySelectorAll(".so-dono").forEach((el) => el.classList.add("oculto"));
       }
       document.getElementById("tela-inicio").classList.remove("oculto");
     }

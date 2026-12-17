@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Modelos de ficha</title>
+  <meta name="claude:search" content="Editor de modelos de ficha clínica: criar, duplicar e ativar modelos de anamnese, avaliação, plano e evolução, e montar os campos (texto, número, escolha, escala de 0 a 10, sim ou não) com prévia.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=9">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=9"></script>
+  <script src="comum.js?v=9"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Modelos de ficha</div>
+  </header>
+
+  <main class="conteudo">
+    <p class="dica">Os modelos definem as perguntas da anamnese, avaliação, plano e evolução.
+      Mudar um modelo não altera fichas já preenchidas.</p>
+    <label class="interruptor"><input type="checkbox" id="ver-inativos"> Mostrar inativos</label>
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" onclick="novoModelo()">+ Novo modelo</button>
+  </div>
+
+  <!-- ===== Janela: editar modelo ===== -->
+  <div class="janela oculto" id="janela-modelo">
+    <form class="cartao janela-caixa caixa-larga" id="form-modelo" autocomplete="off">
+      <h2 id="titulo-form">Modelo</h2>
+      <div class="duas-colunas">
+        <div><label for="m-nome">Nome do modelo *</label><input id="m-nome" required maxlength="80"></div>
+        <div><label for="m-tipo">Tipo</label>
+          <select id="m-tipo">
+            <option value="anamnese">Anamnese</option><option value="avaliacao">Avaliação</option>
+            <option value="plano">Plano de tratamento</option><option value="evolucao">Evolução</option>
+          </select></div>
+      </div>
+
+      <div class="abas">
+        <button type="button" class="filtro ativo" id="aba-campos" onclick="trocarAba('campos')">Campos</button>
+        <button type="button" class="filtro" id="aba-previa" onclick="trocarAba('previa')">Prévia</button>
+      </div>
+
+      <div id="painel-campos">
+        <div id="campos"></div>
+        <button type="button" class="secundario largo" onclick="adicionarCampo()">+ Adicionar campo</button>
+      </div>
+      <div id="painel-previa" class="oculto previa-ficha"></div>
+
+      <div class="botoes-janela">
+        <button type="button" class="secundario oculto" id="botao-ativo" onclick="alternarAtivo()">Desativar</button>
+        <span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const TIPOS = { anamnese: "Anamnese", avaliacao: "Avaliação", plano: "Plano de tratamento", evolucao: "Evolução" };
+    const TIPOS_CAMPO = {
+      titulo: "Título de seção", texto: "Texto curto", texto_longo: "Texto longo", numero: "Número",
+      escolha: "Escolha única", multipla: "Várias escolhas", sim_nao: "Sim ou não", escala: "Escala 0 a 10", data: "Data"
+    };
+    const COM_OPCOES = ["escolha", "multipla"];
+
+    let modelos = [];
+    let editando = null;   // modelo aberto (cópia)
+    let campos = [];       // campos em edição
+
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) { location.href = "index.html"; return; }
+      aplicarMarca(await carregarClinica());
+      await recarregar();
+    }
+
+    async function recarregar() {
+      try { modelos = await listar("modelos_ficha"); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar modelos.", "erro"); return; }
+      modelos.sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome));
+      desenharLista();
+    }
+
+    // ---------- Lista ----------
+    function desenharLista() {
+      const verInativos = document.getElementById("ver-inativos").checked;
+      document.getElementById("lista").innerHTML = Object.entries(TIPOS).map(([tipo, nome]) => {
+        const doTipo = modelos.filter((m) => m.tipo === tipo && (verInativos || m.ativo !== false));
+        return `<h3 class="titulo-grupo">${nome}</h3>` + (doTipo.length ? doTipo.map((m) => `
+          <div class="item-servico ${m.ativo === false ? "inativo" : ""}">
+            <div class="info" onclick="abrirModelo('${m.id}')">
+              <strong>${escapar(m.nome)}</strong>
+              <small>${(m.campos || []).filter((c) => c.tipo !== "titulo").length} pergunta(s)${m.ativo === false ? ' · <span class="etiqueta">inativo</span>' : ""}</small>
+            </div>
+            <button type="button" class="secundario pequeno" onclick="duplicar('${m.id}')">Duplicar</button>
+          </div>`).join("") : `<p class="vazio-curto">Nenhum modelo.</p>`);
+      }).join("");
+    }
+    document.getElementById("ver-inativos").addEventListener("change", desenharLista);
+
+    // ---------- Abrir / criar / duplicar ----------
+    function abrirModelo(id) {
+      editando = structuredClone(modelos.find((m) => m.id === id));
+      mostrarForm("Editar modelo");
+    }
+    function novoModelo() {
+      editando = { nome: "", tipo: "anamnese", ativo: true, ordem: modelos.length + 1, campos: [] };
+      mostrarForm("Novo modelo");
+      adicionarCampo();
+    }
+    async function duplicar(id) {
+      const original = modelos.find((m) => m.id === id);
+      try {
+        await gravar("modelos_ficha", { nome: original.nome + " (cópia)", tipo: original.tipo, ativo: true,
+          ordem: (original.ordem || 0) + 1, campos: structuredClone(original.campos || []) });
+        mostrarAviso("Modelo duplicado.");
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao duplicar.", "erro"); }
+    }
+
+    function mostrarForm(titulo) {
+      campos = structuredClone(editando.campos || []);
+      document.getElementById("titulo-form").textContent = titulo;
+      document.getElementById("m-nome").value = editando.nome;
+      document.getElementById("m-tipo").value = editando.tipo;
+      const botaoAtivo = document.getElementById("botao-ativo");
+      botaoAtivo.classList.toggle("oculto", !editando.id);
+      botaoAtivo.textContent = editando.ativo === false ? "Reativar" : "Desativar";
+      trocarAba("campos");
+      desenharCampos();
+      document.getElementById("janela-modelo").classList.remove("oculto");
+    }
+
+    // ---------- Editor de campos ----------
+    function desenharCampos() {
+      document.getElementById("campos").innerHTML = campos.length ? campos.map((c, i) => `
+        <div class="editor-campo ${c.tipo === "titulo" ? "e-titulo" : ""}">
+          <div class="linha-editor">
+            <span class="numero-campo">${i + 1}</span>
+            <input value="${escapar(c.rotulo)}" placeholder="Pergunta ou título" maxlength="120"
+                   aria-label="Texto do campo ${i + 1}" oninput="campos[${i}].rotulo=this.value">
+          </div>
+          <div class="linha-editor">
+            <select aria-label="Tipo do campo ${i + 1}" onchange="mudarTipo(${i}, this.value)">
+              ${Object.entries(TIPOS_CAMPO).map(([k, v]) => `<option value="${k}" ${k === c.tipo ? "selected" : ""}>${v}</option>`).join("")}
+            </select>
+            ${c.tipo === "numero" ? `<input class="curto" value="${escapar(c.unidade || "")}" placeholder="unidade (cm, kg)" maxlength="10"
+                aria-label="Unidade" oninput="campos[${i}].unidade=this.value">` : ""}
+          </div>
+          ${COM_OPCOES.includes(c.tipo) ? `
+            <textarea rows="3" placeholder="Uma opção por linha" aria-label="Opções do campo ${i + 1}"
+              oninput="campos[${i}].opcoes=this.value.split('\\n').map((o)=>o.trim()).filter(Boolean)">${escapar((c.opcoes || []).join("\n"))}</textarea>` : ""}
+          <div class="acoes-campo">
+            <button type="button" class="secundario pequeno" onclick="mover(${i},-1)" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
+            <button type="button" class="secundario pequeno" onclick="mover(${i},1)" ${i === campos.length - 1 ? "disabled" : ""} aria-label="Descer">↓</button>
+            <span style="flex:1"></span>
+            <button type="button" class="secundario pequeno" onclick="remover(${i})">Remover</button>
+          </div>
+        </div>`).join("") : `<p class="vazio">Nenhum campo ainda.</p>`;
+    }
+
+    // Identificador do campo: criado uma vez a partir do texto e nunca mais muda
+    // (assim as respostas antigas continuam ligadas ao campo certo)
+    function novoId(rotulo) {
+      const base = normalizar(rotulo || "campo").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "campo";
+      let id = base, n = 2;
+      while (campos.some((c) => c.id === id)) id = base + "_" + n++;
+      return id;
+    }
+    const normalizar = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+    function adicionarCampo() {
+      campos.push({ id: null, rotulo: "", tipo: "texto" });
+      desenharCampos();
+      const entradas = document.querySelectorAll("#campos .editor-campo input");
+      entradas[entradas.length - 1]?.focus();
+    }
+    function mudarTipo(i, tipo) {
+      campos[i].tipo = tipo;
+      if (COM_OPCOES.includes(tipo) && !campos[i].opcoes?.length) campos[i].opcoes = ["Opção 1", "Opção 2"];
+      desenharCampos();
+    }
+    function mover(i, passo) {
+      const j = i + passo;
+      [campos[i], campos[j]] = [campos[j], campos[i]];
+      desenharCampos();
+    }
+    function remover(i) {
+      campos.splice(i, 1);
+      desenharCampos();
+    }
+
+    // ---------- Prévia (como a profissional vai ver) ----------
+    function trocarAba(aba) {
+      document.getElementById("aba-campos").classList.toggle("ativo", aba === "campos");
+      document.getElementById("aba-previa").classList.toggle("ativo", aba === "previa");
+      document.getElementById("painel-campos").classList.toggle("oculto", aba !== "campos");
+      document.getElementById("painel-previa").classList.toggle("oculto", aba !== "previa");
+      if (aba === "previa") desenharPrevia();
+    }
+    function desenharPrevia() {
+      const html = campos.filter((c) => c.rotulo.trim()).map((c) => {
+        const r = escapar(c.rotulo);
+        switch (c.tipo) {
+          case "titulo": return `<h3 class="subtitulo-form">${r}</h3>`;
+          case "texto_longo": return `<label>${r}</label><textarea rows="2" disabled></textarea>`;
+          case "numero": return `<label>${r}${c.unidade ? " (" + escapar(c.unidade) + ")" : ""}</label><input disabled>`;
+          case "data": return `<label>${r}</label><input type="date" disabled>`;
+          case "escala": return `<label>${r}</label><div class="escala">${Array.from({ length: 11 }, (_, n) => `<span class="opcao">${n}</span>`).join("")}</div>`;
+          case "sim_nao": return `<label>${r}</label><div class="opcoes"><span class="opcao">Sim</span><span class="opcao">Não</span></div>`;
+          case "escolha": case "multipla": return `<label>${r}</label><div class="opcoes">${(c.opcoes || []).map((o) => `<span class="opcao">${escapar(o)}</span>`).join("")}</div>`;
+          default: return `<label>${r}</label><input disabled>`;
+        }
+      }).join("");
+      document.getElementById("painel-previa").innerHTML = html || `<p class="vazio">Adicione campos para ver a prévia.</p>`;
+    }
+
+    // ---------- Salvar ----------
+    document.getElementById("form-modelo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const limpos = campos.filter((c) => c.rotulo.trim()).map((c) => {
+        const campo = { id: c.id || novoId(c.rotulo), rotulo: c.rotulo.trim(), tipo: c.tipo };
+        if (COM_OPCOES.includes(c.tipo)) campo.opcoes = (c.opcoes || []).filter(Boolean);
+        if (c.tipo === "numero" && c.unidade?.trim()) campo.unidade = c.unidade.trim();
+        c.id = campo.id;
+        return campo;
+      });
+      if (!limpos.some((c) => c.tipo !== "titulo")) { mostrarAviso("Adicione pelo menos uma pergunta.", "erro"); return; }
+      const semOpcoes = limpos.find((c) => COM_OPCOES.includes(c.tipo) && c.opcoes.length < 2);
+      if (semOpcoes) { mostrarAviso(`"${semOpcoes.rotulo}" precisa de pelo menos 2 opções.`, "erro"); return; }
+
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      try {
+        await gravar("modelos_ficha", {
+          id: editando.id, nome: document.getElementById("m-nome").value.trim(),
+          tipo: document.getElementById("m-tipo").value, campos: limpos,
+          ativo: editando.ativo !== false, ordem: editando.ordem || modelos.length + 1
+        });
+        fecharJanelas();
+        mostrarAviso("Modelo salvo!");
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar.", "erro"); }
+      botao.disabled = false;
+    });
+
+    async function alternarAtivo() {
+      try {
+        await gravar("modelos_ficha", { id: editando.id, ativo: editando.ativo === false });
+        fecharJanelas();
+        mostrarAviso(editando.ativo === false ? "Modelo reativado." : "Modelo desativado: não aparece mais em fichas novas.");
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao alterar.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>

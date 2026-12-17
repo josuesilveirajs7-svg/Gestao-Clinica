@@ -283,3 +283,21 @@ button.link { background: none; color: var(--cor-primaria); padding: 0 4px; text
 /* ---------- Rodapé do desenvolvedor ---------- */
 .rodape-dev { text-align: center; font-size: .78rem; color: #8a96a3; margin: 28px 0 8px; letter-spacing: .02em; }
 .rodape-dev strong { color: var(--cor-secundaria); font-weight: 600; }
+
+/* ---------- Editor de modelos ---------- */
+@media (min-width: 700px) { .caixa-larga { max-width: 720px; } }
+.abas { display: flex; gap: 6px; margin: 16px 0 8px; }
+button.largo { width: 100%; margin-top: 8px; }
+button.pequeno { padding: 7px 12px; font-size: .85rem; }
+.editor-campo { border: 1px solid #e1e6ec; border-radius: 12px; padding: 10px; margin-bottom: 10px; background: #fff; }
+.editor-campo.e-titulo { background: var(--cor-fundo); border-style: dashed; }
+.editor-campo textarea { margin-top: 8px; }
+.linha-editor { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.linha-editor select { flex: 1; }
+.linha-editor input.curto { width: 140px; flex: none; }
+.numero-campo { width: 26px; height: 26px; border-radius: 50%; background: var(--cor-clara); color: var(--cor-secundaria);
+                font-size: .8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.acoes-campo { display: flex; gap: 6px; align-items: center; }
+.previa-ficha { border: 1px dashed #d5dbe3; border-radius: 12px; padding: 4px 14px 14px; }
+.previa-ficha span.opcao { display: inline-block; border-radius: 10px; }
+.item-servico .info { cursor: pointer; }

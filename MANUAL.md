@@ -7,6 +7,7 @@
 | `configuracoes.html` | Nome, logo, cores, fontes, tipos de atendimento e contatos, com prévia ao vivo |
 | `agenda.html` | Agenda por dia e semana: status, conflitos, lembrete por WhatsApp, bloqueios |
 | `ficha.html` | Ficha clínica: anamnese, avaliação, plano e evolução por modelos; fotos privadas; correção com histórico |
+| `modelos.html` | Editor dos modelos de ficha (perguntas, tipos, opções, ordem), com prévia |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -39,7 +40,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=9`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=10`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
