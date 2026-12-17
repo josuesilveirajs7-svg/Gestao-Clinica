@@ -340,7 +340,8 @@ async function listar(tabela, periodo) {
     if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
     return lista;
   }
-  let consulta = banco.from(tabela).select("*");
+  // Sempre só da empresa em que a pessoa está (o administrador enxerga todas no banco)
+  let consulta = banco.from(tabela).select("*").eq("clinica_id", (await usuarioAtual()).clinica_id);
   if (periodo) consulta = consulta.gte(periodo.campo, periodo.de).lte(periodo.campo, periodo.ate);
   const { data, error } = await consulta;
   if (error) throw error;
@@ -350,7 +351,7 @@ async function listar(tabela, periodo) {
 // Lista registros em que um campo tem um valor (ex.: registros do paciente X).
 async function listarPor(tabela, campo, valor) {
   if (MODO_DEMO) return (await listar(tabela)).filter((r) => r[campo] === valor);
-  const { data, error } = await banco.from(tabela).select("*").eq(campo, valor);
+  const { data, error } = await banco.from(tabela).select("*").eq("clinica_id", (await usuarioAtual()).clinica_id).eq(campo, valor);
   if (error) throw error;
   return data;
 }
@@ -359,7 +360,7 @@ async function listarPor(tabela, campo, valor) {
 async function listarEm(tabela, campo, valores) {
   if (!valores.length) return [];
   if (MODO_DEMO) return (await listar(tabela)).filter((r) => valores.includes(r[campo]));
-  const { data, error } = await banco.from(tabela).select("*").in(campo, valores);
+  const { data, error } = await banco.from(tabela).select("*").eq("clinica_id", (await usuarioAtual()).clinica_id).in(campo, valores);
   if (error) throw error;
   return data;
 }

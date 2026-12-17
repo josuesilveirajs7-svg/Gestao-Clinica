@@ -38,13 +38,13 @@ end $$;
 grant execute on function agenda_publica(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- Modelos prontos para SALÃO / BARBEARIA / UNHAS
+-- Modelos prontos para SALÃO / BARBEARIA / UNHAS (fichas, termos, serviços e pacotes)
 -- Quem pode: o administrador do sistema (qualquer cliente) ou a dona
 -- (só a própria empresa). Não duplica: pula o que já tem o mesmo nome.
 -- ---------------------------------------------------------------------
 create or replace function instalar_modelos(p_clinica uuid, p_tipo text, p_servicos boolean) returns text
 language plpgsql security definer set search_path = public as $$
-declare n_f int := 0; n_t int := 0; n_s int := 0; k int; cat uuid; m record; s record;
+declare n_f int := 0; n_t int := 0; n_s int := 0; k int := 0; cat uuid; m record; s record;
 begin
   if not coalesce(meu_perfil() = 'admin_sistema' or (meu_perfil() = 'dono' and minha_clinica() = p_clinica), false) then
     return 'Sem permissão.';
@@ -132,7 +132,6 @@ Esta autorização é gratuita e posso revogá-la a qualquer momento, por escrit
 
   -- Serviços de exemplo (preço em branco = a definir)
   if p_servicos then
-    k := 0;
     for m in select * from (values ('Cabelo', 1), ('Unhas', 2), ('Barbearia', 3)) as v(nome, ordem) loop
       select id into cat from categorias where clinica_id = p_clinica and nome = m.nome limit 1;
       if cat is null then
@@ -154,7 +153,23 @@ Esta autorização é gratuita e posso revogá-la a qualquer momento, por escrit
     end loop;
   end if;
 
-  return format('%s modelos de ficha, %s termos e %s serviços instalados.', n_f, n_t, n_s);
+  -- Pacotes de exemplo (preço em branco = a definir)
+  if p_servicos then
+    for m in select * from (values
+      ('Pacote 4 escovas', 'Escova', 4, 60),
+      ('Cronograma capilar – 8 hidratações', 'Hidratação', 8, 90),
+      ('Mão do mês – 4 manicures', 'Manicure', 4, 35),
+      ('Barba do mês – 4 barbas', 'Barba', 4, 35)
+    ) as v(nome, servico, sessoes, validade) loop
+      if not exists (select 1 from pacotes where clinica_id = p_clinica and nome = m.nome) then
+        insert into pacotes (clinica_id, nome, servico_id, sessoes, validade_dias)
+          values (p_clinica, m.nome, (select id from servicos where clinica_id = p_clinica and nome = m.servico limit 1), m.sessoes, m.validade);
+        k := k + 1;
+      end if;
+    end loop;
+  end if;
+
+  return format('%s modelos de ficha, %s termos, %s serviços e %s pacotes instalados.', n_f, n_t, n_s, coalesce(k, 0));
 end $$;
 grant execute on function instalar_modelos(uuid, text, boolean) to authenticated;
 

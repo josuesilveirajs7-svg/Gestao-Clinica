@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=27">
+  <link rel="stylesheet" href="estilo.css?v=28">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=27"></script>
-  <script src="comum.js?v=27"></script>
+  <script src="config.js?v=28"></script>
+  <script src="comum.js?v=28"></script>
 </head>
 <body>
   <header class="topo">
@@ -59,7 +59,7 @@
           <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
         </div>
         <div class="so-dono-config" id="caixa-modelos-prontos">
-          <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem e serviços de exemplo sem preço. Não apaga nem duplica nada.</p>
+          <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem, serviços e pacotes de exemplo sem preço. São instalados sozinhos ao mudar para salão. Não apaga nem duplica nada.</p>
           <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
         </div>
       </section>
@@ -493,6 +493,7 @@
       dados.online_dias = Number(document.getElementById("online_dias").value);
       dados.tipo = document.getElementById("tipo-negocio").value;
       dados.vocabulario = lerPalavras();
+      clinica.tipoAnterior = clinica.tipo || "clinica";
       const palavrasMudaram = dados.tipo !== (clinica.tipo || "clinica") ||
         JSON.stringify(palavrasDoNegocio(dados)) !== JSON.stringify(palavrasDoNegocio(clinica));
       try {
@@ -500,7 +501,12 @@
         clinica = { ...clinica, ...dados };
         aplicarMarca(clinica);
         mostrarAviso("Configurações salvas!");
-        if (palavrasMudaram) setTimeout(() => location.reload(), 900); // recarrega para as telas usarem as palavras novas
+        // Virou salão: já instala fichas, termos, serviços e pacotes de salão (não apaga nem duplica nada)
+        if (dados.tipo === "salao" && clinica.tipoAnterior !== "salao" && !MODO_DEMO) {
+          const { data: msg } = await banco.rpc("instalar_modelos", { p_clinica: clinica.id, p_tipo: "salao", p_servicos: true });
+          if (msg) mostrarAviso(msg);
+        }
+        if (palavrasMudaram) setTimeout(() => location.reload(), 1500); // recarrega para as telas usarem as palavras novas
       } catch (erro) {
         mostrarAviso("Erro ao salvar. Tente de novo.", "erro");
       }
