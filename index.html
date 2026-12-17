@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=26">
+  <link rel="stylesheet" href="estilo.css?v=27">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=26"></script>
-  <script src="comum.js?v=26"></script>
+  <script src="config.js?v=27"></script>
+  <script src="comum.js?v=27"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -52,8 +52,10 @@
       <div class="resumo-dia" id="resumo-dia"></div>
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
-      <h2 class="titulo-secao">Acesso rápido</h2>
-      <nav class="grade-menu"></nav>
+      <section class="cartao agenda-hoje oculto" id="agenda-hoje">
+        <div class="agenda-hoje-topo"><h2>Agenda de hoje</h2><a href="agenda.html" class="botao secundario">Abrir agenda</a></div>
+        <div id="lista-hoje"></div>
+      </section>
       <div data-rodape></div>
     </main>
   </section>
@@ -73,9 +75,6 @@
       aplicarMarca(clinica);
       document.title = clinica.nome;
       document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
-      // Menu: só o que o perfil acessa e os módulos contratados
-      document.querySelector(".grade-menu").innerHTML = itensMenu(clinica, usuario).filter((i) => i.href !== "index.html").map((i) =>
-        `<a class="item-menu" href="${i.href}"><span class="icone">${icone(i.icone)}</span><strong>${i.nome}</strong><small>${i.dica || ""}</small></a>`).join("");
       const hojeTexto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
       document.getElementById("hoje-extenso").textContent = hojeTexto[0].toUpperCase() + hojeTexto.slice(1);
       if (moduloAtivo(clinica, "agenda")) resumoDoDia();
@@ -84,7 +83,8 @@
       if (moduloAtivo(clinica, "online")) avisarPedidos();
     }
 
-    // Resumo do dia: atendimentos de hoje e o próximo
+    // Resumo do dia e lista dos atendimentos de hoje
+    const STATUS_NOME = { agendado: "Agendado", confirmado: "Confirmado", atendido: "Atendido", faltou: "Faltou" };
     async function resumoDoDia() {
       try {
         const hoje = (await listarPor("agendamentos", "data", dataISO()))
@@ -93,15 +93,23 @@
         const agora = hora(new Date().getHours() * 60 + new Date().getMinutes());
         const proximo = hoje.find((a) => String(a.hora).slice(0, 5) >= agora && a.status !== "atendido");
         const feitos = hoje.filter((a) => a.status === "atendido").length;
-        let nome = "";
-        if (proximo?.paciente_id) {
-          const [p] = await listarEm("pacientes", "id", [proximo.paciente_id]).catch(() => []);
-          nome = p?.nome?.split(" ").slice(0, 2).join(" ") || "";
-        }
+        const [pacs, servs] = await Promise.all([
+          listarEm("pacientes", "id", [...new Set(hoje.map((a) => a.paciente_id).filter(Boolean))]).catch(() => []),
+          listar("servicos").catch(() => [])]);
+        const nomeP = (id) => pacs.find((p) => p.id === id)?.nome || "";
+        const nomeS = (id) => servs.find((s) => s.id === id)?.nome || "";
+        const curto = (n) => n.split(" ").slice(0, 2).join(" ");
         document.getElementById("resumo-dia").innerHTML = `
           <a class="resumo-item" href="agenda.html"><strong>${hoje.length}</strong><small>atendimento(s) hoje</small></a>
-          <a class="resumo-item" href="agenda.html"><strong>${proximo ? String(proximo.hora).slice(0, 5) : "—"}</strong><small>${proximo ? "próximo · " + escapar(nome) : "nenhum outro hoje"}</small></a>
+          <a class="resumo-item" href="agenda.html"><strong>${proximo ? String(proximo.hora).slice(0, 5) : "—"}</strong><small>${proximo ? "próximo · " + escapar(curto(nomeP(proximo.paciente_id))) : "nenhum outro hoje"}</small></a>
           <a class="resumo-item" href="agenda.html"><strong>${feitos}</strong><small>já atendido(s)</small></a>`;
+        document.getElementById("lista-hoje").innerHTML = hoje.length ? hoje.map((a) => `
+          <a class="linha-hoje ${a === proximo ? "proximo" : ""}" href="agenda.html?data=${a.data}">
+            <span class="linha-hora">${String(a.hora).slice(0, 5)}</span>
+            <span class="linha-info"><strong>${escapar(nomeP(a.paciente_id))}</strong><small>${escapar(nomeS(a.servico_id))}</small></span>
+            <span class="linha-status st-${a.status}">${STATUS_NOME[a.status] || a.status}</span>
+          </a>`).join("") : `<p class="dica">Nenhum atendimento marcado para hoje.</p>`;
+        document.getElementById("agenda-hoje").classList.remove("oculto");
       } catch (e) { console.error(e); }
     }
 

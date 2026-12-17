@@ -525,3 +525,38 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
              font-size: .85rem; border: 1px solid rgba(255,255,255,.3); }
 .conteudo-publico { position: relative; margin-top: -44px; }
 .conteudo-publico > .cartao:first-child, .conteudo-publico #passos { background: #fff; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.08); padding: 22px 18px; }
+
+/* Visual 3: logo maior e agenda de hoje no início */
+#tela-inicio .topo .logo { visibility: hidden; }
+.capa-inicio { flex-direction: column; text-align: center; padding: 28px 20px 26px; }
+.capa-logo { width: 150px; height: 150px; border-radius: 36px; }
+.capa-logo img { padding: 10px; }
+.capa-logo .logo-iniciais { font-size: 3rem; }
+@media (min-width: 960px) {
+  .capa-inicio { flex-direction: row; text-align: left; gap: 32px; padding: 34px 38px; }
+  .capa-logo { width: 190px; height: 190px; border-radius: 44px; }
+  .capa-logo .logo-iniciais { font-size: 3.6rem; }
+  .capa-texto h1 { font-size: 2.4rem; }
+  .capa-texto p { font-size: 1.1rem; }
+}
+.lateral-marca { padding: 24px 18px 20px; }
+.lateral-logo { width: 140px; height: 140px; border-radius: 34px; margin-bottom: 14px; }
+.lateral-logo img { padding: 10px; }
+.lateral-logo .logo-iniciais { font-size: 2.8rem; }
+.lateral-marca strong { font-size: 1.1rem; }
+.agenda-hoje-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.agenda-hoje-topo h2 { margin: 0; }
+.agenda-hoje-topo .botao { padding: 7px 14px; font-size: .85rem; }
+.linha-hoje { display: flex; align-items: center; gap: 14px; padding: 12px 6px; border-bottom: 1px solid #eef0f3; text-decoration: none; color: var(--cor-texto); }
+.linha-hoje:last-child { border-bottom: 0; }
+.linha-hoje.proximo { background: color-mix(in srgb, var(--cor-clara) 45%, #fff); border-radius: 12px; }
+.linha-hora { font-weight: 700; color: var(--cor-primaria); min-width: 52px; font-size: 1.05rem; }
+.linha-info { flex: 1; min-width: 0; }
+.linha-info strong, .linha-info small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linha-info small { color: #6b7785; }
+.linha-status { font-size: .75rem; padding: 4px 10px; border-radius: 999px; background: #eef1f5; color: #4b5663; white-space: nowrap; }
+.st-confirmado { background: var(--cor-clara); color: var(--cor-secundaria); }
+.st-atendido { background: #e3f6ea; color: #1c6b3a; }
+.st-faltou { background: #fde8e8; color: #9b1c1c; }
+.capa-publica .logo.grande { width: 170px; height: 170px; border-radius: 44px; }
+.capa-publica .logo.grande .logo-iniciais { font-size: 3.4rem; }
