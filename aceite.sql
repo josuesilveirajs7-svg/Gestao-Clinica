@@ -1,11 +1,14 @@
 -- =====================================================================
--- ACEITE DOS TERMOS DE USO
+-- ACEITE DOS TERMOS DE USO E CÓPIA DE SEGURANÇA
 -- Guarda qual versão dos termos a dona aceitou, quando e quem aceitou.
 -- Pode rodar quantas vezes quiser.
 -- =====================================================================
 alter table clinicas add column if not exists termos_versao text;
 alter table clinicas add column if not exists termos_aceitos_em timestamptz;
 alter table clinicas add column if not exists termos_aceitos_por text;
+
+-- Data da última cópia de segurança baixada (o início avisa a dona depois de 7 dias)
+alter table clinicas add column if not exists ultima_copia_em timestamptz;
 
 -- A dona registra o aceite da própria empresa (data e nome vêm do banco)
 create or replace function aceitar_termos(p_versao text) returns boolean

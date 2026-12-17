@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=29">
+  <link rel="stylesheet" href="estilo.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=29"></script>
-  <script src="comum.js?v=29"></script>
+  <script src="config.js?v=30"></script>
+  <script src="comum.js?v=30"></script>
 </head>
 <body>
   <header class="topo">
@@ -172,12 +172,14 @@
       </section>
 
       <!-- ===== Exportar ===== -->
-      <section class="cartao so-dono-config">
-        <h2>Exportar dados</h2>
-        <p class="dica">Cópia dos dados da clínica para guardar, levar para outro sistema ou atender um pedido da LGPD.</p>
+      <section class="cartao so-dono-config" id="exportar">
+        <h2>Cópia de segurança e exportação</h2>
+        <p class="dica">Uma vez por semana, baixe os dados e as fotos e guarde no Google Drive ou no computador. Serve também para levar a outro sistema ou atender um pedido da LGPD.</p>
+        <p class="dica"><strong id="ultima-copia">Nenhuma cópia feita ainda.</strong></p>
         <div class="acoes-rapidas">
+          <button type="button" onclick="exportarTudo()">Dados (arquivo JSON)</button>
+          <button type="button" class="secundario" onclick="baixarFotos(this)">Fotos (arquivo ZIP)</button>
           <button type="button" class="secundario" onclick="exportarPacientesCSV()">Pacientes (planilha)</button>
-          <button type="button" class="secundario" onclick="exportarTudo()">Tudo (arquivo JSON)</button>
         </div>
       </section>
       <div data-rodape></div>
@@ -247,6 +249,7 @@
       montarHorarios();
       montarTipos();
       preencher(clinica);
+      mostrarUltimaCopia();
     }
 
     // Cria uma linha (seletor + código) para cada cor
@@ -338,6 +341,53 @@
       for (const t of tabelas) { try { dados[t] = await listar(t); } catch { dados[t] = "sem permissão"; } }
       registrarAuditoria("exportar_tudo", null);
       baixarArquivo(`backup-${nomeArquivo(clinica.nome)}-${dataISO()}.json`, JSON.stringify(dados, null, 2), "application/json");
+      marcarCopia();
+    }
+
+    // Guarda a data da última cópia (o início avisa quando passar de 7 dias)
+    async function marcarCopia() {
+      const agora = new Date().toISOString();
+      clinica.ultima_copia_em = agora;
+      if (MODO_DEMO) localStorage.setItem("demo_ultima_copia", agora);
+      else await banco.from("clinicas").update({ ultima_copia_em: agora }).eq("id", clinica.id);
+      mostrarUltimaCopia();
+    }
+    function mostrarUltimaCopia() {
+      const d = clinica.ultima_copia_em || (MODO_DEMO && localStorage.getItem("demo_ultima_copia"));
+      document.getElementById("ultima-copia").textContent = d
+        ? "Última cópia: " + new Date(d).toLocaleDateString("pt-BR") + " às " + new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+        : "Nenhuma cópia feita ainda.";
+    }
+
+    // Fotos: baixa todas num ZIP, em pastas por paciente
+    async function baixarFotos(botao) {
+      try {
+        const fotos = await listar("fotos");
+        if (!fotos.length) { mostrarAviso("Nenhuma foto para baixar."); return; }
+        botao.disabled = true;
+        if (!window.JSZip) await new Promise((ok, erro) => {
+          const sc = document.createElement("script");
+          sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+          sc.onload = ok; sc.onerror = erro; document.head.appendChild(sc);
+        });
+        const pacs = await listar("pacientes");
+        const zip = new JSZip();
+        let i = 0;
+        for (const f of fotos) {
+          botao.textContent = `Baixando ${++i} de ${fotos.length}...`;
+          try {
+            const blob = await (await fetch(await linkFoto(f.caminho))).blob();
+            const pasta = nomeArquivo(pacs.find((p) => p.id === f.paciente_id)?.nome || "sem-nome");
+            zip.file(`${pasta}/${(f.criado_em || "").slice(0, 10)}-${f.id.slice(0, 8)}.jpg`, blob);
+          } catch (e) { console.error(e); }
+        }
+        botao.textContent = "Montando o arquivo...";
+        const arquivo = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(arquivo); a.download = `fotos-${nomeArquivo(clinica.nome)}-${dataISO()}.zip`; a.click();
+        registrarAuditoria("exportar_fotos", null);
+      } catch (e) { console.error(e); mostrarAviso("Erro ao baixar as fotos.", "erro"); }
+      botao.disabled = false; botao.textContent = "Fotos (arquivo ZIP)";
     }
 
     async function copiarLink() {

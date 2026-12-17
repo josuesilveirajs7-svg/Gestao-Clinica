@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=29">
+  <link rel="stylesheet" href="estilo.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=29"></script>
-  <script src="comum.js?v=29"></script>
+  <script src="config.js?v=30"></script>
+  <script src="comum.js?v=30"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -30,6 +30,7 @@
         <input id="senha" type="password" autocomplete="current-password" required>
         <button id="botao-entrar" type="submit">Entrar</button>
       </form>
+      <button type="button" class="link-simples" onclick="esqueciSenha()">Esqueci minha senha</button>
       <div data-rodape></div>
     </div>
   </section>
@@ -52,6 +53,7 @@
       <div class="resumo-dia" id="resumo-dia"></div>
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
+      <a class="alerta-inicio oculto" id="alerta-copia" href="configuracoes.html#exportar"></a>
       <section class="cartao agenda-hoje oculto" id="agenda-hoje">
         <div class="agenda-hoje-topo"><h2>Agenda de hoje</h2><a href="agenda.html" class="botao secundario">Abrir agenda</a></div>
         <div id="lista-hoje"></div>
@@ -91,6 +93,13 @@
       const hojeTexto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
       document.getElementById("hoje-extenso").textContent = hojeTexto[0].toUpperCase() + hojeTexto.slice(1);
       if (moduloAtivo(clinica, "agenda")) resumoDoDia();
+      // Lembrete da cópia de segurança semanal (só para a dona)
+      const ultimaCopia = clinica.ultima_copia_em || (MODO_DEMO && localStorage.getItem("demo_ultima_copia"));
+      if (usuario.perfil === "dono" && (!ultimaCopia || Date.now() - new Date(ultimaCopia) > 7 * 864e5)) {
+        const el = document.getElementById("alerta-copia");
+        el.textContent = ultimaCopia ? `Última cópia de segurança há ${Math.floor((Date.now() - new Date(ultimaCopia)) / 864e5)} dias. Fazer a cópia da semana ›` : "Faça a primeira cópia de segurança dos seus dados ›";
+        el.classList.remove("oculto");
+      }
       if (usuario.perfil === "dono" && clinica.termos_versao !== TERMOS_VERSAO && !MODO_DEMO) {
         document.querySelectorAll(".versao-termos").forEach((el) => (el.textContent = TERMOS_VERSAO));
         document.getElementById("janela-termos").classList.remove("oculto");
@@ -166,6 +175,16 @@
         el.textContent = `${pedidos.length} pedido(s) de agendamento online para confirmar ›`;
         el.classList.remove("oculto");
       } catch (e) { console.error(e); }
+    }
+
+    // Esqueci minha senha: manda um link de recuperação para o e-mail digitado
+    async function esqueciSenha() {
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { mostrarAviso("Digite seu e-mail no campo acima e toque de novo.", "erro"); document.getElementById("email").focus(); return; }
+      if (MODO_DEMO) { mostrarAviso("Disponível só com o banco ligado.", "erro"); return; }
+      const { error } = await banco.auth.resetPasswordForEmail(email, { redirectTo: location.href.replace(/[^/]*$/, "") + "nova-senha.html" });
+      if (error) { console.error(error); mostrarAviso(/rate|limit|seconds/i.test(error.message) ? "Muitos pedidos seguidos. Espere alguns minutos e tente de novo." : "Não foi possível enviar: " + error.message, "erro"); return; }
+      mostrarAviso("Se o e-mail estiver cadastrado, chega um link para criar a nova senha. Veja também o spam.");
     }
 
     // Botão Entrar

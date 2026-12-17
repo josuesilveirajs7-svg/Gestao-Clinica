@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A0B0D">
+  <title>Nova senha · JP Sistemas</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=30">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=30"></script>
+  <script src="comum.js?v=30"></script>
+</head>
+<body>
+  <section class="tela-login">
+    <div class="caixa-login cartao">
+      <div class="logo grande" data-marca="logo"></div>
+      <h1>Criar nova senha</h1>
+      <p class="dica" id="estado">Conferindo o link do e-mail...</p>
+      <form id="form-senha" class="oculto">
+        <label for="senha">Nova senha (mínimo 8 caracteres)</label>
+        <input id="senha" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="senha2">Repita a nova senha</label>
+        <input id="senha2" type="password" autocomplete="new-password" minlength="8" required>
+        <button id="botao" type="submit">Salvar nova senha</button>
+      </form>
+      <a class="botao largo oculto" id="voltar" href="index.html">Ir para o login</a>
+      <div data-rodape></div>
+    </div>
+  </section>
+  <script>
+    aplicarMarca(MARCA_JP);
+    const estado = document.getElementById("estado");
+    function pronto() {
+      estado.textContent = "Escolha a nova senha.";
+      document.getElementById("form-senha").classList.remove("oculto");
+    }
+    async function iniciar() {
+      if (MODO_DEMO) { estado.textContent = "Disponível só com o banco ligado."; return; }
+      // O link do e-mail abre esta página já com uma sessão de recuperação
+      banco.auth.onAuthStateChange((evento) => { if (evento === "PASSWORD_RECOVERY") pronto(); });
+      await new Promise((r) => setTimeout(r, 1200));
+      const { data } = await banco.auth.getSession();
+      if (data.session) pronto();
+      else if (document.getElementById("form-senha").classList.contains("oculto")) {
+        estado.textContent = "Este link expirou ou já foi usado. Peça outro na tela de login, em \"Esqueci minha senha\".";
+        document.getElementById("voltar").classList.remove("oculto");
+      }
+    }
+    document.getElementById("form-senha").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const senha = document.getElementById("senha").value;
+      if (senha !== document.getElementById("senha2").value) { mostrarAviso("As senhas não são iguais.", "erro"); return; }
+      const botao = document.getElementById("botao");
+      botao.disabled = true;
+      const { error } = await banco.auth.updateUser({ password: senha });
+      botao.disabled = false;
+      if (error) { console.error(error); mostrarAviso("Não foi possível salvar: " + error.message, "erro"); return; }
+      document.getElementById("form-senha").classList.add("oculto");
+      estado.textContent = "Senha trocada! Você já está dentro do sistema.";
+      const v = document.getElementById("voltar");
+      v.textContent = "Entrar no sistema"; v.classList.remove("oculto");
+    });
+    iniciar();
+  </script>
+</body>
+</html>

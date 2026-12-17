@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=29">
+  <link rel="stylesheet" href="estilo.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=29"></script>
-  <script src="comum.js?v=29"></script>
+  <script src="config.js?v=30"></script>
+  <script src="comum.js?v=30"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -92,10 +92,13 @@
     const escolha = { servico: null, modalidade: null, data: null, hora: null };
 
     async function iniciar() {
-      if (MODO_DEMO || !apelido) { indisponivel(); return; }
-      const { data, error } = await banco.rpc("agenda_publica", { p_apelido: apelido });
-      if (error || !data) { console.error(error); indisponivel(); return; }
-      info = data;
+      if (MODO_DEMO) info = await infoDemo();
+      else {
+        if (!apelido) { indisponivel(); return; }
+        const { data, error } = await banco.rpc("agenda_publica", { p_apelido: apelido });
+        if (error || !data) { console.error(error); indisponivel(); return; }
+        info = data;
+      }
       aplicarMarca(info);
       document.title = "Agendar – " + info.nome;
       if (info.whatsapp) {
@@ -106,6 +109,36 @@
       }
       desenharServicos();
       document.getElementById("passos").classList.remove("oculto");
+    }
+
+    // ---------- Demonstração: monta tudo com os dados fictícios deste aparelho ----------
+    async function infoDemo() {
+      const c = await carregarClinica();
+      const [servs, cats] = await Promise.all([listar("servicos"), listar("categorias")]);
+      const mostrar = c.online_mostrar_preco !== false;
+      return { ...c, mostrar_preco: mostrar, servicos: servs.filter((s) => s.ativo !== false).map((s) => ({
+        ...s, categoria: cats.find((k) => k.id === s.categoria_id)?.nome || null,
+        preco_clinica: mostrar ? s.preco_clinica : null, preco_domicilio: mostrar ? s.preco_domicilio : null })) };
+    }
+    async function horariosDemo(d) {
+      const faixa = (info.horarios || {})[paraData(d).getDay()];
+      if (!faixa) return [];
+      const dur = escolha.servico.duracao_min || 60, folga = info.intervalo_min || 0;
+      const ocupados = (await listarPor("agendamentos", "data", d)).filter((a) => a.status !== "cancelado")
+        .map((a) => [minutos(a.hora), minutos(a.hora) + (a.duracao_min || 60) + folga]);
+      const agora = d === dataISO() ? new Date().getHours() * 60 + new Date().getMinutes() + 60 : 0;
+      const livres = [];
+      for (let m = minutos(faixa[0]); m + dur <= minutos(faixa[1]); m += 30)
+        if (m >= agora && !ocupados.some(([i, f]) => m < f && m + dur + folga > i)) livres.push(hora(m));
+      return livres;
+    }
+    async function solicitarDemo(p) {
+      const pac = await gravar("pacientes", { nome: p.p_nome, telefone: p.p_telefone, origem: "Agendamento online", ativo: true });
+      await gravar("agendamentos", { paciente_id: pac.id, servico_id: p.p_servico, data: p.p_data, hora: p.p_hora,
+        duracao_min: escolha.servico.duracao_min, modalidade: p.p_modalidade,
+        observacoes: [p.p_endereco && "Endereço: " + p.p_endereco, p.p_obs].filter(Boolean).join(" · ") || null, status: "solicitado", origem: "online",
+        preco: escolha.servico["preco_" + p.p_modalidade] ?? null });
+      return { data: { ok: true }, error: null };
     }
 
     function indisponivel() {
@@ -185,7 +218,8 @@
       document.querySelectorAll(".dia").forEach((b) => b.classList.toggle("marcada", b.dataset.dia === d));
       const caixa = document.getElementById("horarios");
       caixa.innerHTML = `<p class="dica">Buscando horários...</p>`;
-      const { data, error } = await banco.rpc("horarios_livres", { p_apelido: apelido, p_data: d, p_servico: escolha.servico.id });
+      const { data, error } = MODO_DEMO ? { data: await horariosDemo(d), error: null }
+        : await banco.rpc("horarios_livres", { p_apelido: apelido, p_data: d, p_servico: escolha.servico.id });
       if (error) { console.error(error); caixa.innerHTML = `<p class="dica">Erro ao buscar horários. Tente de novo.</p>`; return; }
       const horas = (data || []).map((x) => typeof x === "string" ? x : Object.values(x)[0]);
       caixa.innerHTML = horas.length ? horas.map((h) => `<button type="button" class="opcao" onclick="escolherHora('${h}')">${h}</button>`).join("")
@@ -218,11 +252,12 @@
       botao.disabled = true;
       botao.textContent = "Enviando...";
       const nome = document.getElementById("d-nome").value.trim();
-      const { data, error } = await banco.rpc("solicitar_agendamento", {
+      const pedido = {
         p_apelido: apelido, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
         p_nome: nome, p_telefone: document.getElementById("d-telefone").value,
         p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
-        p_obs: document.getElementById("d-obs").value });
+        p_obs: document.getElementById("d-obs").value };
+      const { data, error } = MODO_DEMO ? await solicitarDemo(pedido) : await banco.rpc("solicitar_agendamento", pedido);
       botao.disabled = false;
       botao.textContent = "Enviar pedido";
       if (error || !data?.ok) {

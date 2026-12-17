@@ -560,3 +560,13 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .st-faltou { background: #fde8e8; color: #9b1c1c; }
 .capa-publica .logo.grande { width: 170px; height: 170px; border-radius: 44px; }
 .capa-publica .logo.grande .logo-iniciais { font-size: 3.4rem; }
+.link-simples { background: none !important; border: 0 !important; color: var(--cor-primaria) !important; text-decoration: underline;
+                padding: 8px !important; margin-top: 8px !important; font-size: .9rem; width: auto !important; }
+.contador { margin-left: auto; background: var(--cor-destaque); color: #fff; font-size: .72rem; font-weight: 700;
+            min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.botao-gaveta { position: relative; }
+.botao-gaveta.tem-aviso::after { content: ""; position: absolute; top: 2px; right: 0; width: 10px; height: 10px; border-radius: 50%;
+                                 background: var(--cor-destaque); border: 2px solid var(--cor-secundaria); }
+.lateral-avisos { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px;
+                  background: var(--cor-clara) !important; color: var(--cor-secundaria) !important; border: 0 !important; font-size: .85rem; }
+.lateral-avisos .ic { width: 18px; height: 18px; }

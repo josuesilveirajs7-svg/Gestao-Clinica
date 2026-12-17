@@ -10,18 +10,27 @@ const DESENVOLVEDOR = "JP Sistemas";
 // Vazio = usa o endereço em que o app foi aberto.
 const ENDERECO_PUBLICO = "https://jpsistemas.vercel.app/";
 
-// Modo demonstração: liga sozinho quando o config.js está vazio.
-// Os dados ficam só no navegador, para testar sem banco.
-const MODO_DEMO = !SUPABASE_URL || !SUPABASE_CHAVE;
+// Modo demonstração: liga sozinho quando o config.js está vazio,
+// ou pelo link de demonstração: ?demo=clinica ou ?demo=salao.
+// Os dados são fictícios e ficam só no navegador de quem abriu.
+(() => {
+  const d = new URLSearchParams(location.search).get("demo");
+  if (!d) return;
+  Object.keys(localStorage).filter((k) => k.startsWith("demo_") || k.startsWith("pedidos_vistos_demo")).forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem("modo_demo", d === "salao" ? "salao" : "clinica");
+  localStorage.setItem("demo_perfil", "dono");
+})();
+const DEMO_LINK = localStorage.getItem("modo_demo");
+const MODO_DEMO = !SUPABASE_URL || !SUPABASE_CHAVE || !!DEMO_LINK;
 
 // Conexão com o Supabase (só existe fora do modo demonstração)
 const banco = MODO_DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE);
 
-// Clínica usada no modo demonstração (a clínica piloto)
+// Empresas fictícias usadas na demonstração
 const CLINICA_DEMO = {
-  id: "demo",
-  nome: "Patrícia Castro Fisioterapia",
-  apelido: "patricia-castro",
+  id: "demo", tipo: "clinica",
+  nome: "Clínica Bem Viver",
+  apelido: "bem-viver",
   slogan: "Fisioterapia e estética no conforto da sua casa",
   logo_url: "",
   cor_primaria: "#004AAD",
@@ -33,21 +42,33 @@ const CLINICA_DEMO = {
   cor_destaque2: "#FFC857",
   fonte_titulo: "Fraunces",
   fonte_texto: "Open Sans",
-  whatsapp: "(85) 99617-9620",
-  instagram: "@fisiopatriciapcast",
-  email: "fisiopatriciapcast@gmail.com",
+  whatsapp: "(85) 90000-0000",
+  instagram: "@bemviver.exemplo",
+  email: "contato@exemplo.com",
   endereco: "",
-  registro: "Crefito-6 394992-F",
-  modalidades: ["domicilio"],
-  horarios: { 1: ["08:00", "17:00"], 2: ["12:00", "21:00"], 3: ["08:00", "17:00"],
-              4: ["12:00", "21:00"], 5: ["12:00", "21:00"], 6: ["08:00", "18:00"] },
+  registro: "Crefito-0 000000-F",
+  modalidades: ["clinica", "domicilio"],
+  horarios: { 1: ["08:00", "18:00"], 2: ["08:00", "18:00"], 3: ["08:00", "18:00"],
+              4: ["08:00", "18:00"], 5: ["08:00", "18:00"], 6: ["08:00", "12:00"] },
   intervalo_min: 30,
   documento: "",
   cidade: "Fortaleza",
-  responsavel: "Patrícia E. P. Castro da Silveira",
+  responsavel: "Ana Lima",
   falta_desconta: false,
-  aviso_falta_h: 24
+  aviso_falta_h: 24,
+  online_ativo: true, online_mostrar_preco: true, online_dias: 30
 };
+const SALAO_DEMO = {
+  ...CLINICA_DEMO, tipo: "salao",
+  nome: "Studio Bella", apelido: "studio-bella", slogan: "Cabelo, unhas e barba com hora marcada",
+  cor_primaria: "#B85C6E", cor_secundaria: "#6B2E3A", cor_clara: "#F6DDE2", cor_fundo: "#FFF8F9",
+  cor_texto: "#3A1F25", cor_destaque: "#E8899A", cor_destaque2: "#F2C46D",
+  fonte_titulo: "Playfair Display", fonte_texto: "Poppins",
+  instagram: "@studiobella.exemplo", registro: "", responsavel: "Bella Souza", modalidades: ["clinica"],
+  horarios: { 2: ["09:00", "19:00"], 3: ["09:00", "19:00"], 4: ["09:00", "19:00"], 5: ["09:00", "20:00"], 6: ["08:00", "18:00"] },
+  intervalo_min: 0
+};
+const EMPRESA_DEMO = () => (DEMO_LINK === "salao" ? SALAO_DEMO : CLINICA_DEMO);
 
 // Marca da JP Sistemas: aparece no login, antes de saber de qual empresa é a pessoa
 const MARCA_JP = {
@@ -73,7 +94,7 @@ const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond
 let usuarioGuardado = null;
 async function usuarioAtual() {
   if (usuarioGuardado) return usuarioGuardado;
-  if (MODO_DEMO) return (usuarioGuardado = { nome: "Patrícia Castro", perfil: localStorage.getItem("demo_perfil") || "dono", clinica_id: "demo", email: "demo@exemplo.com" });
+  if (MODO_DEMO) return (usuarioGuardado = { nome: EMPRESA_DEMO().responsavel, perfil: localStorage.getItem("demo_perfil") || "dono", clinica_id: "demo", email: "demo@exemplo.com" });
   const { data } = await banco.auth.getUser();
   if (!data.user) return null;
   let { data: u, error } = await banco.from("usuarios").select("*").eq("id", data.user.id).maybeSingle();
@@ -138,7 +159,9 @@ async function entrar(email, senha) {
 }
 
 async function sair() {
-  if (!MODO_DEMO) await banco.auth.signOut();
+  if (DEMO_LINK) { // sair da demonstração apaga os dados fictícios deste aparelho
+    Object.keys(localStorage).filter((k) => k.startsWith("demo_") || k === "modo_demo").forEach((k) => localStorage.removeItem(k));
+  } else if (!MODO_DEMO) await banco.auth.signOut();
   location.href = "index.html";
 }
 
@@ -150,7 +173,7 @@ async function sair() {
 async function carregarClinica() {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_clinica");
-    return salvo ? { ...CLINICA_DEMO, ...JSON.parse(salvo) } : { ...CLINICA_DEMO };
+    return salvo ? { ...EMPRESA_DEMO(), ...JSON.parse(salvo) } : { ...EMPRESA_DEMO() };
   }
   const u = await usuarioAtual();
   const { data, error } = await banco.from("clinicas").select("*").eq("id", u.clinica_id).single();
@@ -245,6 +268,7 @@ function aplicarMarca(c, alvo = document.documentElement) {
     // Guarda a marca para a tela de login já abrir com a cara da clínica
     localStorage.setItem("ultima_marca", JSON.stringify(c));
     montarMoldura(c);
+    vigiarPedidos(c);
     aplicarPalavras(c);
   }
 }
@@ -261,10 +285,12 @@ function ultimaMarca() {
 
 // Dados de exemplo usados só no modo demonstração
 const HOJE_DEMO = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+function somarDiasDemo(n) { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const DEMO_DADOS = {
   agendamentos: [
     { id: "a1", paciente_id: "p1", servico_id: "s1", data: HOJE_DEMO, hora: "13:00", duracao_min: 60, modalidade: "domicilio", preco: 180, status: "confirmado" },
-    { id: "a2", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "15:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "agendado" }
+    { id: "a2", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "15:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "agendado" },
+    { id: "a3", paciente_id: "p2", servico_id: "s2", data: somarDiasDemo(1), hora: "10:00", duracao_min: 60, modalidade: "clinica", preco: 110, status: "solicitado", origem: "online" }
   ],
   bloqueios: [],
   registros: [],
@@ -320,10 +346,10 @@ const DEMO_DADOS = {
     { id: "cat3", nome: "Estética facial", ordem: 3 }
   ],
   servicos: [
-    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
-    { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
-    { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
-    { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["domicilio"], ativo: true }
+    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 120, preco_domicilio: 180, ativo: true },
+    { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 110, preco_domicilio: 150, ativo: true },
+    { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 100, preco_domicilio: 140, ativo: true },
+    { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["clinica"], preco_clinica: 160, ativo: true }
   ],
   pacientes: [
     { id: "p1", nome: "Maria Exemplo da Silva", telefone: "(85) 90000-0001", data_nascimento: "1968-04-12",
@@ -334,12 +360,66 @@ const DEMO_DADOS = {
   ]
 };
 
+// Dados fictícios do salão (o que não estiver aqui vem de DEMO_DADOS)
+const DEMO_SALAO = {
+  categorias: [{ id: "cat1", nome: "Cabelo", ordem: 1 }, { id: "cat2", nome: "Unhas", ordem: 2 }, { id: "cat3", nome: "Barbearia", ordem: 3 }],
+  servicos: [
+    { id: "s1", categoria_id: "cat1", nome: "Corte feminino", duracao_min: 60, modalidades: ["clinica"], preco_clinica: 90, ativo: true },
+    { id: "s2", categoria_id: "cat1", nome: "Escova", duracao_min: 45, modalidades: ["clinica"], preco_clinica: 60, ativo: true },
+    { id: "s3", categoria_id: "cat1", nome: "Coloração", duracao_min: 120, modalidades: ["clinica"], preco_clinica: 180, ativo: true },
+    { id: "s4", categoria_id: "cat2", nome: "Pé e mão", duracao_min: 80, modalidades: ["clinica"], preco_clinica: 70, ativo: true },
+    { id: "s5", categoria_id: "cat3", nome: "Corte masculino", duracao_min: 30, modalidades: ["clinica"], preco_clinica: 45, ativo: true },
+    { id: "s6", categoria_id: "cat3", nome: "Barba", duracao_min: 30, modalidades: ["clinica"], preco_clinica: 35, ativo: true }
+  ],
+  pacientes: [
+    { id: "p1", nome: "Carla Mendes Exemplo", telefone: "(85) 90000-0011", data_nascimento: "1992-03-08", bairro: "Meireles", cidade: "Fortaleza", origem: "Instagram", ativo: true },
+    { id: "p2", nome: "Rafael Lima Exemplo", telefone: "(85) 90000-0012", data_nascimento: "1988-11-21", bairro: "Aldeota", cidade: "Fortaleza", origem: "Indicação", ativo: true }
+  ],
+  agendamentos: [
+    { id: "a1", paciente_id: "p1", servico_id: "s3", data: HOJE_DEMO, hora: "14:00", duracao_min: 120, modalidade: "clinica", preco: 180, status: "confirmado" },
+    { id: "a2", paciente_id: "p2", servico_id: "s5", data: HOJE_DEMO, hora: "17:00", duracao_min: 30, modalidade: "clinica", preco: 45, status: "agendado" },
+    { id: "a3", paciente_id: "p1", servico_id: "s4", data: somarDiasDemo(1), hora: "10:00", duracao_min: 80, modalidade: "clinica", preco: 70, status: "solicitado", origem: "online" }
+  ],
+  pacotes: [
+    { id: "pc1", nome: "Pacote 4 escovas", servico_id: "s2", sessoes: 4, preco: 200, validade_dias: 60, ativo: true },
+    { id: "pc2", nome: "Barba do mês – 4 barbas", servico_id: "s6", sessoes: 4, preco: 120, validade_dias: 35, ativo: true }
+  ],
+  pacotes_paciente: [
+    { id: "pp1", paciente_id: "p1", pacote_id: "pc1", nome: "Pacote 4 escovas", servico_id: "s2", sessoes_total: 4, preco: 200, data_compra: HOJE_DEMO, validade: null, pagamento_id: "pg2", cancelado: false }
+  ],
+  pagamentos: [
+    { id: "pg1", paciente_id: "p1", agendamento_id: "a1", descricao: "Coloração", valor: 180, forma: "Pix", parcelas: 1, status: "pago", vencimento: HOJE_DEMO, data_pagamento: HOJE_DEMO },
+    { id: "pg2", paciente_id: "p1", descricao: "Pacote 4 escovas", valor: 200, forma: "Cartão de crédito", parcelas: 2, status: "pendente", vencimento: HOJE_DEMO }
+  ],
+  modelos_ficha: [
+    { id: "m1", tipo: "anamnese", nome: "Ficha da cliente", ordem: 1, ativo: true, campos: [
+      { id: "conheceu", rotulo: "Como conheceu o salão?", tipo: "escolha", opcoes: ["Instagram", "Indicação", "Google", "Passou na frente"] },
+      { id: "alergia", rotulo: "Tem alergia a algum produto?", tipo: "sim_nao" },
+      { id: "obs", rotulo: "Observações", tipo: "texto_longo" }] },
+    { id: "m2", tipo: "avaliacao", nome: "Diagnóstico capilar", ordem: 2, ativo: true, campos: [
+      { id: "fio", rotulo: "Tipo de fio", tipo: "escolha", opcoes: ["Liso", "Ondulado", "Cacheado", "Crespo"] },
+      { id: "quimica", rotulo: "Química anterior", tipo: "multipla", opcoes: ["Nenhuma", "Coloração", "Descoloração", "Progressiva"] },
+      { id: "objetivo", rotulo: "O que a cliente quer", tipo: "texto_longo" }] },
+    { id: "m4", tipo: "evolucao", nome: "Atendimento – Cabelo", ordem: 4, ativo: true, campos: [
+      { id: "servico", rotulo: "Serviço feito", tipo: "texto" },
+      { id: "formula", rotulo: "Fórmula (marca, número, oxidante)", tipo: "texto_longo" },
+      { id: "satisfacao", rotulo: "Satisfação (0 a 10)", tipo: "escala" }] }
+  ],
+  modelos_termo: [
+    { id: "t1", nome: "Termo de responsabilidade – química", tipo: "consentimento", ordem: 1, ativo: true,
+      texto: "Eu, {paciente}, CPF {cpf}, declaro que fui informada por {profissional} sobre o procedimento químico, seus cuidados e riscos, e que foi oferecido o teste de mecha.\n\n{cidade}, {data}." },
+    { id: "t2", nome: "Autorização de uso de imagem", tipo: "imagem", ordem: 2, ativo: true,
+      texto: "Eu, {paciente}, CPF {cpf}, autorizo {clinica} a registrar fotos do meu atendimento, conforme a opção escolhida abaixo. Posso revogar a qualquer momento.\n\n{cidade}, {data}." }
+  ]
+};
+
 // Lista os registros de uma tabela da clínica do usuário.
 // periodo (opcional): { campo: "data", de: "2026-12-01", ate: "2026-12-31" }
 async function listar(tabela, periodo) {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_" + tabela);
-    let lista = salvo ? JSON.parse(salvo) : structuredClone(DEMO_DADOS[tabela] || []);
+    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_DADOS;
+    let lista = salvo ? JSON.parse(salvo) : structuredClone(base[tabela] || []);
     if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
     return lista;
   }
@@ -601,6 +681,12 @@ function mostrarAviso(texto, tipo = "ok") {
 
 // Preenche os rodapés: <div data-rodape></div>
 document.addEventListener("DOMContentLoaded", () => {
+  if (DEMO_LINK && !document.body.classList.contains("sem-faixa-demo")) {
+    let faixa = document.getElementById("faixa-demo");
+    if (!faixa) { faixa = document.createElement("div"); faixa.id = "faixa-demo"; document.body.prepend(faixa); }
+    faixa.className = "faixa-demo";
+    faixa.innerHTML = `Demonstração com dados fictícios · <a href="#" onclick="sair();return false">Sair da demonstração</a>`;
+  }
   document.querySelectorAll("[data-rodape]").forEach((el) => {
     el.className = "rodape-dev";
     el.innerHTML = `Desenvolvido por <strong>${DESENVOLVEDOR}</strong> · <a href="termos-uso.html">Termos de uso e privacidade</a>`;
@@ -742,7 +828,8 @@ const ICONES = {
   configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   admin: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>'
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>'
 };
 const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
 
@@ -803,7 +890,50 @@ function montarMoldura(c) {
     <div class="lateral-pe">
       ${usuarioGuardado ? `<div class="lateral-usuario"><span class="avatar">${iniciais(usuarioGuardado.nome || "?")}</span>
         <div><strong>${escapar((usuarioGuardado.nome || "").split(" ")[0])}</strong><small>${NOMES_PERFIL[usuarioGuardado.perfil] || ""}</small></div></div>` : ""}
+      ${"Notification" in window && Notification.permission === "default" && moduloAtivo(c, "online") ? `<button type="button" class="lateral-avisos" onclick="ativarAvisos(this)">${icone("sino")} Ligar avisos de pedidos</button>` : ""}
       <button type="button" class="lateral-sair" onclick="sair()">${icone("sair")} Sair</button>
       <div class="lateral-dev">${DESENVOLVEDOR}</div>
     </div>`;
+}
+
+// ---------------------------------------------------------------------
+// AVISO DE PEDIDOS DO AGENDAMENTO ONLINE
+// Com o app aberto (ou em segundo plano), confere a cada minuto se
+// chegou pedido novo: mostra aviso, notificação e um contador no menu.
+// ---------------------------------------------------------------------
+let vigiaPedidos = null;
+function vigiarPedidos(c) {
+  if (vigiaPedidos || !usuarioGuardado || !moduloAtivo(c, "online") || /admin\.html$/.test(location.pathname)) return;
+  const chave = "pedidos_vistos_" + c.id;
+  const conferir = async () => {
+    try {
+      const lista = (await listarPor("agendamentos", "status", "solicitado")).filter((a) => a.data >= dataISO());
+      const n = lista.length;
+      document.querySelectorAll('.lateral-menu a[href="agenda.html"]').forEach((a) => {
+        a.querySelector(".contador")?.remove();
+        if (n) a.insertAdjacentHTML("beforeend", `<span class="contador">${n}</span>`);
+      });
+      document.querySelector(".botao-gaveta")?.classList.toggle("tem-aviso", n > 0);
+      const vistos = new Set(JSON.parse(localStorage.getItem(chave) || "[]"));
+      const novos = lista.filter((a) => !vistos.has(a.id));
+      localStorage.setItem(chave, JSON.stringify(lista.map((a) => a.id)));
+      if (!novos.length || localStorage.getItem(chave + "_iniciado") !== "1") { localStorage.setItem(chave + "_iniciado", "1"); return; }
+      const texto = novos.length === 1 ? "Novo pedido de agendamento online" : `${novos.length} novos pedidos de agendamento online`;
+      mostrarAviso(texto + ". Veja na Agenda.");
+      if ("Notification" in window && Notification.permission === "granted") {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        const opcoes = { body: "Toque para abrir a agenda e confirmar.", icon: "icone-192.png", badge: "icone-192.png", tag: "pedidos", data: { url: "agenda.html?data=" + novos[0].data } };
+        reg ? reg.showNotification(texto, opcoes) : new Notification(texto, opcoes);
+      }
+    } catch (e) { console.error(e); }
+  };
+  conferir();
+  vigiaPedidos = setInterval(conferir, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) conferir(); });
+}
+async function ativarAvisos(botao) {
+  if (!("Notification" in window)) { mostrarAviso("Este navegador não mostra notificações.", "erro"); return; }
+  const r = await Notification.requestPermission();
+  mostrarAviso(r === "granted" ? "Avisos ligados neste aparelho." : "Avisos não autorizados. Libere nas configurações do navegador.", r === "granted" ? "ok" : "erro");
+  if (r !== "default") botao?.remove();
 }
