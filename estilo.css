@@ -404,3 +404,16 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .dica-perfis ul { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; color: #4a5563; }
 .dica-perfis li { margin-bottom: 4px; }
 .item-admin { border-top-color: #2b2b2b; }
+
+/* ---------- Relatórios ---------- */
+.cartoes-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.colunas { display: flex; align-items: flex-end; gap: 8px; height: 170px; padding-top: 18px; }
+.coluna { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; min-width: 0; }
+.coluna-barra { width: 70%; max-width: 46px; background: var(--cor-primaria); border-radius: 6px 6px 0 0; }
+.coluna small { font-size: .72rem; color: #6b7785; white-space: nowrap; }
+.valor-coluna { font-size: .65rem !important; color: var(--cor-secundaria) !important; font-weight: 600; }
+.barra-linha span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-inativo { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f4; }
+.linha-inativo div { display: flex; flex-direction: column; min-width: 0; }
+.linha-inativo small { color: #6b7785; }
+.pequeno-link { padding: 7px 12px; font-size: .85rem; white-space: nowrap; }

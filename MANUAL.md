@@ -17,6 +17,7 @@
 | `admin.html` | Painel do administrador: clínicas, módulos, pausar, entrar para suporte, nova clínica |
 | `equipe.html` | Equipe da clínica: perfis, ativar/desativar, convites |
 | `cadastro.html` | Página em que o convidado cria a própria senha |
+| `relatorios.html` | Relatórios: faturamento, atendimentos, faltas, ticket médio, serviços, origem, pacientes para retorno |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -55,7 +56,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=18`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=19`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 

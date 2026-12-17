@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Relatórios</title>
+  <meta name="claude:search" content="Relatórios de um sistema para clínicas: faturamento por mês, atendimentos realizados, taxa de faltas, ticket médio, pacientes novos, serviços mais vendidos, origem dos pacientes e pacientes inativos para retorno.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=18">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=18"></script>
+  <script src="comum.js?v=18"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Relatórios</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="filtros" id="periodos"></div>
+    <p class="dica" id="faixa"></p>
+    <div class="cartoes-resumo cartoes-6" id="numeros"></div>
+
+    <div class="cartao"><h3>Faturamento recebido – últimos 6 meses</h3><div class="colunas" id="por-mes"></div></div>
+    <div class="cartao"><h3>Serviços mais realizados</h3><div id="por-servico"></div></div>
+    <div class="cartao"><h3>Dias mais movimentados</h3><div id="por-dia"></div></div>
+    <div class="cartao"><h3>Como os pacientes novos conheceram</h3><div id="por-origem"></div></div>
+    <div class="cartao"><h3>Recebido por forma de pagamento</h3><div id="por-forma"></div></div>
+    <div class="cartao">
+      <h3>Pacientes para retorno</h3>
+      <p class="dica">Atendidos antes, sem atendimento há mais de 60 dias e sem nada marcado.</p>
+      <div id="inativos"></div>
+    </div>
+  </main>
+
+  <script>
+    const PERIODOS = { mes: "Este mês", anterior: "Mês passado", tri: "Últimos 3 meses", ano: "Este ano" };
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    let clinica, periodo = "mes", dados = null;
+
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) { location.href = "index.html"; return; }
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      try {
+        const hoje = dataISO();
+        const d6 = new Date(); d6.setDate(1); d6.setMonth(d6.getMonth() - 5);
+        const inicio6m = dataISO(d6);
+        const inicioAno = `${hoje.slice(0, 4)}-01-01`;
+        const deAg = [somarDias(hoje, -400), inicioAno].sort()[0];
+        const [pag, ags, pacs, servs] = await Promise.all([
+          listar("pagamentos", { campo: "data_pagamento", de: [inicio6m, inicioAno].sort()[0], ate: hoje }),
+          listar("agendamentos", { campo: "data", de: deAg, ate: somarDias(hoje, 90) }),
+          listar("pacientes"), listar("servicos")]);
+        dados = { pag: pag.filter((p) => p.status === "pago"), ags, pacs, servs, inicio6m };
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar relatórios.", "erro"); return; }
+      desenhar();
+    }
+
+    // Datas de início e fim do período escolhido
+    function faixa() {
+      const hoje = dataISO(), [a, m] = hoje.split("-").map(Number);
+      const fimMes = (ano, mes) => `${ano}-${String(mes).padStart(2, "0")}-${String(new Date(ano, mes, 0).getDate()).padStart(2, "0")}`;
+      if (periodo === "mes") return [hoje.slice(0, 8) + "01", fimMes(a, m)];
+      if (periodo === "anterior") { const d = new Date(a, m - 2, 1); return [dataISO(d), fimMes(d.getFullYear(), d.getMonth() + 1)]; }
+      if (periodo === "tri") { const d = new Date(a, m - 3, 1); return [dataISO(d), fimMes(a, m)]; }
+      return [`${a}-01-01`, `${a}-12-31`];
+    }
+
+    const barras = (lista, formato = (v) => v) => {
+      const max = Math.max(...lista.map(([, v]) => v), 1);
+      return lista.length ? lista.map(([nome, v]) => `
+        <div class="barra-linha"><span title="${escapar(nome)}">${escapar(nome)}</span>
+          <div class="barra-fundo"><div class="barra" style="width:${Math.max(3, (v / max) * 100)}%"></div></div>
+          <strong>${formato(v)}</strong></div>`).join("") : `<p class="dica" style="margin:0">Sem dados no período.</p>`;
+    };
+    const agrupar = (lista, chave, valor = () => 1) => {
+      const m = {};
+      lista.forEach((x) => { const k = chave(x); m[k] = (m[k] || 0) + valor(x); });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    };
+
+    function desenhar() {
+      document.getElementById("periodos").innerHTML = Object.entries(PERIODOS).map(([k, v]) =>
+        `<button type="button" class="filtro ${k === periodo ? "ativo" : ""}" onclick="periodo='${k}';desenhar()">${v}</button>`).join("");
+      const [de, ate] = faixa();
+      document.getElementById("faixa").textContent = `De ${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`;
+      const noPeriodo = (d) => d && d >= de && d <= ate;
+
+      const pagos = dados.pag.filter((p) => noPeriodo(p.data_pagamento));
+      const ags = dados.ags.filter((a) => noPeriodo(a.data));
+      const atendidos = ags.filter((a) => a.status === "atendido");
+      const faltas = ags.filter((a) => a.status === "faltou");
+      const cancelados = ags.filter((a) => a.status === "cancelado");
+      const novos = dados.pacs.filter((p) => noPeriodo((p.criado_em || "").slice(0, 10)));
+      const recebido = pagos.reduce((s, p) => s + Number(p.valor || 0), 0);
+      const taxaFalta = atendidos.length + faltas.length ? Math.round((faltas.length / (atendidos.length + faltas.length)) * 100) : 0;
+
+      document.getElementById("numeros").innerHTML = [
+        ["Recebido", dinheiro(recebido)],
+        ["Atendimentos", atendidos.length],
+        ["Ticket médio", atendidos.length ? dinheiro(recebido / atendidos.length) : "—"],
+        ["Faltas", `${faltas.length} (${taxaFalta}%)`, taxaFalta >= 15],
+        ["Cancelamentos", cancelados.length],
+        ["Pacientes novos", novos.length]
+      ].map(([r, v, alerta]) => `<div class="cartao-numero ${alerta ? "alerta-num" : ""}"><small>${r}</small><strong>${v}</strong></div>`).join("");
+
+      // Últimos 6 meses (colunas)
+      const meses = [];
+      for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); meses.push(dataISO(d).slice(0, 7)); }
+      const porMes = meses.map((mm) => [mm, dados.pag.filter((p) => (p.data_pagamento || "").startsWith(mm)).reduce((s, p) => s + Number(p.valor || 0), 0)]);
+      const maxMes = Math.max(...porMes.map(([, v]) => v), 1);
+      document.getElementById("por-mes").innerHTML = porMes.map(([mm, v]) => `
+        <div class="coluna"><small class="valor-coluna">${v ? dinheiro(v).replace(",00", "") : ""}</small>
+          <div class="coluna-barra" style="height:${Math.max(2, (v / maxMes) * 100)}%"></div>
+          <small>${MESES[Number(mm.slice(5)) - 1]}</small></div>`).join("");
+
+      const nomeServico = (id) => dados.servs.find((s) => s.id === id)?.nome || "Sem serviço";
+      document.getElementById("por-servico").innerHTML = barras(agrupar(atendidos, (a) => nomeServico(a.servico_id)).slice(0, 8));
+      const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+      document.getElementById("por-dia").innerHTML = barras(agrupar(atendidos, (a) => DIAS[paraData(a.data).getDay()]));
+      document.getElementById("por-origem").innerHTML = barras(agrupar(novos, (p) => p.origem || "Não informado"));
+      document.getElementById("por-forma").innerHTML = barras(agrupar(pagos, (p) => p.forma || "Outro", (p) => Number(p.valor || 0)), dinheiro);
+
+      // Pacientes para retorno
+      const hoje = dataISO(), limite = somarDias(hoje, -60);
+      const inativos = dados.pacs.filter((p) => p.ativo !== false).map((p) => {
+        const dele = dados.ags.filter((a) => a.paciente_id === p.id);
+        const ultimo = dele.filter((a) => a.status === "atendido").map((a) => a.data).sort().at(-1);
+        const futuro = dele.some((a) => a.data >= hoje && ["agendado", "confirmado", "solicitado"].includes(a.status));
+        return { p, ultimo, futuro };
+      }).filter((x) => x.ultimo && x.ultimo < limite && !x.futuro).sort((a, b) => b.ultimo.localeCompare(a.ultimo));
+      document.getElementById("inativos").innerHTML = inativos.length ? inativos.slice(0, 30).map(({ p, ultimo }) => {
+        const tel = String(p.telefone || "").replace(/\D/g, "");
+        const msg = `Olá, ${p.nome.split(" ")[0]}! Tudo bem? Faz um tempinho desde o seu último atendimento. Quer agendar um horário para continuarmos cuidando de você? ${clinica.nome}`;
+        return `<div class="linha-inativo"><div><strong>${escapar(p.nome)}</strong><small>Último atendimento: ${ultimo.split("-").reverse().join("/")}</small></div>
+          ${tel ? `<a class="botao pequeno-link" target="_blank" rel="noopener" href="https://wa.me/55${tel}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ""}</div>`;
+      }).join("") : `<p class="dica" style="margin:0">Nenhum paciente para retorno agora.</p>`;
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
