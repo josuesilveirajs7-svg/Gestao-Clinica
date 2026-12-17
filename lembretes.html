@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Lembretes</title>
+  <meta name="claude:search" content="Central de lembretes por WhatsApp de um sistema para clínicas: confirmação dos atendimentos de amanhã, aniversariantes e pacientes para retorno, com mensagem pronta, envio em um toque e marca de enviado.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=21">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=21"></script>
+  <script src="comum.js?v=21"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Lembretes</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="abas">
+      <button type="button" class="filtro ativo" id="aba-lembrete" onclick="trocarAba('lembrete')">Atendimentos</button>
+      <button type="button" class="filtro" id="aba-aniversario" onclick="trocarAba('aniversario')">Aniversários</button>
+      <button type="button" class="filtro" id="aba-retorno" onclick="trocarAba('retorno')">Retorno</button>
+    </div>
+    <div id="opcoes-dia" class="filtros"></div>
+    <p class="dica" id="explica"></p>
+    <div id="lista"></div>
+    <button type="button" class="secundario largo oculto" id="botao-mensagens" onclick="abrirMensagens()">Editar textos das mensagens</button>
+  </main>
+
+  <div class="janela oculto" id="janela-mensagens"><div class="cartao janela-caixa caixa-larga" id="mensagens"></div></div>
+
+  <script>
+    const PADRAO = {
+      lembrete: "Olá, {nome}! Passando para confirmar seu atendimento de {servico} {dia} às {hora}. Posso confirmar? 😊 {clinica}",
+      aniversario: "Feliz aniversário, {nome}! 🎉 Desejamos muita saúde e bem-estar. Um abraço da equipe {clinica}.",
+      retorno: "Olá, {nome}! Tudo bem? Faz um tempinho desde o seu último atendimento. Quer agendar um horário para continuarmos cuidando de você? {clinica}"
+    };
+    const ROTULOS = { lembrete: "Confirmação de atendimento", aniversario: "Aniversário", retorno: "Convite para retorno" };
+    let usuario, clinica, pacientes = [], servicos = [], enviados = [], aba = "lembrete", dia = "amanha";
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      if (usuario.perfil === "dono") document.getElementById("botao-mensagens").classList.remove("oculto");
+      try { [pacientes, servicos] = await Promise.all([listar("pacientes"), listar("servicos")]); } catch (e) { console.error(e); }
+      await desenhar();
+    }
+
+    const texto = (tipo) => (clinica.mensagens || {})[tipo] || PADRAO[tipo];
+    function montar(tipo, valores) {
+      return texto(tipo).replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
+    }
+    const primeiroNome = (n) => (n || "").split(" ")[0];
+    const telefone = (p) => String(p?.telefone || "").replace(/\D/g, "");
+
+    function trocarAba(x) {
+      aba = x;
+      ["lembrete", "aniversario", "retorno"].forEach((k) => document.getElementById("aba-" + k).classList.toggle("ativo", k === x));
+      desenhar();
+    }
+
+    async function carregarEnviados() {
+      try { enviados = await listar("lembretes_enviados"); } catch (e) { console.error(e); enviados = []; }
+    }
+
+    async function desenhar() {
+      await carregarEnviados();
+      const caixa = document.getElementById("lista");
+      document.getElementById("opcoes-dia").innerHTML = aba === "lembrete"
+        ? ["hoje", "amanha"].map((d) => `<button type="button" class="filtro ${d === dia ? "ativo" : ""}" onclick="dia='${d}';desenhar()">${d === "hoje" ? "Hoje" : "Amanhã"}</button>`).join("")
+        : "";
+
+      let itens = [];
+      if (aba === "lembrete") {
+        const data = dia === "hoje" ? dataISO() : somarDias(dataISO(), 1);
+        document.getElementById("explica").textContent = "Envie a confirmação para cada paciente. Toque em WhatsApp: a mensagem já vai pronta.";
+        const ags = (await listar("agendamentos", { campo: "data", de: data, ate: data }))
+          .filter((a) => ["agendado", "confirmado", "solicitado"].includes(a.status)).sort((a, b) => a.hora.localeCompare(b.hora));
+        const d = paraData(data);
+        const diaTexto = data === dataISO() ? "hoje" : "amanhã";
+        itens = ags.map((a) => {
+          const p = pacientes.find((x) => x.id === a.paciente_id), s = servicos.find((x) => x.id === a.servico_id);
+          return { chave: a.id, tipo: "lembrete", paciente: p, agendamento_id: a.id,
+            titulo: `${a.hora.slice(0, 5)} · ${p?.nome || "Paciente"}`, detalhe: `${s?.nome || "Atendimento"} · ${a.status === "confirmado" ? "já confirmado" : "a confirmar"}`,
+            enviado: enviados.some((e) => e.agendamento_id === a.id),
+            mensagem: montar("lembrete", { nome: primeiroNome(p?.nome), servico: s?.nome || "atendimento", dia: diaTexto,
+              hora: a.hora.slice(0, 5), clinica: clinica.nome, endereco: [p?.rua, p?.numero, p?.bairro].filter(Boolean).join(", ") }) };
+        });
+      } else if (aba === "aniversario") {
+        document.getElementById("explica").textContent = "Aniversariantes de hoje e dos próximos 7 dias.";
+        const proximos = [...Array(8)].map((_, i) => somarDias(dataISO(), i).slice(5));
+        const ano = dataISO().slice(0, 4);
+        itens = pacientes.filter((p) => p.ativo !== false && p.data_nascimento && proximos.includes(p.data_nascimento.slice(5)))
+          .sort((a, b) => proximos.indexOf(a.data_nascimento.slice(5)) - proximos.indexOf(b.data_nascimento.slice(5)))
+          .map((p) => {
+            const hoje = p.data_nascimento.slice(5) === dataISO().slice(5);
+            return { chave: p.id, tipo: "aniversario", paciente: p, referencia: ano,
+              titulo: p.nome, detalhe: hoje ? "🎂 Aniversário hoje!" : `Aniversário em ${p.data_nascimento.slice(8)}/${p.data_nascimento.slice(5, 7)}`,
+              enviado: enviados.some((e) => e.tipo === "aniversario" && e.paciente_id === p.id && e.referencia === ano),
+              mensagem: montar("aniversario", { nome: primeiroNome(p.nome), clinica: clinica.nome }) };
+          });
+      } else {
+        document.getElementById("explica").textContent = "Atendidos antes, sem atendimento há mais de 60 dias e sem nada marcado. Some da lista por 30 dias depois do envio.";
+        const hoje = dataISO();
+        const ags = await listar("agendamentos", { campo: "data", de: somarDias(hoje, -400), ate: somarDias(hoje, 90) });
+        itens = pacientes.filter((p) => p.ativo !== false).map((p) => {
+          const dele = ags.filter((a) => a.paciente_id === p.id);
+          const ultimo = dele.filter((a) => a.status === "atendido").map((a) => a.data).sort().at(-1);
+          const futuro = dele.some((a) => a.data >= hoje && ["agendado", "confirmado", "solicitado"].includes(a.status));
+          const recente = enviados.some((e) => e.tipo === "retorno" && e.paciente_id === p.id && e.enviado_em >= somarDias(hoje, -30));
+          return { p, ultimo, futuro, recente };
+        }).filter((x) => x.ultimo && x.ultimo < somarDias(hoje, -60) && !x.futuro && !x.recente)
+          .sort((a, b) => b.ultimo.localeCompare(a.ultimo)).slice(0, 40)
+          .map(({ p, ultimo }) => ({ chave: p.id, tipo: "retorno", paciente: p, titulo: p.nome,
+            detalhe: `Último atendimento: ${ultimo.split("-").reverse().join("/")}`, enviado: false,
+            mensagem: montar("retorno", { nome: primeiroNome(p.nome), clinica: clinica.nome }) }));
+      }
+
+      window.itensAtuais = itens;
+      const pendentes = itens.filter((i) => !i.enviado).length;
+      caixa.innerHTML = itens.length ? `<p class="dica"><strong>${pendentes}</strong> para enviar · ${itens.length - pendentes} enviado(s)</p>` + itens.map((i, n) => {
+        const tel = telefone(i.paciente);
+        return `<div class="linha-lembrete ${i.enviado ? "enviado" : ""}">
+          <div><strong>${escapar(i.titulo)}</strong><small>${escapar(i.detalhe)}</small></div>
+          ${tel ? `<a class="botao pequeno-link" target="_blank" rel="noopener" onclick="marcar(${n})"
+               href="https://wa.me/55${tel}?text=${encodeURIComponent(i.mensagem)}">${i.enviado ? "Reenviar" : "WhatsApp"}</a>`
+            : `<small class="dica">sem telefone</small>`}
+          ${i.enviado ? '<span class="chip-pago">✓ enviado</span>' : ""}
+        </div>`;
+      }).join("") : `<p class="vazio">Nada para enviar aqui.</p>`;
+    }
+
+    // Toque no WhatsApp: registra como enviado
+    async function marcar(n) {
+      const i = window.itensAtuais[n];
+      if (i.enviado) return;
+      try {
+        await gravar("lembretes_enviados", { tipo: i.tipo, paciente_id: i.paciente?.id || null, agendamento_id: i.agendamento_id || null,
+          referencia: i.referencia || null, enviado_em: MODO_DEMO ? new Date().toISOString() : undefined });
+        setTimeout(desenhar, 600);
+      } catch (erro) { console.error(erro); }
+    }
+
+    // ---------- Textos (só a dona) ----------
+    function abrirMensagens() {
+      document.getElementById("mensagens").innerHTML = `<h2>Textos das mensagens</h2>
+        <p class="dica">Marcadores: {nome} {servico} {dia} {hora} {clinica} {endereco}</p>` +
+        Object.keys(PADRAO).map((k) => `<label for="m-${k}">${ROTULOS[k]}</label><textarea id="m-${k}" rows="3" maxlength="600">${escapar(texto(k))}</textarea>`).join("") +
+        `<div class="botoes-janela"><button type="button" class="secundario" onclick="restaurar()">Voltar ao padrão</button><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button><button type="button" onclick="salvarMensagens()">Salvar</button></div>`;
+      document.getElementById("janela-mensagens").classList.remove("oculto");
+    }
+    function restaurar() { Object.keys(PADRAO).forEach((k) => (document.getElementById("m-" + k).value = PADRAO[k])); }
+    async function salvarMensagens() {
+      const mensagens = {};
+      Object.keys(PADRAO).forEach((k) => (mensagens[k] = document.getElementById("m-" + k).value.trim() || PADRAO[k]));
+      try {
+        await salvarClinica(clinica.id, MODO_DEMO ? { ...clinica, mensagens } : { mensagens });
+        clinica.mensagens = mensagens;
+        fecharJanelas(); mostrarAviso("Textos salvos."); desenhar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+    iniciar();
+  </script>
+</body>
+</html>

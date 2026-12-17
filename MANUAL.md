@@ -20,6 +20,7 @@
 | `relatorios.html` | Relatórios: faturamento, atendimentos, faltas, ticket médio, serviços, origem, pacientes para retorno |
 | `prontuario.html` | Prontuário para imprimir/PDF (completo ou por tipo e período, com ou sem fotos) |
 | `antes-depois.html` | Comparativo de fotos antes e depois |
+| `lembretes.html` | Central de lembretes: confirmação de amanhã/hoje, aniversários, retorno; textos editáveis |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -36,6 +37,7 @@
 | `termos.sql` | Parte 9: termos assinados e modelos de termo |
 | `contrato.sql` | Parte 10: contrato de pacote (tipo contrato, assinatura das duas partes) |
 | `admin.sql` | Parte 11: convites, equipe e funções do administrador |
+| `lembretes.sql` | Parte 12: textos das mensagens e registro de envios |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
@@ -58,7 +60,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=21`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=22`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
@@ -84,3 +86,9 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 - Um paciente: Pacientes → paciente → "Exportar dados do paciente (LGPD)" (só a dona). Gera um arquivo JSON.
 - Clínica inteira: Configurações → Exportar dados → planilha de pacientes (CSV) ou tudo (JSON).
 - Os arquivos de foto ficam no Supabase Storage (pasta privada "fotos"); entregar à parte se pedirem.
+
+## WhatsApp automático (futuro)
+Hoje o envio é em um toque (abre o WhatsApp com a mensagem pronta). Para enviar sozinho, sem tocar:
+1. Contratar um serviço de envio: API oficial do WhatsApp (Meta Cloud API, paga por conversa) ou um intermediário (Z-API, Twilio).
+2. Criar uma Edge Function no Supabase que lê os atendimentos de amanhã e chama a API.
+3. Agendar a função com pg_cron (ex.: todo dia às 18h) e registrar em lembretes_enviados.

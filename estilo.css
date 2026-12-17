@@ -417,3 +417,10 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .linha-inativo div { display: flex; flex-direction: column; min-width: 0; }
 .linha-inativo small { color: #6b7785; }
 .pequeno-link { padding: 7px 12px; font-size: .85rem; white-space: nowrap; }
+
+/* ---------- Lembretes ---------- */
+.linha-lembrete { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: var(--raio); box-shadow: var(--sombra);
+                  padding: 12px 14px; margin-bottom: 8px; flex-wrap: wrap; }
+.linha-lembrete div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.linha-lembrete small { color: #6b7785; }
+.linha-lembrete.enviado { opacity: .7; }
