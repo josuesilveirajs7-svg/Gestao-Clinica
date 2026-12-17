@@ -429,3 +429,99 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 /* Tipo de negócio: campos de palavras em duas colunas */
 .grade-palavras { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 @media (max-width: 520px) { .grade-palavras { grid-template-columns: 1fr; } }
+
+/* =====================================================================
+   VISUAL 2: menu lateral, capa da tela inicial e página pública
+   ===================================================================== */
+.ic { width: 22px; height: 22px; flex-shrink: 0; }
+
+/* Topo (celular): botão do menu e logo maior */
+.botao-gaveta { background: transparent !important; border: 0 !important; padding: 4px !important; color: inherit; display: flex; }
+.botao-gaveta .ic { width: 26px; height: 26px; }
+.com-lateral .seta-inicio { display: none; }
+.topo .logo { width: 40px; height: 40px; border-radius: 12px; }
+.topo .logo img { padding: 3px; }
+
+/* Menu lateral */
+.lateral { position: fixed; top: 0; bottom: 0; left: 0; width: 264px; background: #fff; z-index: 25;
+           display: flex; flex-direction: column; border-right: 1px solid rgba(0,0,0,.06); overflow-y: auto; }
+.lateral-marca { padding: 20px 18px 18px; text-align: center; color: var(--sobre-secundaria);
+                 background: linear-gradient(160deg, var(--cor-secundaria), var(--cor-primaria)); }
+.lateral-logo { width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 22px; background: #fff; overflow: hidden;
+                display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.lateral-logo img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.lateral-logo .logo-iniciais { font-size: 1.9rem; }
+.lateral-marca strong { display: block; font-family: var(--fonte-titulo); font-size: 1.05rem; line-height: 1.25; }
+.lateral-marca small { display: block; opacity: .8; font-size: .78rem; margin-top: 4px; }
+.lateral-menu { padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.lateral-menu a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px;
+                  color: var(--cor-texto); text-decoration: none; font-size: .95rem; }
+.lateral-menu a .ic { color: #8a95a3; }
+.lateral-menu a:hover { background: color-mix(in srgb, var(--cor-clara) 55%, #fff); }
+.lateral-menu a.ativo { background: var(--cor-clara); color: var(--cor-secundaria); font-weight: 600; }
+.lateral-menu a.ativo .ic { color: var(--cor-primaria); }
+.lateral-pe { padding: 14px 16px 18px; border-top: 1px solid #eef0f3; }
+.lateral-usuario { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.lateral-usuario small { display: block; color: #7a8592; font-size: .78rem; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--cor-clara); color: var(--cor-secundaria);
+          display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; }
+.lateral-sair { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+                background: #f2f4f7 !important; color: var(--cor-texto) !important; border: 0 !important; }
+.lateral-sair .ic { width: 18px; height: 18px; }
+.lateral-dev { text-align: center; color: #a0a9b4; font-size: .72rem; margin-top: 10px; letter-spacing: .03em; }
+.lateral-fundo { display: none; }
+
+@media (max-width: 959px) {
+  .lateral { transform: translateX(-102%); transition: transform .25s ease; z-index: 50; box-shadow: 4px 0 24px rgba(0,0,0,.18); }
+  .gaveta-aberta .lateral { transform: none; }
+  .gaveta-aberta .lateral-fundo { display: block; position: fixed; inset: 0; background: rgba(10,15,25,.45); z-index: 45; }
+}
+@media (min-width: 960px) {
+  body.com-lateral { padding-left: 264px; }
+  .com-lateral .botao-gaveta, .com-lateral .topo .logo { display: none; }
+  .com-lateral .topo { background: rgba(255,255,255,.92); backdrop-filter: blur(8px); color: var(--cor-texto);
+                       border-bottom: 1px solid rgba(0,0,0,.06); padding: 18px 28px; }
+  .com-lateral .topo .nome { font-size: 1.35rem; color: var(--cor-secundaria); }
+  .com-lateral .topo button { border-color: #d5dae0; }
+  .com-lateral .topo a { color: var(--cor-secundaria) !important; }
+  .com-lateral .barra-salvar { left: 264px; }
+}
+
+/* Tela inicial */
+#tela-inicio .topo .nome { visibility: hidden; }
+@media (min-width: 960px) { #tela-inicio .topo { display: none; } }
+.capa-inicio { display: flex; align-items: center; gap: 18px; padding: 24px 22px; border-radius: 22px; margin-bottom: 16px;
+               color: var(--sobre-secundaria); box-shadow: 0 10px 30px rgba(0,0,0,.12);
+               background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--cor-destaque) 35%, transparent), transparent 55%),
+                           linear-gradient(135deg, var(--cor-secundaria), var(--cor-primaria)); }
+.capa-logo { width: 92px; height: 92px; flex-shrink: 0; border-radius: 24px; background: #fff; overflow: hidden;
+             display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+.capa-logo img { width: 100%; height: 100%; object-fit: contain; padding: 7px; }
+.capa-logo .logo-iniciais { font-size: 2rem; }
+.capa-texto small { opacity: .85; font-size: .85rem; }
+.capa-texto h1 { color: inherit; margin: 2px 0 4px; font-size: 1.7rem; }
+.capa-texto p { margin: 0; opacity: .9; font-size: .95rem; }
+@media (min-width: 960px) { .capa-inicio { padding: 32px; } .capa-logo { width: 120px; height: 120px; border-radius: 30px; } .capa-texto h1 { font-size: 2.1rem; } }
+.resumo-dia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.resumo-dia:empty { display: none; }
+.resumo-item { background: #fff; border-radius: 16px; box-shadow: var(--sombra); padding: 14px 12px; text-decoration: none; color: var(--cor-texto); }
+.resumo-item strong { display: block; font-size: 1.5rem; color: var(--cor-primaria); font-family: var(--fonte-titulo); }
+.resumo-item small { color: #6b7785; font-size: .78rem; line-height: 1.2; display: block; }
+.titulo-secao { font-size: 1rem; color: #6b7785; font-family: var(--fonte-texto); font-weight: 600; margin: 6px 2px 10px; text-transform: uppercase; letter-spacing: .06em; }
+.item-menu { border-top: 0; border-radius: 18px; transition: transform .15s, box-shadow .15s; min-height: 0; }
+.item-menu:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.09); }
+.item-menu .icone { width: 46px; height: 46px; border-radius: 14px; }
+.item-menu .icone .ic { width: 24px; height: 24px; }
+
+/* Página pública de agendamento */
+.capa-publica { position: relative; padding: 40px 16px 70px;
+  background: radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--cor-destaque) 35%, transparent), transparent 50%),
+              linear-gradient(160deg, var(--cor-secundaria), var(--cor-primaria)); }
+.capa-publica .logo.grande { width: 128px; height: 128px; border-radius: 34px; box-shadow: 0 10px 30px rgba(0,0,0,.25); margin-bottom: 16px; }
+.capa-publica .logo.grande img { padding: 10px; }
+.capa-publica h1 { font-size: 1.8rem; }
+.capa-contatos { margin-top: 14px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.chip-capa { background: rgba(255,255,255,.16); color: inherit; text-decoration: none; padding: 7px 14px; border-radius: 999px;
+             font-size: .85rem; border: 1px solid rgba(255,255,255,.3); }
+.conteudo-publico { position: relative; margin-top: -44px; }
+.conteudo-publico > .cartao:first-child, .conteudo-publico #passos { background: #fff; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.08); padding: 22px 18px; }

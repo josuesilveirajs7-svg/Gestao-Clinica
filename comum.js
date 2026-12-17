@@ -70,7 +70,7 @@ const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond
 let usuarioGuardado = null;
 async function usuarioAtual() {
   if (usuarioGuardado) return usuarioGuardado;
-  if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: localStorage.getItem("demo_perfil") || "dono", clinica_id: "demo", email: "demo@exemplo.com" };
+  if (MODO_DEMO) return (usuarioGuardado = { nome: "Patrícia Castro", perfil: localStorage.getItem("demo_perfil") || "dono", clinica_id: "demo", email: "demo@exemplo.com" });
   const { data } = await banco.auth.getUser();
   if (!data.user) return null;
   let { data: u, error } = await banco.from("usuarios").select("*").eq("id", data.user.id).maybeSingle();
@@ -241,6 +241,7 @@ function aplicarMarca(c, alvo = document.documentElement) {
     if (c.id === "jp") return; // marca da JP: não guarda nem troca palavras
     // Guarda a marca para a tela de login já abrir com a cara da clínica
     localStorage.setItem("ultima_marca", JSON.stringify(c));
+    montarMoldura(c);
     aplicarPalavras(c);
   }
 }
@@ -717,4 +718,88 @@ function aplicarPalavras(c) {
       m.type === "characterData" ? traduzirTela(m.target) : m.addedNodes.forEach(traduzirTela))));
     observadorPalavras.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   }
+}
+
+// ---------------------------------------------------------------------
+// MENU LATERAL (computador) E GAVETA (celular)
+// Aparece em todas as telas internas que têm <header class="topo">.
+// ---------------------------------------------------------------------
+const ICONES = {
+  inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h3v3H8z"/>',
+  pacientes: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  servicos: '<path d="M12 3l2.4 5 5.6.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8 9.6 8z"/>',
+  pacotes: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  financeiro: '<rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20"/><circle cx="16.5" cy="14.5" r="1.5"/>',
+  relatorios: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  lembretes: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+  modelos: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/>',
+  equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 5 5"/>',
+  configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  admin: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>'
+};
+const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
+
+const MENU = [
+  { href: "index.html", nome: "Início", icone: "inicio" },
+  { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", dica: "Atendimentos do dia e da semana" },
+  { href: "pacientes.html", nome: "Pacientes", icone: "pacientes", modulo: "pacientes", dica: "Cadastro, ficha e termos" },
+  { href: "servicos.html", nome: "Serviços", icone: "servicos", modulo: "servicos", dica: "Preços, duração e categorias" },
+  { href: "pacotes.html", nome: "Pacotes", icone: "pacotes", modulo: "pacotes", dica: "Sessões usadas e restantes" },
+  { href: "financeiro.html", nome: "Financeiro", icone: "financeiro", modulo: "financeiro", perfis: ["dono", "recepcao", "admin_sistema"], dica: "Recebimentos, a receber e recibos" },
+  { href: "relatorios.html", nome: "Relatórios", icone: "relatorios", modulo: "relatorios", perfis: ["dono", "admin_sistema"], dica: "Faturamento, faltas e pacientes" },
+  { href: "lembretes.html", nome: "Lembretes", icone: "lembretes", modulo: "lembretes", dica: "WhatsApp de amanhã, aniversários e retornos" },
+  { href: "modelos.html", nome: "Modelos de ficha", icone: "modelos", modulo: "ficha", perfis: ["dono", "admin_sistema"], dica: "Perguntas da anamnese, avaliação e evolução" },
+  { href: "equipe.html", nome: "Equipe", icone: "equipe", perfis: ["dono", "admin_sistema"], dica: "Usuários, perfis e convites" },
+  { href: "configuracoes.html", nome: "Configurações", icone: "configuracoes", perfis: ["dono", "admin_sistema"], dica: "Marca, horários, online e recibo" },
+  { href: "admin.html", nome: "Painel do administrador", icone: "admin", perfis: ["admin_sistema"], dica: "Empresas clientes, módulos e suporte" }
+];
+const NOMES_PERFIL = { dono: "Dona", profissional: "Profissional", recepcao: "Recepção", admin_sistema: "Administrador" };
+
+// Itens do menu que este usuário vê nesta empresa
+function itensMenu(clinica, usuario) {
+  const perfil = usuario?.perfil;
+  return MENU.filter((i) => (!i.perfis || i.perfis.includes(perfil)) &&
+    (!i.modulo || perfil === "admin_sistema" || moduloAtivo(clinica, i.modulo)));
+}
+
+function montarMoldura(c) {
+  const topo = document.querySelector("header.topo");
+  if (!topo || document.body.classList.contains("sem-lateral")) return;
+  const atual = location.pathname.split("/").pop() || "index.html";
+  const itens = itensMenu(c, usuarioGuardado);
+  const logo = c.logo_url ? `<img src="${c.logo_url}" alt="">` : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
+  let lateral = document.getElementById("lateral");
+  if (!lateral) {
+    lateral = document.createElement("aside");
+    lateral.id = "lateral"; lateral.className = "lateral";
+    document.body.prepend(lateral);
+    const fundo = document.createElement("div");
+    fundo.className = "lateral-fundo"; fundo.onclick = () => document.body.classList.remove("gaveta-aberta");
+    document.body.prepend(fundo);
+    // Botão de menu no topo (celular); a seta para o início some, o menu já leva lá
+    const botao = document.createElement("button");
+    botao.type = "button"; botao.className = "botao-gaveta"; botao.setAttribute("aria-label", "Abrir menu");
+    botao.innerHTML = icone("menu");
+    botao.onclick = () => document.body.classList.add("gaveta-aberta");
+    topo.prepend(botao);
+    topo.querySelectorAll('a[href="index.html"]').forEach((a) => a.classList.add("seta-inicio"));
+    document.body.classList.add("com-lateral");
+  }
+  lateral.innerHTML = `
+    <div class="lateral-marca">
+      <div class="lateral-logo">${logo}</div>
+      <strong>${escapar(c.nome)}</strong>
+      ${c.slogan ? `<small>${escapar(c.slogan)}</small>` : ""}
+    </div>
+    <nav class="lateral-menu">${itens.map((i) =>
+      `<a href="${i.href}" class="${i.href === atual ? "ativo" : ""}">${icone(i.icone)}<span>${i.nome}</span></a>`).join("")}</nav>
+    <div class="lateral-pe">
+      ${usuarioGuardado ? `<div class="lateral-usuario"><span class="avatar">${iniciais(usuarioGuardado.nome || "?")}</span>
+        <div><strong>${escapar((usuarioGuardado.nome || "").split(" ")[0])}</strong><small>${NOMES_PERFIL[usuarioGuardado.perfil] || ""}</small></div></div>` : ""}
+      <button type="button" class="lateral-sair" onclick="sair()">${icone("sair")} Sair</button>
+      <div class="lateral-dev">${DESENVOLVEDOR}</div>
+    </div>`;
 }

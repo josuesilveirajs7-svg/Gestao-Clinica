@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=25">
+  <link rel="stylesheet" href="estilo.css?v=26">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=25"></script>
-  <script src="comum.js?v=25"></script>
+  <script src="config.js?v=26"></script>
+  <script src="comum.js?v=26"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -39,25 +39,21 @@
     <header class="topo">
       <div class="logo" data-marca="logo"></div>
       <div class="nome" data-marca="nome"></div>
-      <button onclick="sair()">Sair</button>
     </header>
     <main class="conteudo">
-      <h1 class="saudacao" id="saudacao">Olá!</h1>
+      <section class="capa-inicio">
+        <div class="capa-logo" data-marca="logo"></div>
+        <div class="capa-texto">
+          <small id="hoje-extenso"></small>
+          <h1 id="saudacao">Olá!</h1>
+          <p data-marca="nome"></p>
+        </div>
+      </section>
+      <div class="resumo-dia" id="resumo-dia"></div>
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
-      <nav class="grade-menu">
-        <a class="item-menu" data-modulo="agenda" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
-        <a class="item-menu" data-modulo="pacientes" href="pacientes.html"><span class="icone">👤</span><strong>Pacientes</strong><small>Cadastro, ficha e termos</small></a>
-        <a class="item-menu" data-modulo="servicos" href="servicos.html"><span class="icone">💆</span><strong>Serviços</strong><small>Preços, duração e categorias</small></a>
-        <a class="item-menu" data-modulo="pacotes" href="pacotes.html"><span class="icone">📦</span><strong>Pacotes</strong><small>Sessões usadas e restantes</small></a>
-        <a class="item-menu" data-modulo="financeiro" data-perfis="dono,recepcao,admin_sistema" href="financeiro.html"><span class="icone">💰</span><strong>Financeiro</strong><small>Recebimentos, a receber e recibos</small></a>
-        <a class="item-menu" data-modulo="relatorios" data-perfis="dono,admin_sistema" href="relatorios.html"><span class="icone">📊</span><strong>Relatórios</strong><small>Faturamento, faltas e pacientes</small></a>
-        <a class="item-menu" data-modulo="lembretes" data-perfis="dono,recepcao,profissional,admin_sistema" href="lembretes.html"><span class="icone">💬</span><strong>Lembretes</strong><small>WhatsApp de amanhã, aniversários e retornos</small></a>
-        <a class="item-menu" data-modulo="ficha" data-perfis="dono,admin_sistema" href="modelos.html"><span class="icone">📋</span><strong>Modelos de ficha</strong><small>Perguntas da anamnese, avaliação e evolução</small></a>
-        <a class="item-menu" data-perfis="dono,admin_sistema" href="equipe.html"><span class="icone">👥</span><strong>Equipe</strong><small>Usuários, perfis e convites</small></a>
-        <a class="item-menu" data-perfis="dono,admin_sistema" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Marca, horários, online e recibo</small></a>
-        <a class="item-menu item-admin" data-perfis="admin_sistema" href="admin.html"><span class="icone">🛠</span><strong>Painel do administrador</strong><small>Empresas clientes, módulos e suporte</small></a>
-      </nav>
+      <h2 class="titulo-secao">Acesso rápido</h2>
+      <nav class="grade-menu"></nav>
       <div data-rodape></div>
     </main>
   </section>
@@ -77,16 +73,36 @@
       aplicarMarca(clinica);
       document.title = clinica.nome;
       document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
-      // Menu: some o que o perfil não acessa ou o módulo que a clínica não contratou
-      document.querySelectorAll(".grade-menu .item-menu").forEach((el) => {
-        const perfis = el.dataset.perfis ? el.dataset.perfis.split(",") : null;
-        const semPerfil = perfis && !perfis.includes(usuario.perfil);
-        const semModulo = el.dataset.modulo && !moduloAtivo(clinica, el.dataset.modulo) && usuario.perfil !== "admin_sistema";
-        el.classList.toggle("oculto", !!(semPerfil || semModulo));
-      });
+      // Menu: só o que o perfil acessa e os módulos contratados
+      document.querySelector(".grade-menu").innerHTML = itensMenu(clinica, usuario).filter((i) => i.href !== "index.html").map((i) =>
+        `<a class="item-menu" href="${i.href}"><span class="icone">${icone(i.icone)}</span><strong>${i.nome}</strong><small>${i.dica || ""}</small></a>`).join("");
+      const hojeTexto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+      document.getElementById("hoje-extenso").textContent = hojeTexto[0].toUpperCase() + hojeTexto.slice(1);
+      if (moduloAtivo(clinica, "agenda")) resumoDoDia();
       document.getElementById("tela-inicio").classList.remove("oculto");
       if (moduloAtivo(clinica, "pacotes")) avisarPacotes(clinica);
       if (moduloAtivo(clinica, "online")) avisarPedidos();
+    }
+
+    // Resumo do dia: atendimentos de hoje e o próximo
+    async function resumoDoDia() {
+      try {
+        const hoje = (await listarPor("agendamentos", "data", dataISO()))
+          .filter((a) => !["cancelado", "solicitado"].includes(a.status))
+          .sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
+        const agora = hora(new Date().getHours() * 60 + new Date().getMinutes());
+        const proximo = hoje.find((a) => String(a.hora).slice(0, 5) >= agora && a.status !== "atendido");
+        const feitos = hoje.filter((a) => a.status === "atendido").length;
+        let nome = "";
+        if (proximo?.paciente_id) {
+          const [p] = await listarEm("pacientes", "id", [proximo.paciente_id]).catch(() => []);
+          nome = p?.nome?.split(" ").slice(0, 2).join(" ") || "";
+        }
+        document.getElementById("resumo-dia").innerHTML = `
+          <a class="resumo-item" href="agenda.html"><strong>${hoje.length}</strong><small>atendimento(s) hoje</small></a>
+          <a class="resumo-item" href="agenda.html"><strong>${proximo ? String(proximo.hora).slice(0, 5) : "—"}</strong><small>${proximo ? "próximo · " + escapar(nome) : "nenhum outro hoje"}</small></a>
+          <a class="resumo-item" href="agenda.html"><strong>${feitos}</strong><small>já atendido(s)</small></a>`;
+      } catch (e) { console.error(e); }
     }
 
     // Aviso de pacotes acabando ou vencidos (não trava a tela se falhar)
