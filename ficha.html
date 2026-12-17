@@ -90,8 +90,8 @@
         const [lp, lm] = await Promise.all([listarPor("pacientes", "id", pacienteId), listar("modelos_ficha")]);
         paciente = lp[0];
         modelos = lm.filter((m) => m.ativo !== false).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
-      } catch (erro) { console.error(erro); mostrarAviso("Erro ao abrir a ficha.", "erro"); return; }
-      if (!paciente) { mostrarAviso("Paciente não encontrado.", "erro"); return; }
+      } catch (erro) { console.error(erro); mostrarErroFixo("Erro ao abrir a ficha: " + (erro.message || erro)); return; }
+      if (!paciente) { mostrarErroFixo("Paciente não encontrado."); return; }
 
       document.getElementById("area-ficha").classList.remove("oculto");
       document.getElementById("barra").classList.remove("oculto");
@@ -109,10 +109,17 @@
     async function recarregar() {
       try {
         [registros, fotos] = await Promise.all([listarPor("registros", "paciente_id", pacienteId), listarPor("fotos", "paciente_id", pacienteId)]);
-      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar registros.", "erro"); return; }
+      } catch (erro) { console.error(erro); mostrarErroFixo("Erro ao carregar registros: " + (erro.message || erro)); return; }
       desenharCabeca();
       desenharFiltros();
       desenharLinhaTempo();
+    }
+
+    // Erro que fica na tela (não some sozinho), para facilitar o suporte
+    function mostrarErroFixo(texto) {
+      const caixa = document.getElementById("restrito");
+      caixa.innerHTML = `<h2>Não foi possível abrir</h2><p>${escapar(texto)}</p><a class="botao" href="index.html">Voltar ao início</a>`;
+      caixa.classList.remove("oculto");
     }
 
     // ---------- Versões: o "atual" é o que ninguém corrigiu ----------
