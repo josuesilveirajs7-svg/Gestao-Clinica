@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JP Sistemas · Agenda e gestão para clínicas e salões</title>
+  <meta name="description" content="Agenda, clientes, fichas, pacotes, financeiro e agendamento online com a marca do seu negócio. Para clínicas, estética, salões e barbearias.">
+  <meta name="theme-color" content="#0A0B0D">
+  <meta property="og:title" content="JP Sistemas · Agenda e gestão para o seu negócio">
+  <meta property="og:description" content="Agenda, clientes, pacotes, financeiro e agendamento online com a sua marca.">
+  <meta property="og:image" content="https://jpsistemas.vercel.app/print-inicio.jpg">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=31">
+  <script src="config.js?v=31"></script>
+  <script src="comum.js?v=31"></script>
+  <style>
+    /* ===== Página de vendas: preços e textos ficam aqui e no topo do script ===== */
+    body { background: #F4F5F7; }
+    .v-wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    .v-hero { background: radial-gradient(circle at 85% 0%, rgba(91,155,255,.35), transparent 45%), linear-gradient(160deg, #0A0B0D, #1A1D23 60%, #22262E);
+              color: #fff; padding: 28px 0 70px; }
+    .v-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 44px; }
+    .v-nav img { width: 44px; height: 44px; border-radius: 12px; }
+    .v-nav strong { font-family: Poppins, Arial, sans-serif; font-size: 1.1rem; flex: 1; }
+    .v-nav a { color: #fff; text-decoration: none; font-size: .9rem; opacity: .85; }
+    .v-hero-grade { display: grid; gap: 36px; align-items: center; }
+    @media (min-width: 900px) { .v-hero-grade { grid-template-columns: 1.05fr 1fr; } }
+    .v-hero h1 { color: #fff; font-family: Poppins, Arial, sans-serif; font-size: 2.2rem; line-height: 1.15; margin: 0 0 16px; }
+    @media (min-width: 900px) { .v-hero h1 { font-size: 3rem; } }
+    .v-hero h1 span { color: #5B9BFF; }
+    .v-hero p { font-size: 1.1rem; opacity: .85; margin: 0 0 26px; line-height: 1.55; }
+    .v-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .v-botao { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 12px; font-weight: 600;
+               text-decoration: none; font-size: .98rem; }
+    .v-botao.claro { background: #fff; color: #111317; }
+    .v-botao.azul { background: #5B9BFF; color: #0A0B0D; }
+    .v-botao.contorno { border: 1px solid rgba(255,255,255,.35); color: #fff; }
+    .v-print { border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.45); width: 100%; display: block; }
+    .v-secao { padding: 60px 0 10px; }
+    .v-secao h2 { font-family: Poppins, Arial, sans-serif; color: #111317; font-size: 1.7rem; margin: 0 0 8px; }
+    .v-secao > .v-wrap > p.v-sub { color: #5d6774; margin: 0 0 26px; font-size: 1.05rem; }
+    .v-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+    .v-chips span { background: #fff; border: 1px solid #e3e7ec; padding: 9px 16px; border-radius: 999px; font-weight: 500; }
+    .v-grade { display: grid; gap: 14px; grid-template-columns: 1fr; }
+    @media (min-width: 640px) { .v-grade { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 960px) { .v-grade { grid-template-columns: repeat(3, 1fr); } }
+    .v-card { background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .v-card .ic { width: 26px; height: 26px; color: #1F6BFF; }
+    .v-card .v-ic { width: 48px; height: 48px; border-radius: 14px; background: #E6EEFF; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .v-card h3 { font-family: Poppins, Arial, sans-serif; color: #111317; font-size: 1.05rem; margin: 0 0 6px; }
+    .v-card p { color: #5d6774; margin: 0; line-height: 1.5; font-size: .95rem; }
+    .v-prints { display: grid; gap: 18px; align-items: start; }
+    @media (min-width: 900px) { .v-prints { grid-template-columns: 2fr 1fr; } }
+    .v-prints figure { margin: 0; }
+    .v-prints figcaption { color: #5d6774; font-size: .9rem; margin-top: 8px; text-align: center; }
+    .v-celular { max-width: 300px; margin: 0 auto; border-radius: 28px; border: 8px solid #111317; overflow: hidden; }
+    .v-celular img { width: 100%; display: block; }
+    .v-passos { counter-reset: p; display: grid; gap: 14px; }
+    @media (min-width: 800px) { .v-passos { grid-template-columns: repeat(3, 1fr); } }
+    .v-passos .v-card::before { counter-increment: p; content: counter(p); display: inline-flex; width: 34px; height: 34px; border-radius: 50%;
+                                background: #111317; color: #fff; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 10px; }
+    .v-precos { display: grid; gap: 16px; }
+    @media (min-width: 800px) { .v-precos { grid-template-columns: repeat(3, 1fr); } }
+    .v-preco { background: #fff; border-radius: 20px; padding: 26px 22px; box-shadow: 0 2px 10px rgba(0,0,0,.05); border: 2px solid transparent; }
+    .v-preco.destaque { border-color: #1F6BFF; }
+    .v-preco small { color: #5d6774; display: block; }
+    .v-preco .valor { font-family: Poppins, Arial, sans-serif; font-size: 2.1rem; font-weight: 700; color: #111317; margin: 8px 0 2px; }
+    .v-preco .valor span { font-size: 1rem; font-weight: 500; color: #5d6774; }
+    .v-preco ul { padding-left: 18px; color: #3d4652; line-height: 1.7; }
+    .v-selo { display: inline-block; background: #E6EEFF; color: #1F4FBF; font-size: .78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .v-final { margin: 60px 0 0; background: linear-gradient(160deg, #0A0B0D, #22262E); color: #fff; padding: 50px 0; text-align: center; }
+    .v-final h2 { color: #fff; font-family: Poppins, Arial, sans-serif; margin: 0 0 10px; }
+    .v-final p { opacity: .8; margin: 0 0 22px; }
+    .v-final .v-botoes { justify-content: center; }
+    .v-final .rodape-dev, .v-final .rodape-dev a, .v-final .rodape-dev strong { color: rgba(255,255,255,.65); }
+  </style>
+</head>
+<body class="sem-faixa-demo">
+  <section class="v-hero">
+    <div class="v-wrap">
+      <nav class="v-nav">
+        <img src="icone-192.png" alt="JP Sistemas">
+        <strong>JP Sistemas</strong>
+        <a href="index.html">Entrar</a>
+      </nav>
+      <div class="v-hero-grade">
+        <div>
+          <h1>Sua agenda, seus clientes e seu financeiro <span>num só app</span>.</h1>
+          <p>Para clínicas, estética, salões e barbearias. Com a sua logo e as suas cores, agendamento online pelo link e tudo funcionando no celular.</p>
+          <div class="v-botoes">
+            <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
+            <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
+            <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
+          </div>
+        </div>
+        <img class="v-print" src="print-inicio.jpg" alt="Tela inicial do sistema no computador">
+      </div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>Feito para quem atende com hora marcada</h2>
+      <p class="v-sub">As telas usam as palavras do seu negócio: paciente ou cliente, clínica ou salão.</p>
+      <div class="v-chips"><span>Fisioterapia</span><span>Estética</span><span>Consultórios</span><span>Atendimento a domicílio</span><span>Salões de beleza</span><span>Barbearias</span><span>Esmalterias</span><span>Estúdios</span></div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>O que o sistema faz</h2>
+      <p class="v-sub">Tudo o que o dia a dia pede, sem planilha e sem caderno.</p>
+      <div class="v-grade" id="recursos"></div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>Veja por dentro</h2>
+      <p class="v-sub">Imagens da demonstração, com dados fictícios.</p>
+      <div class="v-prints">
+        <figure><img class="v-print" src="print-agenda.jpg" alt="Agenda do dia"><figcaption>Agenda do dia com situação de cada atendimento</figcaption></figure>
+        <figure><div class="v-celular"><img src="print-agendar.jpg" alt="Agendamento online no celular"></div><figcaption>O cliente agenda sozinho pelo link</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>Como começa</h2>
+      <p class="v-sub">Em poucos dias o seu negócio está funcionando.</p>
+      <div class="v-passos">
+        <div class="v-card"><h3>Conversa</h3><p>Você conta como atende, seus serviços, preços e horários.</p></div>
+        <div class="v-card"><h3>Implantação</h3><p>Deixamos o sistema com a sua marca, seus serviços, fichas e termos, e ensinamos a equipe.</p></div>
+        <div class="v-card"><h3>Pronto para usar</h3><p>Você divulga o link de agendamento e acompanha tudo pelo celular ou computador.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="v-secao">
+    <div class="v-wrap">
+      <h2>Preços</h2>
+      <p class="v-sub">Sem fidelidade: cancele com 30 dias de aviso e leve seus dados.</p>
+      <div class="v-precos" id="precos"></div>
+    </div>
+  </section>
+
+  <section class="v-final">
+    <div class="v-wrap">
+      <h2>Quer ver funcionando?</h2>
+      <p>Teste agora, sem cadastro. Os dados da demonstração são fictícios.</p>
+      <div class="v-botoes">
+        <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
+        <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
+        <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
+      </div>
+      <div data-rodape style="margin-top:30px"></div>
+    </div>
+  </section>
+
+  <script>
+    aplicarMarca(MARCA_JP); // fontes e cores da JP Sistemas
+    // ===== Preços: mude aqui =====
+    const PRECOS = [
+      { nome: "Essencial", valor: "R$ 59", periodo: "/mês", nota: "1 profissional", itens: ["Agenda, clientes e fichas", "Pacotes e financeiro", "Agendamento online", "Termos assinados na tela", "Relatórios e lembretes"], destaque: true },
+      { nome: "Implantação", valor: "R$ 150", periodo: " uma vez", nota: "a partir de", itens: ["Sua logo e suas cores", "Serviços, preços e horários", "Fichas e termos prontos", "Treinamento da equipe"] },
+      { nome: "Clientes fundadores", valor: "R$ 39", periodo: "/mês", nota: "nos primeiros 12 meses", selo: "Vagas limitadas", itens: ["Tudo do Essencial", "Implantação sem custo", "Ajuda a decidir as próximas funções"] }
+    ];
+    const RECURSOS = [
+      ["agenda", "Agenda inteligente", "Dia e semana, bloqueios, aviso de conflito e tempo de deslocamento para atendimento a domicílio."],
+      ["pacientes", "Clientes e fichas", "Cadastro completo, fichas por modelo, fotos privadas e histórico de cada atendimento."],
+      ["pacotes", "Pacotes de sessões", "Controle de sessões usadas e restantes, validade e aviso quando o pacote está acabando."],
+      ["financeiro", "Financeiro e recibos", "Recebimentos, valores a receber, atrasados e recibo pronto para enviar."],
+      ["modelos", "Termos e contratos", "Consentimento, autorização de imagem e contrato de pacote assinados na tela do celular."],
+      ["lembretes", "Lembretes no WhatsApp", "Mensagens prontas de confirmação, aniversário e retorno, com um toque."],
+      ["relatorios", "Relatórios", "Faturamento, faltas, serviços mais vendidos e clientes que sumiram."],
+      ["servicos", "A sua marca", "Logo, cores, fontes e as palavras do seu negócio em todas as telas e documentos."],
+      ["admin", "Dados protegidos", "Cada empresa vê só os próprios dados, com cópia de segurança e regras da LGPD."]
+    ];
+    document.getElementById("recursos").innerHTML = RECURSOS.map(([ic, t, d]) =>
+      `<div class="v-card"><div class="v-ic">${icone(ic)}</div><h3>${t}</h3><p>${d}</p></div>`).join("");
+    document.getElementById("precos").innerHTML = PRECOS.map((p) => `
+      <div class="v-preco ${p.destaque ? "destaque" : ""}">
+        ${p.selo ? `<span class="v-selo">${p.selo}</span>` : ""}
+        <h3 style="margin:8px 0 0">${p.nome}</h3>
+        <div class="valor">${p.valor}<span>${p.periodo}</span></div>
+        <small>${p.nota}</small>
+        <ul>${p.itens.map((i) => `<li>${i}</li>`).join("")}</ul>
+      </div>`).join("");
+    if (WHATSAPP_JP) document.querySelectorAll("[data-whats]").forEach((a) => {
+      a.href = "https://wa.me/55" + WHATSAPP_JP + "?text=" + encodeURIComponent("Olá! Vi o JP Sistemas e quero saber mais.");
+      a.classList.remove("oculto");
+    });
+  </script>
+</body>
+</html>

@@ -24,7 +24,7 @@ const DEMO_LINK = localStorage.getItem("modo_demo");
 const MODO_DEMO = !SUPABASE_URL || !SUPABASE_CHAVE || !!DEMO_LINK;
 
 // Conexão com o Supabase (só existe fora do modo demonstração)
-const banco = MODO_DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE);
+const banco = MODO_DEMO || typeof supabase === "undefined" ? null : supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE);
 
 // Empresas fictícias usadas na demonstração
 const CLINICA_DEMO = {
@@ -77,6 +77,10 @@ const MARCA_JP = {
   cor_texto: "#111317", cor_destaque: "#5B9BFF", cor_destaque2: "#9CC2FF",
   fonte_titulo: "Poppins", fonte_texto: "Inter"
 };
+
+// WhatsApp da JP Sistemas para vendas e suporte (só números com DDD, ex.: "85999998888").
+// Vazio = a página de vendas esconde o botão de WhatsApp.
+const WHATSAPP_JP = "";
 
 // Versão dos termos de uso (termos-uso.html). Mudou o texto? Mude aqui e a dona aceita de novo.
 const TERMOS_VERSAO = "1.0 de 17/12/2026";

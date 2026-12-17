@@ -15,6 +15,8 @@
 | `termos.html` | Termos do paciente: assinatura com o dedo, revogação da imagem, modelos de termo |
 | `termo.html` | Termo assinado para imprimir ou salvar em PDF |
 | `admin.html` | Painel do administrador: empresas clientes, tipo de negócio, módulos, pausar, entrar para suporte |
+| `conheca.html` | Página de vendas: recursos, prints, preços (no topo do script) e botões da demonstração |
+| `nova-senha.html` | Criar nova senha pelo link do e-mail "Esqueci minha senha" |
 | `termos-uso.html` | Termos de uso e política de privacidade (página pública). Mudou o texto? Troque `TERMOS_VERSAO` no comum.js e a dona aceita de novo |
 | `aceite.sql` | Guarda a versão, a data e quem aceitou os termos |
 | `negocio.sql` | Tipo de negócio, palavras das telas e modelos prontos para salão |
@@ -118,3 +120,12 @@ Hoje o envio é em um toque (abre o WhatsApp com a mensagem pronta). Para enviar
   copiar os dados, abrir o emissor, emitir e registrar número/link.
 - Etapa 2 (depois, com a contadora): emissão automática por API (Emissor Nacional direto com certificado A1,
   ou um intermediário como Focus NFe/NFE.io), via Edge Function do Supabase.
+
+## Demonstração para interessados
+- Clínica: `https://jpsistemas.vercel.app/?demo=clinica` · Salão: `https://jpsistemas.vercel.app/?demo=salao`
+- Dados fictícios, ficam só no aparelho de quem abriu. "Sair da demonstração" apaga tudo e volta ao login normal.
+- O agendamento online também funciona na demonstração (abra pelo menu ou por agendar.html depois de entrar na demo).
+
+## Página de vendas
+- `https://jpsistemas.vercel.app/conheca.html`
+- Preços: edite a lista `PRECOS` no fim do conheca.html. WhatsApp: preencha `WHATSAPP_JP` no comum.js.
