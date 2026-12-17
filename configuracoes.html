@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=11">
+  <link rel="stylesheet" href="estilo.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=11"></script>
-  <script src="comum.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="comum.js?v=12"></script>
 </head>
 <body>
   <header class="topo">
@@ -64,6 +64,29 @@
         <p class="dica">Onde a clínica atende. Os serviços terão um preço para cada opção marcada.</p>
         <div id="modalidades"></div>
         <label class="interruptor"><input type="checkbox" id="falta_desconta"> Falta conta como sessão usada do pacote</label>
+      </section>
+
+      <!-- ===== Agendamento online ===== -->
+      <section class="cartao">
+        <h2>Agendamento online</h2>
+        <p class="dica">Página em que o paciente escolhe serviço, dia e horário livre e envia um pedido. Os pedidos aparecem na Agenda para você confirmar.</p>
+        <label class="interruptor"><input type="checkbox" id="online_ativo"> Ativar agendamento online</label>
+        <label class="interruptor"><input type="checkbox" id="online_mostrar_preco"> Mostrar preços na página</label>
+        <p class="dica">Fisioterapia: as regras do COFFITO restringem divulgar preços. Na dúvida, deixe desmarcado.</p>
+        <div class="duas-colunas">
+          <div><label for="online_antecedencia_h">Antecedência mínima</label>
+            <select id="online_antecedencia_h"><option value="1">1 hora</option><option value="2">2 horas</option>
+              <option value="4">4 horas</option><option value="12">12 horas</option><option value="24">1 dia</option><option value="48">2 dias</option></select></div>
+          <div><label for="online_dias">Até quantos dias à frente</label>
+            <select id="online_dias"><option value="7">7 dias</option><option value="15">15 dias</option>
+              <option value="30">30 dias</option><option value="60">60 dias</option></select></div>
+        </div>
+        <label for="link-online">Link para divulgar</label>
+        <div class="linha-nova">
+          <input id="link-online" readonly>
+          <button type="button" onclick="copiarLink()">Copiar</button>
+        </div>
+        <p class="dica">Coloque na bio do Instagram e no WhatsApp Business. <a id="abrir-online" target="_blank" rel="noopener">Abrir a página</a></p>
       </section>
 
       <!-- ===== Horários ===== -->
@@ -241,6 +264,11 @@
       document.getElementById("intervalo_min").value = c.intervalo_min || 0;
     }
 
+    async function copiarLink() {
+      try { await navigator.clipboard.writeText(document.getElementById("link-online").value); mostrarAviso("Link copiado!"); }
+      catch { document.getElementById("link-online").select(); mostrarAviso("Selecione e copie o link.", "erro"); }
+    }
+
     function montarFontes() {
       const opcoes = FONTES.map((f) => `<option value="${f}">${f}</option>`).join("");
       document.getElementById("fonte_titulo").innerHTML = opcoes;
@@ -259,6 +287,13 @@
         (cx.checked = (c.modalidades || []).includes(cx.dataset.modalidade)));
       preencherHorarios(c);
       document.getElementById("falta_desconta").checked = !!c.falta_desconta;
+      document.getElementById("online_ativo").checked = !!c.online_ativo;
+      document.getElementById("online_mostrar_preco").checked = !!c.online_mostrar_preco;
+      document.getElementById("online_antecedencia_h").value = c.online_antecedencia_h ?? 2;
+      document.getElementById("online_dias").value = c.online_dias ?? 30;
+      const link = location.href.replace(/[^/]*$/, "") + "agendar.html?c=" + encodeURIComponent(c.apelido || "");
+      document.getElementById("link-online").value = link;
+      document.getElementById("abrir-online").href = link;
       atualizarPrevia();
     }
 
@@ -323,6 +358,10 @@
       dados.horarios = rascunho.horarios || {};
       dados.intervalo_min = rascunho.intervalo_min || 0;
       dados.falta_desconta = document.getElementById("falta_desconta").checked;
+      dados.online_ativo = document.getElementById("online_ativo").checked;
+      dados.online_mostrar_preco = document.getElementById("online_mostrar_preco").checked;
+      dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
+      dados.online_dias = Number(document.getElementById("online_dias").value);
       try {
         await salvarClinica(clinica.id, dados);
         clinica = { ...clinica, ...dados };

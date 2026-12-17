@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=11">
+  <link rel="stylesheet" href="estilo.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=11"></script>
-  <script src="comum.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="comum.js?v=12"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -43,6 +43,7 @@
     </header>
     <main class="conteudo">
       <h1 class="saudacao" id="saudacao">Olá!</h1>
+      <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
       <nav class="grade-menu">
         <a class="item-menu" href="agenda.html"><span class="icone">📅</span><strong>Agenda</strong><small>Atendimentos do dia e da semana</small></a>
@@ -81,6 +82,7 @@
       }
       document.getElementById("tela-inicio").classList.remove("oculto");
       avisarPacotes(clinica);
+      avisarPedidos();
     }
 
     // Aviso de pacotes acabando ou vencidos (não trava a tela se falhar)
@@ -92,6 +94,19 @@
         if (!acabando && !vencidos) return;
         const el = document.getElementById("alerta-pacotes");
         el.textContent = [acabando && `${acabando} pacote(s) acabando`, vencidos && `${vencidos} vencido(s)`].filter(Boolean).join(" · ") + " — ver pacotes ›";
+        el.classList.remove("oculto");
+      } catch (e) { console.error(e); }
+    }
+
+    // Pedidos do agendamento online esperando confirmação
+    async function avisarPedidos() {
+      try {
+        const pedidos = (await listarPor("agendamentos", "status", "solicitado")).filter((a) => a.data >= dataISO());
+        if (!pedidos.length) return;
+        pedidos.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+        const el = document.getElementById("alerta-pedidos");
+        el.href = "agenda.html?data=" + pedidos[0].data;
+        el.textContent = `${pedidos.length} pedido(s) de agendamento online para confirmar ›`;
         el.classList.remove("oculto");
       } catch (e) { console.error(e); }
     }

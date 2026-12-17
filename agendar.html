@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Agendar atendimento</title>
+  <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=12">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=12"></script>
+  <script src="comum.js?v=12"></script>
+</head>
+<body class="pagina-publica">
+  <header class="capa-publica">
+    <div class="logo grande" data-marca="logo"></div>
+    <h1 data-marca="nome"></h1>
+    <p class="slogan" data-marca="slogan"></p>
+  </header>
+
+  <main class="conteudo conteudo-publico">
+    <div id="indisponivel" class="cartao oculto">
+      <h2>Agendamento online indisponível</h2>
+      <p id="msg-indisponivel">Fale com a clínica pelo WhatsApp para marcar seu horário.</p>
+    </div>
+
+    <div id="passos" class="oculto">
+      <ol class="etapas" id="etapas">
+        <li class="ativa">Serviço</li><li>Dia e hora</li><li>Seus dados</li>
+      </ol>
+
+      <!-- 1. Serviço -->
+      <section id="passo-1">
+        <h2>Qual atendimento você quer?</h2>
+        <div id="lista-servicos"></div>
+      </section>
+
+      <!-- 2. Dia e horário -->
+      <section id="passo-2" class="oculto">
+        <button type="button" class="link voltar" onclick="irPasso(1)">‹ Trocar serviço</button>
+        <h2 id="titulo-servico"></h2>
+        <div id="bloco-modalidade" class="oculto">
+          <label>Onde?</label>
+          <div class="opcoes" id="modalidades"></div>
+        </div>
+        <label>Escolha o dia</label>
+        <div class="dias" id="dias"></div>
+        <label>Horários livres</label>
+        <div class="opcoes horarios" id="horarios"><p class="dica">Escolha um dia.</p></div>
+      </section>
+
+      <!-- 3. Dados -->
+      <section id="passo-3" class="oculto">
+        <button type="button" class="link voltar" onclick="irPasso(2)">‹ Trocar horário</button>
+        <div class="cartao resumo-pedido" id="resumo-pedido"></div>
+        <form id="form-dados" autocomplete="on">
+          <label for="d-nome">Nome completo *</label>
+          <input id="d-nome" required maxlength="100" autocomplete="name">
+          <label for="d-telefone">WhatsApp *</label>
+          <input id="d-telefone" required inputmode="tel" placeholder="(85) 90000-0000" maxlength="15" autocomplete="tel">
+          <div id="bloco-endereco" class="oculto">
+            <label for="d-endereco">Endereço do atendimento *</label>
+            <textarea id="d-endereco" rows="2" maxlength="300" placeholder="Rua, número, bairro e ponto de referência"></textarea>
+          </div>
+          <label for="d-obs">Recado (opcional)</label>
+          <textarea id="d-obs" rows="2" maxlength="300" placeholder="Ex.: dor no ombro há 2 semanas"></textarea>
+          <p class="dica">Seus dados são usados só para este atendimento.</p>
+          <button type="submit" class="largo" id="botao-enviar">Enviar pedido</button>
+        </form>
+      </section>
+
+      <!-- 4. Pronto -->
+      <section id="passo-4" class="oculto">
+        <div class="cartao pronto">
+          <div class="icone-pronto">✓</div>
+          <h2>Pedido enviado!</h2>
+          <p id="texto-pronto"></p>
+          <a class="botao largo" id="link-whats" target="_blank" rel="noopener">Avisar a clínica no WhatsApp</a>
+        </div>
+      </section>
+    </div>
+    <div data-rodape></div>
+  </main>
+
+  <script>
+    const apelido = new URLSearchParams(location.search).get("c") || "";
+    const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    let info = null;
+    const escolha = { servico: null, modalidade: null, data: null, hora: null };
+
+    async function iniciar() {
+      if (MODO_DEMO || !apelido) { indisponivel(); return; }
+      const { data, error } = await banco.rpc("agenda_publica", { p_apelido: apelido });
+      if (error || !data) { console.error(error); indisponivel(); return; }
+      info = data;
+      aplicarMarca(info);
+      document.title = "Agendar – " + info.nome;
+      desenharServicos();
+      document.getElementById("passos").classList.remove("oculto");
+    }
+
+    function indisponivel() {
+      document.getElementById("indisponivel").classList.remove("oculto");
+      if (MODO_DEMO) document.getElementById("msg-indisponivel").textContent = "Esta página funciona quando o sistema está ligado ao banco de dados.";
+    }
+
+    function irPasso(n) {
+      [1, 2, 3, 4].forEach((i) => document.getElementById("passo-" + i).classList.toggle("oculto", i !== n));
+      document.querySelectorAll("#etapas li").forEach((li, i) => {
+        li.classList.toggle("ativa", i === n - 1);
+        li.classList.toggle("feita", i < n - 1);
+      });
+      document.getElementById("etapas").classList.toggle("oculto", n === 4);
+      scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    const duracaoTexto = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? " " + r + "min" : ""}` : `${r} min`; };
+    const modsDoServico = (s) => (s.modalidades?.length ? s.modalidades : info.modalidades).filter((m) => (info.modalidades || []).includes(m));
+    function precoTexto(s, m) {
+      if (!info.mostrar_preco) return "";
+      const p = s["preco_" + m];
+      return p != null ? dinheiro(p) : "";
+    }
+
+    // ---------- 1. Serviços ----------
+    function desenharServicos() {
+      const grupos = {};
+      info.servicos.forEach((s) => (grupos[s.categoria || "Outros"] ||= []).push(s));
+      document.getElementById("lista-servicos").innerHTML = info.servicos.length ? Object.entries(grupos).map(([cat, lista]) => `
+        <h3 class="titulo-grupo">${escapar(cat)}</h3>
+        ${lista.map((s) => {
+          const preco = precoTexto(s, modsDoServico(s)[0]);
+          return `<button type="button" class="opcao-servico" onclick="escolherServico('${s.id}')">
+            <span><strong>${escapar(s.nome)}</strong><small>${duracaoTexto(s.duracao_min)}${preco ? " · " + preco : ""}</small></span><span>›</span>
+          </button>`;
+        }).join("")}`).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
+    }
+
+    function escolherServico(id) {
+      const s = info.servicos.find((x) => x.id === id);
+      escolha.servico = s;
+      escolha.data = escolha.hora = null;
+      document.getElementById("titulo-servico").textContent = s.nome;
+      const mods = modsDoServico(s);
+      escolha.modalidade = mods[0];
+      document.getElementById("bloco-modalidade").classList.toggle("oculto", mods.length < 2);
+      document.getElementById("modalidades").innerHTML = mods.map((m) =>
+        `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(s, m) ? " · " + precoTexto(s, m) : ""}</button>`).join("");
+      desenharDias();
+      document.getElementById("horarios").innerHTML = `<p class="dica">Escolha um dia.</p>`;
+      irPasso(2);
+    }
+    function escolherModalidade(m, botao) {
+      escolha.modalidade = m;
+      document.querySelectorAll("#modalidades .opcao").forEach((b) => b.classList.toggle("marcada", b === botao));
+    }
+
+    // ---------- 2. Dias e horários ----------
+    function desenharDias() {
+      const hoje = dataISO();
+      const dias = [];
+      for (let i = 0; i <= (info.online_dias || 30); i++) {
+        const d = somarDias(hoje, i);
+        if ((info.horarios || {})[paraData(d).getDay()]) dias.push(d);
+      }
+      document.getElementById("dias").innerHTML = dias.map((d) => {
+        const dt = paraData(d);
+        return `<button type="button" class="dia" data-dia="${d}" onclick="escolherDia('${d}')">
+          <small>${d === hoje ? "Hoje" : DIAS_CURTOS[dt.getDay()]}</small><strong>${dt.getDate()}</strong><small>${MESES[dt.getMonth()]}</small></button>`;
+      }).join("");
+    }
+
+    async function escolherDia(d) {
+      escolha.data = d;
+      escolha.hora = null;
+      document.querySelectorAll(".dia").forEach((b) => b.classList.toggle("marcada", b.dataset.dia === d));
+      const caixa = document.getElementById("horarios");
+      caixa.innerHTML = `<p class="dica">Buscando horários...</p>`;
+      const { data, error } = await banco.rpc("horarios_livres", { p_apelido: apelido, p_data: d, p_servico: escolha.servico.id });
+      if (error) { console.error(error); caixa.innerHTML = `<p class="dica">Erro ao buscar horários. Tente de novo.</p>`; return; }
+      const horas = (data || []).map((x) => typeof x === "string" ? x : Object.values(x)[0]);
+      caixa.innerHTML = horas.length ? horas.map((h) => `<button type="button" class="opcao" onclick="escolherHora('${h}')">${h}</button>`).join("")
+        : `<p class="dica">Sem horários livres neste dia. Tente outro.</p>`;
+    }
+
+    function escolherHora(h) {
+      escolha.hora = h;
+      const s = escolha.servico, dt = paraData(escolha.data);
+      document.getElementById("resumo-pedido").innerHTML = `
+        <strong>${escapar(s.nome)}</strong>
+        <span>${DIAS_SEMANA[dt.getDay()]}, ${dt.getDate()} de ${MESES[dt.getMonth()]} às ${h}</span>
+        <small>${MODALIDADES[escolha.modalidade]} · ${duracaoTexto(s.duracao_min)}${precoTexto(s, escolha.modalidade) ? " · " + precoTexto(s, escolha.modalidade) : ""}</small>`;
+      const domicilio = escolha.modalidade === "domicilio";
+      document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
+      document.getElementById("d-endereco").required = domicilio;
+      irPasso(3);
+    }
+
+    // ---------- 3. Enviar ----------
+    document.getElementById("d-telefone").addEventListener("input", (e) => {
+      const n = e.target.value.replace(/\D/g, "").slice(0, 11);
+      e.target.value = n.length <= 2 ? n : n.length <= 6 ? `(${n.slice(0, 2)}) ${n.slice(2)}`
+        : n.length <= 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
+    });
+
+    document.getElementById("form-dados").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const botao = document.getElementById("botao-enviar");
+      botao.disabled = true;
+      botao.textContent = "Enviando...";
+      const nome = document.getElementById("d-nome").value.trim();
+      const { data, error } = await banco.rpc("solicitar_agendamento", {
+        p_apelido: apelido, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
+        p_nome: nome, p_telefone: document.getElementById("d-telefone").value,
+        p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
+        p_obs: document.getElementById("d-obs").value });
+      botao.disabled = false;
+      botao.textContent = "Enviar pedido";
+      if (error || !data?.ok) {
+        console.error(error);
+        mostrarAviso(data?.erro || "Não foi possível enviar. Tente de novo.", "erro");
+        if (data?.erro?.includes("ocupado")) { escolherDia(escolha.data); irPasso(2); }
+        return;
+      }
+      const dt = paraData(escolha.data);
+      const quando = `${DIAS_SEMANA[dt.getDay()].toLowerCase()}, ${dt.getDate()} de ${MESES[dt.getMonth()]}, às ${escolha.hora}`;
+      document.getElementById("texto-pronto").textContent =
+        `Seu pedido de ${escolha.servico.nome} para ${quando} foi enviado. A clínica vai confirmar pelo WhatsApp.`;
+      const tel = String(info.whatsapp || "").replace(/\D/g, "");
+      const link = document.getElementById("link-whats");
+      if (tel) link.href = `https://wa.me/55${tel}?text=${encodeURIComponent(`Olá! Sou ${nome} e acabei de pedir pelo site um horário de ${escolha.servico.nome} para ${quando}.`)}`;
+      else link.classList.add("oculto");
+      irPasso(4);
+    });
+
+    iniciar();
+  </script>
+</body>
+</html>

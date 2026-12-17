@@ -347,3 +347,34 @@ a.botao.largo { display: block; margin: 8px 0; }
 .alerta-inicio { display: block; background: #fff4e5; border: 1px solid var(--cor-destaque2); color: #5a3d00; border-radius: 12px;
                  padding: 12px 14px; margin-bottom: 14px; text-decoration: none; font-weight: 600; font-size: .9rem; }
 input:disabled { background: var(--cor-fundo); }
+
+/* ---------- Agendamento online (página pública) ---------- */
+.status-solicitado { border-left-color: var(--cor-destaque2); background: #fffaf0; }
+.status-solicitado .chip-status, .chip-status.status-solicitado { background: var(--cor-destaque2); color: #3b2a00; }
+.capa-publica { background: var(--cor-secundaria); color: var(--sobre-secundaria); text-align: center; padding: 28px 16px 22px; }
+.capa-publica .logo { margin: 0 auto 10px; }
+.capa-publica h1 { color: inherit; margin: 0; }
+.capa-publica .slogan { color: inherit; opacity: .85; margin: 6px 0 0; }
+.conteudo-publico { max-width: 620px; padding-bottom: 30px; }
+.etapas { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; counter-reset: e; }
+.etapas li { flex: 1; text-align: center; font-size: .8rem; color: #8a96a3; padding-top: 8px; border-top: 4px solid #e1e6ec; }
+.etapas li.ativa { color: var(--cor-secundaria); font-weight: 700; border-top-color: var(--cor-primaria); }
+.etapas li.feita { border-top-color: var(--cor-clara); }
+.opcao-servico { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; background: #fff;
+                 color: var(--cor-texto); border: 1px solid #e1e6ec; box-shadow: var(--sombra); margin-bottom: 8px; padding: 14px 16px; font-weight: 500; }
+.opcao-servico span:first-child { display: flex; flex-direction: column; }
+.opcao-servico small { color: #6b7785; font-weight: 400; }
+.dias { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.dia { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff;
+       color: var(--cor-texto); border: 1px solid #d5dbe3; padding: 8px 4px; }
+.dia strong { font-size: 1.2rem; }
+.dia small { font-size: .7rem; font-weight: 500; color: #6b7785; }
+.dia.marcada { background: var(--cor-primaria); color: var(--sobre-primaria); border-color: transparent; }
+.dia.marcada small { color: inherit; opacity: .85; }
+.horarios .opcao { min-width: 74px; }
+button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
+.resumo-pedido { display: flex; flex-direction: column; gap: 4px; border-left: 5px solid var(--cor-primaria); }
+.resumo-pedido small { color: #6b7785; }
+.pronto { text-align: center; }
+.icone-pronto { width: 64px; height: 64px; border-radius: 50%; background: #d9f2e4; color: #14543a; font-size: 2rem; font-weight: 700;
+                display: flex; align-items: center; justify-content: center; margin: 6px auto 10px; }

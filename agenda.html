@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=11">
+  <link rel="stylesheet" href="estilo.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=11"></script>
-  <script src="comum.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="comum.js?v=12"></script>
 </head>
 <body>
   <header class="topo">
@@ -113,6 +113,7 @@
 
   <script>
     const STATUS = {
+      solicitado: { nome: "Pedido online", acao: "Pedido" },
       agendado:   { nome: "Agendado",   acao: "Agendado" },
       confirmado: { nome: "Confirmado", acao: "Confirmar" },
       atendido:   { nome: "Atendido",   acao: "Atendido" },
@@ -274,8 +275,9 @@
           <span class="avatar grande">${escapar(iniciais(p.nome))}</span>
           <div><h2>${escapar(p.nome)}</h2><span class="chip-status status-${a.status}">${STATUS[a.status].nome}</span></div>
         </div>
+        ${a.status === "solicitado" ? `<div class="alertas">Pedido feito pelo paciente no agendamento online. Confirme ou cancele, e avise pelo WhatsApp.</div>` : ""}
         <label>Mudar status</label>
-        <div class="botoes-status">${Object.entries(STATUS).filter(([k]) => k !== a.status && k !== "agendado")
+        <div class="botoes-status">${Object.entries(STATUS).filter(([k]) => k !== a.status && k !== "agendado" && k !== "solicitado")
           .map(([k, v]) => `<button type="button" class="status-${k}" onclick="mudarStatus('${a.id}','${k}')">${v.acao}</button>`).join("")}
         </div>
         <div class="acoes-rapidas">
