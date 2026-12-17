@@ -58,6 +58,13 @@
         <select id="fonte_texto" data-campo="fonte_texto"></select>
       </section>
 
+      <!-- ===== Atendimento ===== -->
+      <section class="cartao">
+        <h2>Atendimento</h2>
+        <p class="dica">Onde a clínica atende. Os serviços terão um preço para cada opção marcada.</p>
+        <div id="modalidades"></div>
+      </section>
+
       <!-- ===== Contatos ===== -->
       <section class="cartao">
         <h2>Contatos e registro</h2>
@@ -133,6 +140,7 @@
       montarCores();
       montarPaletas();
       montarFontes();
+      montarModalidades();
       preencher(clinica);
     }
 
@@ -162,6 +170,13 @@
         </button>`).join("");
     }
 
+    function montarModalidades() {
+      document.getElementById("modalidades").innerHTML = Object.entries(MODALIDADES).map(([valor, nome]) =>
+        `<label class="interruptor"><input type="checkbox" data-modalidade="${valor}"> ${nome}</label>`).join("");
+      document.querySelectorAll("[data-modalidade]").forEach((c) => c.addEventListener("change", () =>
+        mudar("modalidades", [...document.querySelectorAll("[data-modalidade]:checked")].map((x) => x.dataset.modalidade))));
+    }
+
     function montarFontes() {
       const opcoes = FONTES.map((f) => `<option value="${f}">${f}</option>`).join("");
       document.getElementById("fonte_titulo").innerHTML = opcoes;
@@ -176,6 +191,8 @@
         document.getElementById(campo).value = c[campo];
         document.getElementById(campo + "_hex").value = c[campo].toUpperCase();
       });
+      document.querySelectorAll("[data-modalidade]").forEach((cx) =>
+        (cx.checked = (c.modalidades || []).includes(cx.dataset.modalidade)));
       atualizarPrevia();
     }
 
@@ -227,6 +244,7 @@
 
     async function salvar() {
       if (!rascunho.nome) { mostrarAviso("Preencha o nome da clínica.", "erro"); return; }
+      if (!rascunho.modalidades?.length) { mostrarAviso("Marque pelo menos um tipo de atendimento.", "erro"); return; }
       const botao = document.getElementById("botao-salvar");
       botao.disabled = true;
       // Só os campos editáveis vão para o banco
@@ -234,6 +252,7 @@
       ["nome", "slogan", "logo_url", "fonte_titulo", "fonte_texto", "whatsapp", "instagram", "email", "endereco", "registro"]
         .concat(CORES.map(([c]) => c))
         .forEach((campo) => (dados[campo] = rascunho[campo] || null));
+      dados.modalidades = rascunho.modalidades;
       try {
         await salvarClinica(clinica.id, dados);
         clinica = { ...clinica, ...dados };

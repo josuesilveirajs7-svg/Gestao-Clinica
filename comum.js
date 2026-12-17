@@ -30,7 +30,8 @@ const CLINICA_DEMO = {
   instagram: "@fisiopatriciapcast",
   email: "fisiopatriciapcast@gmail.com",
   endereco: "",
-  registro: "Crefito-6 394992-F"
+  registro: "Crefito-6 394992-F",
+  modalidades: ["domicilio"]
 };
 
 // Fontes que podem ser escolhidas nas configurações
@@ -42,7 +43,10 @@ const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond
 // ---------------------------------------------------------------------
 
 // Devolve { nome, perfil, clinica_id } do usuário logado, ou null.
+// Guarda o resultado para não consultar o banco toda hora.
+let usuarioGuardado = null;
 async function usuarioAtual() {
+  if (usuarioGuardado) return usuarioGuardado;
   if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: "dono", clinica_id: "demo" };
   const { data } = await banco.auth.getUser();
   if (!data.user) return null;
@@ -54,6 +58,7 @@ async function usuarioAtual() {
     await banco.auth.signOut();
     return null;
   }
+  usuarioGuardado = u;
   return u;
 }
 
@@ -190,6 +195,69 @@ function ultimaMarca() {
   const salvo = localStorage.getItem("ultima_marca");
   return salvo ? JSON.parse(salvo) : CLINICA_DEMO;
 }
+
+// ---------------------------------------------------------------------
+// DADOS GENÉRICOS (servem para qualquer tabela: servicos, categorias...)
+// ---------------------------------------------------------------------
+
+// Dados de exemplo usados só no modo demonstração
+const DEMO_DADOS = {
+  categorias: [
+    { id: "cat1", nome: "Fisioterapia", ordem: 1 },
+    { id: "cat2", nome: "Estética corporal e bem-estar", ordem: 2 },
+    { id: "cat3", nome: "Estética facial", ordem: 3 }
+  ],
+  servicos: [
+    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
+    { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
+    { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["domicilio"], ativo: true },
+    { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["domicilio"], ativo: true }
+  ]
+};
+
+// Lista todos os registros de uma tabela da clínica do usuário.
+async function listar(tabela) {
+  if (MODO_DEMO) {
+    const salvo = localStorage.getItem("demo_" + tabela);
+    return salvo ? JSON.parse(salvo) : structuredClone(DEMO_DADOS[tabela] || []);
+  }
+  const { data, error } = await banco.from(tabela).select("*");
+  if (error) throw error;
+  return data;
+}
+
+// Cria (sem id) ou altera (com id) um registro. Devolve o registro salvo.
+async function gravar(tabela, registro) {
+  if (MODO_DEMO) {
+    const lista = await listar(tabela);
+    if (!registro.id) registro.id = "d" + Date.now();
+    const i = lista.findIndex((r) => r.id === registro.id);
+    if (i >= 0) lista[i] = { ...lista[i], ...registro }; else lista.push(registro);
+    localStorage.setItem("demo_" + tabela, JSON.stringify(lista));
+    return registro;
+  }
+  const { id, ...dados } = registro;
+  const consulta = id
+    ? banco.from(tabela).update(dados).eq("id", id)
+    : banco.from(tabela).insert({ ...dados, clinica_id: (await usuarioAtual()).clinica_id });
+  const { data, error } = await consulta.select().single();
+  if (error) throw error;
+  return data;
+}
+
+// Formata número como dinheiro: 150 -> "R$ 150,00"
+function dinheiro(valor) {
+  return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// Evita que texto digitado vire HTML na tela
+function escapar(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+// Nomes das modalidades para mostrar na tela
+const MODALIDADES = { clinica: "Na clínica", domicilio: "A domicílio", online: "Online" };
 
 // ---------------------------------------------------------------------
 // AVISOS NA TELA

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Serviços</title>
+  <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Serviços</div>
+  </header>
+
+  <main class="conteudo">
+    <!-- Busca e filtros -->
+    <input id="busca" type="search" placeholder="Buscar serviço..." aria-label="Buscar serviço">
+    <div class="filtros" id="filtros"></div>
+    <label class="interruptor"><input type="checkbox" id="ver-inativos"> Mostrar inativos</label>
+
+    <!-- Lista de serviços (montada pelo script) -->
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar so-quem-edita">
+    <button type="button" class="secundario" onclick="abrirCategorias()">Categorias</button>
+    <button type="button" onclick="abrirServico()">+ Novo serviço</button>
+  </div>
+
+  <!-- ===== Janela: cadastro/edição de serviço ===== -->
+  <div class="janela oculto" id="janela-servico">
+    <form class="cartao janela-caixa" id="form-servico">
+      <h2 id="titulo-form">Novo serviço</h2>
+      <label for="f-nome">Nome do serviço</label>
+      <input id="f-nome" required maxlength="80">
+
+      <label for="f-categoria">Categoria</label>
+      <select id="f-categoria"></select>
+
+      <label for="f-duracao">Duração</label>
+      <select id="f-duracao"></select>
+
+      <label>Onde é feito e preço</label>
+      <div id="f-precos"></div>
+      <small class="dica">Deixe o preço vazio se ainda não definiu.</small>
+
+      <label for="f-descricao">Descrição (opcional)</label>
+      <textarea id="f-descricao" rows="2" maxlength="300"></textarea>
+
+      <div class="botoes-janela">
+        <button type="button" class="secundario" id="botao-ativo" onclick="alternarAtivo()">Desativar</button>
+        <span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar-servico">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===== Janela: categorias ===== -->
+  <div class="janela oculto" id="janela-categorias">
+    <div class="cartao janela-caixa">
+      <h2>Categorias</h2>
+      <p class="dica">Toque no nome para renomear.</p>
+      <div id="lista-categorias"></div>
+      <div class="linha-nova">
+        <input id="nova-categoria" placeholder="Nova categoria" maxlength="50">
+        <button type="button" onclick="criarCategoria()">Adicionar</button>
+      </div>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" onclick="fecharJanelas()">Fechar</button></div>
+    </div>
+  </div>
+
+  <script>
+    let clinica, usuario, categorias = [], servicos = [];
+    let editando = null;          // serviço aberto no formulário
+    let filtroCategoria = "todas";
+    const DURACOES = [15, 30, 45, 60, 75, 90, 120, 150, 180];
+
+    // ---------- Início ----------
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      // Recepção e profissional só consultam
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) {
+        document.querySelectorAll(".so-quem-edita").forEach((el) => el.classList.add("oculto"));
+      }
+      document.getElementById("f-duracao").innerHTML =
+        DURACOES.map((m) => `<option value="${m}">${formatarDuracao(m)}</option>`).join("");
+      await recarregar();
+    }
+
+    async function recarregar() {
+      try {
+        [categorias, servicos] = await Promise.all([listar("categorias"), listar("servicos")]);
+      } catch (erro) {
+        mostrarAviso("Não foi possível carregar os serviços.", "erro");
+        console.error(erro);
+        return;
+      }
+      categorias.sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome));
+      servicos.sort((a, b) => a.nome.localeCompare(b.nome));
+      desenharFiltros();
+      desenharLista();
+    }
+
+    // Modalidades que a clínica atende (definidas em Configurações)
+    function modalidadesDaClinica() {
+      return clinica.modalidades?.length ? clinica.modalidades : ["domicilio"];
+    }
+
+    function formatarDuracao(min) {
+      const h = Math.floor(min / 60), m = min % 60;
+      return h ? `${h}h${m ? " " + m + "min" : ""}` : `${m} min`;
+    }
+
+    // ---------- Lista ----------
+    function desenharFiltros() {
+      const botoes = [{ id: "todas", nome: "Todas" }, ...categorias];
+      document.getElementById("filtros").innerHTML = botoes.map((c) =>
+        `<button type="button" class="filtro ${c.id === filtroCategoria ? "ativo" : ""}"
+           onclick="filtroCategoria='${c.id}';desenharFiltros();desenharLista()">${escapar(c.nome)}</button>`).join("");
+    }
+
+    function desenharLista() {
+      const busca = document.getElementById("busca").value.trim().toLowerCase();
+      const verInativos = document.getElementById("ver-inativos").checked;
+      const podeEditar = ["dono", "admin_sistema"].includes(usuario.perfil);
+
+      const visiveis = servicos.filter((s) =>
+        (verInativos || s.ativo !== false) &&
+        (filtroCategoria === "todas" || s.categoria_id === filtroCategoria) &&
+        (!busca || s.nome.toLowerCase().includes(busca)));
+
+      // Agrupa por categoria, na ordem das categorias
+      const grupos = [...categorias, { id: null, nome: "Sem categoria" }]
+        .map((c) => ({ ...c, itens: visiveis.filter((s) => (s.categoria_id || null) === c.id) }))
+        .filter((g) => g.itens.length);
+
+      document.getElementById("lista").innerHTML = grupos.length ? grupos.map((g) => `
+        <h3 class="titulo-grupo">${escapar(g.nome)}</h3>
+        ${g.itens.map((s) => `
+          <div class="item-servico ${s.ativo === false ? "inativo" : ""}" ${podeEditar ? `onclick="abrirServico('${s.id}')"` : ""}>
+            <div class="info">
+              <strong>${escapar(s.nome)}</strong>
+              <small>${formatarDuracao(s.duracao_min || 60)}${s.ativo === false ? ' · <span class="etiqueta">inativo</span>' : ""}</small>
+            </div>
+            <div class="precos">${(s.modalidades || []).map((m) => {
+              const p = s["preco_" + m];
+              return `<span><em>${MODALIDADES[m]}</em> ${p != null && p !== "" ? dinheiro(p) : '<i class="a-definir">a definir</i>'}</span>`;
+            }).join("")}</div>
+          </div>`).join("")}`).join("")
+        : `<p class="vazio">Nenhum serviço encontrado.</p>`;
+    }
+
+    document.getElementById("busca").addEventListener("input", desenharLista);
+    document.getElementById("ver-inativos").addEventListener("change", desenharLista);
+
+    // ---------- Formulário de serviço ----------
+    function abrirServico(id) {
+      editando = id ? { ...servicos.find((s) => s.id === id) } :
+        { nome: "", duracao_min: 60, modalidades: [...modalidadesDaClinica()], ativo: true,
+          categoria_id: filtroCategoria !== "todas" ? filtroCategoria : (categorias[0]?.id || null) };
+
+      document.getElementById("titulo-form").textContent = id ? "Editar serviço" : "Novo serviço";
+      document.getElementById("f-nome").value = editando.nome;
+      document.getElementById("f-descricao").value = editando.descricao || "";
+      document.getElementById("f-categoria").innerHTML =
+        `<option value="">Sem categoria</option>` +
+        categorias.map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("");
+      document.getElementById("f-categoria").value = editando.categoria_id || "";
+      const duracao = document.getElementById("f-duracao");
+      if (!DURACOES.includes(editando.duracao_min)) {
+        duracao.insertAdjacentHTML("beforeend", `<option value="${editando.duracao_min}">${formatarDuracao(editando.duracao_min)}</option>`);
+      }
+      duracao.value = editando.duracao_min;
+
+      // Uma linha por modalidade que a clínica atende: marcar + preço
+      document.getElementById("f-precos").innerHTML = modalidadesDaClinica().map((m) => `
+        <div class="linha-preco">
+          <label class="interruptor"><input type="checkbox" data-mod="${m}" ${editando.modalidades?.includes(m) ? "checked" : ""}> ${MODALIDADES[m]}</label>
+          <div class="campo-dinheiro"><span>R$</span>
+            <input type="number" inputmode="decimal" min="0" step="0.01" data-preco="${m}" placeholder="0,00"
+                   value="${editando["preco_" + m] ?? ""}" aria-label="Preço ${MODALIDADES[m]}"></div>
+        </div>`).join("");
+
+      const botaoAtivo = document.getElementById("botao-ativo");
+      botaoAtivo.classList.toggle("oculto", !id);
+      botaoAtivo.textContent = editando.ativo === false ? "Reativar" : "Desativar";
+
+      document.getElementById("janela-servico").classList.remove("oculto");
+      document.getElementById("f-nome").focus();
+    }
+
+    document.getElementById("form-servico").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const modalidades = [...document.querySelectorAll("[data-mod]:checked")].map((c) => c.dataset.mod);
+      if (!modalidades.length) { mostrarAviso("Marque onde o serviço é feito.", "erro"); return; }
+
+      const registro = {
+        id: editando.id,
+        nome: document.getElementById("f-nome").value.trim(),
+        categoria_id: document.getElementById("f-categoria").value || null,
+        duracao_min: Number(document.getElementById("f-duracao").value),
+        descricao: document.getElementById("f-descricao").value.trim() || null,
+        modalidades,
+        ativo: editando.ativo !== false
+      };
+      // Preço só das modalidades que a clínica atende (as outras ficam como estavam)
+      modalidadesDaClinica().forEach((m) => {
+        const v = document.querySelector(`[data-preco="${m}"]`).value;
+        registro["preco_" + m] = v === "" ? null : Number(v);
+      });
+
+      await salvarServico(registro, "Serviço salvo!");
+    });
+
+    async function salvarServico(registro, mensagem) {
+      const botao = document.getElementById("botao-salvar-servico");
+      botao.disabled = true;
+      try {
+        await gravar("servicos", registro);
+        fecharJanelas();
+        mostrarAviso(mensagem);
+        await recarregar();
+      } catch (erro) {
+        console.error(erro);
+        mostrarAviso("Erro ao salvar. Tente de novo.", "erro");
+      }
+      botao.disabled = false;
+    }
+
+    // Desativar não apaga: o serviço some da lista e da agenda, mas o histórico fica
+    function alternarAtivo() {
+      salvarServico({ id: editando.id, ativo: editando.ativo === false },
+        editando.ativo === false ? "Serviço reativado." : "Serviço desativado.");
+    }
+
+    // ---------- Categorias ----------
+    function abrirCategorias() {
+      desenharCategorias();
+      document.getElementById("janela-categorias").classList.remove("oculto");
+    }
+
+    function desenharCategorias() {
+      document.getElementById("lista-categorias").innerHTML = categorias.map((c) => `
+        <div class="linha-categoria">
+          <input value="${escapar(c.nome)}" maxlength="50" aria-label="Nome da categoria"
+                 onchange="renomearCategoria('${c.id}', this.value)">
+          <small>${servicos.filter((s) => s.categoria_id === c.id).length} serviço(s)</small>
+        </div>`).join("") || `<p class="vazio">Nenhuma categoria ainda.</p>`;
+    }
+
+    async function criarCategoria() {
+      const campo = document.getElementById("nova-categoria");
+      const nome = campo.value.trim();
+      if (!nome) return;
+      try {
+        await gravar("categorias", { nome, ordem: categorias.length + 1 });
+        campo.value = "";
+        await recarregar();
+        desenharCategorias();
+        mostrarAviso("Categoria criada.");
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao criar categoria.", "erro"); }
+    }
+
+    async function renomearCategoria(id, nome) {
+      nome = nome.trim();
+      if (!nome) { desenharCategorias(); return; }
+      try {
+        await gravar("categorias", { id, nome });
+        await recarregar();
+        mostrarAviso("Categoria renomeada.");
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao renomear.", "erro"); }
+    }
+
+    function fecharJanelas() {
+      document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto"));
+    }
+    // Fecha a janela ao tocar fora dela
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>
