@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Loja online</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=45">
+  <link rel="stylesheet" href="estilo.css?v=46">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=45"></script>
-  <script src="comum.js?v=45"></script>
+  <script src="config.js?v=46"></script>
+  <script src="comum.js?v=46"></script>
 </head>
 <body class="pagina-publica pagina-loja">
   <header class="capa-loja">
@@ -197,7 +197,7 @@
       document.getElementById("produtos").innerHTML = lista.length ? lista.map((p) => {
         const esgotado = estoqueDe(p) <= 0, promo = p.preco_promocional != null && !p.variantes?.some((v) => v.preco != null);
         return `<button type="button" class="card-produto ${esgotado ? "esgotado" : ""}" onclick="abrirProduto('${p.id}')">
-          <div class="foto-produto">${fotoDe(p) ? `<img src="${fotoDe(p)}" alt="" loading="lazy">` : `<span>${escapar(iniciais(p.nome))}</span>`}
+          <div class="foto-produto">${fotoDe(p) ? `<img src="${escapar(fotoDe(p))}" alt="" loading="lazy">` : `<span>${escapar(iniciais(p.nome))}</span>`}
             ${esgotado ? '<em class="selo-esgotado">Esgotado</em>' : promo ? '<em class="selo-promo">Oferta</em>' : ""}</div>
           <small>${escapar(p.marca || "")}</small>
           <strong>${escapar(p.nome)}</strong>
@@ -220,7 +220,7 @@
       const disp = estoqueDe(p, v || (vs.length ? null : undefined));
       const podeComprar = vs.length ? !!v && estoqueDe(p, v) > 0 : disp > 0;
       document.getElementById("produto").innerHTML = `
-        <div class="fotos-produto">${(p.fotos?.length ? p.fotos : [""]).map((f) => f ? `<img src="${f}" alt="">` : `<div class="foto-vazia">${escapar(iniciais(p.nome))}</div>`).join("")}</div>
+        <div class="fotos-produto">${(p.fotos?.length ? p.fotos : [""]).map((f) => f ? `<img src="${escapar(f)}" alt="">` : `<div class="foto-vazia">${escapar(iniciais(p.nome))}</div>`).join("")}</div>
         <small class="marca">${escapar(p.marca || "")}</small>
         <h2>${escapar(p.nome)}</h2>
         <p class="preco grande">${p.preco_promocional != null && !(v?.preco != null) ? `<s>${dinheiro(p.preco)}</s> ` : ""}${dinheiro(precoFinal(p, v))}</p>
@@ -270,7 +270,7 @@
       document.getElementById("carrinho").classList.remove("oculto");
       document.getElementById("carrinho").innerHTML = `<h2>Seu carrinho</h2>` + (linhas.length ? linhas.map((l, n) => `
         <div class="item-carrinho">
-          <div class="mini-foto">${fotoDe(l.p) ? `<img src="${fotoDe(l.p)}" alt="">` : escapar(iniciais(l.p.nome))}</div>
+          <div class="mini-foto">${fotoDe(l.p) ? `<img src="${escapar(fotoDe(l.p))}" alt="">` : escapar(iniciais(l.p.nome))}</div>
           <div class="item-info"><strong>${escapar(l.p.nome)}</strong><small>${l.v ? escapar(l.v.nome) + " · " : ""}${dinheiro(l.preco)}</small></div>
           <div class="quantidade pequena"><button type="button" onclick="mudarItem(${n},-1)">−</button><span>${l.qtd}</span><button type="button" onclick="mudarItem(${n},1)">+</button></div>
         </div>`).join("") + `

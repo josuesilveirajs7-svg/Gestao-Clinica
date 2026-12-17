@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=45">
+  <link rel="stylesheet" href="estilo.css?v=46">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=45"></script>
-  <script src="comum.js?v=45"></script>
+  <script src="config.js?v=46"></script>
+  <script src="comum.js?v=46"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -171,7 +171,7 @@
       const sb = info.sobre || {};
       if (sb.texto) {
         document.getElementById("sobre").innerHTML = `
-          ${sb.foto_url ? `<img class="foto-sobre" src="${sb.foto_url}" alt="">` : ""}
+          ${sb.foto_url ? `<img class="foto-sobre" src="${escapar(sb.foto_url)}" alt="">` : ""}
           <h2>${escapar(sb.titulo || "Quem sou eu")}</h2>
           ${info.registro ? `<p class="registro-sobre">${escapar(info.responsavel || "")}${info.responsavel ? " · " : ""}${escapar(info.registro)}</p>` : ""}
           ${String(sb.texto).split(/\n+/).map((par) => `<p>${escapar(par)}</p>`).join("")}`;

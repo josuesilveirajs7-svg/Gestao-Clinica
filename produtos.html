@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Produtos</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=45">
+  <link rel="stylesheet" href="estilo.css?v=46">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=45"></script>
-  <script src="comum.js?v=45"></script>
+  <script src="config.js?v=46"></script>
+  <script src="comum.js?v=46"></script>
 </head>
 <body>
   <header class="topo">
@@ -116,7 +116,7 @@
       document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
         const est = estoqueTotal(p), vs = varsDe(p);
         return `<button type="button" class="linha-produto ${p.ativo === false ? "inativo" : ""}" onclick="abrirProduto('${p.id}')">
-          <span class="mini-foto">${p.fotos?.[0] ? `<img src="${p.fotos[0]}" alt="">` : escapar(iniciais(p.nome))}</span>
+          <span class="mini-foto">${p.fotos?.[0] ? `<img src="${escapar(p.fotos[0])}" alt="">` : escapar(iniciais(p.nome))}</span>
           <span class="item-info"><strong>${escapar(p.nome)}</strong>
             <small>${escapar(categorias.find((k) => k.id === p.categoria_id)?.nome || "Sem categoria")}${vs.length ? " · " + vs.length + " variações" : ""}</small></span>
           <span class="lado-produto">
@@ -153,7 +153,7 @@
     }
     function desenharFotos() {
       document.getElementById("fotos-form").innerHTML = fotos.map((f, i) =>
-        `<div class="foto-form"><img src="${f}" alt=""><button type="button" onclick="tirarFoto(${i})" aria-label="Remover">×</button>${i ? `<button type="button" class="capa" onclick="fotoCapa(${i})">capa</button>` : ""}</div>`).join("") +
+        `<div class="foto-form"><img src="${escapar(f)}" alt=""><button type="button" onclick="tirarFoto(${i})" aria-label="Remover">×</button>${i ? `<button type="button" class="capa" onclick="fotoCapa(${i})">capa</button>` : ""}</div>`).join("") +
         (fotos.length < 5 ? `<button type="button" class="foto-mais" onclick="document.getElementById('arquivo-foto').click()">+ Foto</button>` : "");
     }
     function tirarFoto(i) { fotos.splice(i, 1); desenharFotos(); }

@@ -334,7 +334,7 @@ function aplicarMarca(c, alvo = document.documentElement) {
   raiz.querySelectorAll('[data-marca="slogan"]').forEach((el) => (el.textContent = c.slogan || ""));
   raiz.querySelectorAll('[data-marca="logo"]').forEach((el) => {
     el.innerHTML = c.logo_url
-      ? `<img src="${logoMostrada(c.logo_url)}" alt="Logo ${c.nome}">`
+      ? `<img src="${escapar(logoMostrada(c.logo_url))}" alt="Logo ${escapar(c.nome)}">`
       : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
     if (c.logo_url) prepararLogo(c.logo_url);
   });
@@ -1031,7 +1031,7 @@ function montarMoldura(c) {
   if (!topo || document.body.classList.contains("sem-lateral")) return;
   const atual = location.pathname.split("/").pop() || "index.html";
   const itens = itensMenu(c, usuarioGuardado);
-  const logo = c.logo_url ? `<img src="${logoMostrada(c.logo_url)}" alt="">` : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
+  const logo = c.logo_url ? `<img src="${escapar(logoMostrada(c.logo_url))}" alt="">` : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
   let lateral = document.getElementById("lateral");
   if (!lateral) {
     lateral = document.createElement("aside");

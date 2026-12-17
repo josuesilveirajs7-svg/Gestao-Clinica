@@ -19,6 +19,8 @@
 | `produtos.html` | Produtos, fotos, variações, preços, estoque e categorias |
 | `pedidos.html` | Pedidos da loja: confirmar, Pix recebido, saiu/pronto, entregue, cancelar (estoque volta), imprimir |
 | `loja.sql` | Tabelas e funções da loja online |
+| `seguranca.sql` | Bloqueia funções internas para visitantes, limpa textos da página pública e limita pedidos por hora |
+| `vercel.json` | Cabeçalhos de segurança do site (HTTPS obrigatório, proteção contra clickjacking e scripts de fora) |
 | `conheca.html` | Página de vendas: recursos, prints, preços (no topo do script) e botões da demonstração |
 | `nova-senha.html` | Criar nova senha pelo link do e-mail "Esqueci minha senha" |
 | `termos-uso.html` | Termos de uso e política de privacidade (página pública). Mudou o texto? Troque `TERMOS_VERSAO` no comum.js e a dona aceita de novo |
