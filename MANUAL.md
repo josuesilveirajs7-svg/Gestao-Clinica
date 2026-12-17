@@ -26,6 +26,7 @@
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
 | `comum.js` | Funções de todas as telas: login, carregar/salvar clínica, aplicar a marca, avisos |
 | `config.js` | Endereço e chave pública do Supabase |
+| `tudo.sql` | **Todas as partes do banco juntas, na ordem** (mais fácil: rode só este; pode repetir) |
 | `banco.sql` | Parte 1: clínicas, usuários, segurança (RLS) e a clínica piloto |
 | `servicos.sql` | Parte 2: categorias e serviços (rodar depois do banco.sql) |
 | `pacientes.sql` | Parte 3: pacientes |
@@ -38,6 +39,7 @@
 | `contrato.sql` | Parte 10: contrato de pacote (tipo contrato, assinatura das duas partes) |
 | `admin.sql` | Parte 11: convites, equipe e funções do administrador |
 | `lembretes.sql` | Parte 12: textos das mensagens e registro de envios |
+| `notafiscal.sql` | Parte 13: dados fiscais da clínica e número/link da nota no recebimento |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
@@ -60,7 +62,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=22`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=23`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
@@ -92,3 +94,9 @@ Hoje o envio é em um toque (abre o WhatsApp com a mensagem pronta). Para enviar
 1. Contratar um serviço de envio: API oficial do WhatsApp (Meta Cloud API, paga por conversa) ou um intermediário (Z-API, Twilio).
 2. Criar uma Edge Function no Supabase que lê os atendimentos de amanhã e chama a API.
 3. Agendar a função com pg_cron (ex.: todo dia às 18h) e registrar em lembretes_enviados.
+
+## Nota fiscal (NFS-e)
+- Etapa 1 (pronta): Configurações → Nota fiscal (emissor, CPBS, código, alíquota). No recebimento pago → "Emitir nota fiscal":
+  copiar os dados, abrir o emissor, emitir e registrar número/link.
+- Etapa 2 (depois, com a contadora): emissão automática por API (Emissor Nacional direto com certificado A1,
+  ou um intermediário como Focus NFe/NFE.io), via Edge Function do Supabase.

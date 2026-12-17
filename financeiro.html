@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Financeiro de um sistema para clínicas: resumo do mês com recebido, a receber e atrasado, recebimentos por forma de pagamento, lista de contas a receber e recibo para imprimir.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=21">
+  <link rel="stylesheet" href="estilo.css?v=22">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=21"></script>
-  <script src="comum.js?v=21"></script>
+  <script src="config.js?v=22"></script>
+  <script src="comum.js?v=22"></script>
 </head>
 <body>
   <header class="topo">
@@ -85,7 +85,7 @@
   <script>
     const params = new URLSearchParams(location.search);
     const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-    let usuario, pacientes = [], pagamentos = [], atrasados = [];
+    let usuario, clinica, pacientes = [], pagamentos = [], atrasados = [];
     let mes = dataISO().slice(0, 7);   // "2026-12"
     let aba = "recebidos";
     let editando = null, statusForm = "pago";
@@ -94,7 +94,8 @@
       usuario = await exigirLogin();
       if (!usuario) return;
       if (!PERFIS_FINANCEIRO.includes(usuario.perfil)) { location.href = "index.html"; return; }
-      aplicarMarca(await carregarClinica());
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
       document.getElementById("f-forma").innerHTML = FORMAS_PAGAMENTO.map((f) => `<option>${f}</option>`).join("");
       document.getElementById("f-parcelas").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join("");
       try { pacientes = await listar("pacientes"); } catch (e) { console.error(e); }
@@ -170,6 +171,7 @@
               <strong>${escapar(p.descricao)}</strong>
               <small>${[escapar(nomePaciente(p.paciente_id)), p.forma, p.status === "pago" ? dataBR(p.data_pagamento) : (atrasado ? "venceu " : "vence ") + dataBR(p.vencimento)].filter(Boolean).join(" · ")}</small>
             </div>
+            ${p.nf_numero ? '<span class="chip-pago">NF</span>' : ""}
             <strong class="valor">${dinheiro(p.valor)}</strong>
           </div>`;
       }).join("") : `<p class="vazio">Nada por aqui.</p>`;
@@ -191,6 +193,11 @@
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         ${p.status === "pendente" ? `<button type="button" class="largo" onclick="marcarPago('${p.id}')">Marcar como pago hoje</button>` : ""}
         ${p.status === "pago" ? `<a class="botao largo" href="recibo.html?id=${p.id}">Recibo</a>` : ""}
+        ${p.status === "pago" && moduloAtivo(clinica, "nota_fiscal") ? (p.nf_numero
+          ? `<p class="nota-emitida">🧾 NFS-e nº <strong>${escapar(p.nf_numero)}</strong>${p.nf_data ? " · " + dataBR(p.nf_data) : ""}${p.nf_status === "cancelada" ? " · CANCELADA" : ""}
+              ${p.nf_link ? ` · <a href="${escapar(p.nf_link)}" target="_blank" rel="noopener">ver nota</a>` : ""}
+              <button type="button" class="link" onclick="abrirNota('${p.id}')">editar</button></p>`
+          : `<button type="button" class="secundario largo" onclick="abrirNota('${p.id}')">Emitir nota fiscal (NFS-e)</button>`) : ""}
         <div class="botoes-janela">
           ${p.status !== "cancelado" ? `<button type="button" class="secundario" onclick="cancelar('${p.id}', this)">Cancelar recebimento</button>` : ""}
           <span style="flex:1"></span>
@@ -284,6 +291,60 @@
       botao.disabled = false;
       if (params.get("agendamento")) history.replaceState(null, "", "financeiro.html");
     });
+
+    // ---------- Nota fiscal (etapa 1: dados prontos + registro da nota) ----------
+    const EMISSORES = {
+      nacional: { nome: "Emissor Nacional (gov.br)", url: "https://www.nfse.gov.br/EmissorNacional" },
+      iss_fortaleza: { nome: "ISS Fortaleza", url: "https://iss.fortaleza.ce.gov.br" }
+    };
+    function abrirNota(id) {
+      const p = [...pagamentos, ...atrasados].find((x) => x.id === id);
+      const pac = pacientes.find((x) => x.id === p.paciente_id) || {};
+      const f = clinica.fiscal || {};
+      const emissor = EMISSORES[f.emissor] || EMISSORES.nacional;
+      const endereco = [pac.rua, pac.numero, pac.complemento, pac.bairro, pac.cidade, pac.cep].filter(Boolean).join(", ");
+      const descricao = [f.descricao_padrao, p.descricao].filter(Boolean).join(" – ");
+      const linhas = [
+        ["Tomador (paciente)", pac.nome || "—"], ["CPF do tomador", pac.cpf || "não cadastrado"], ["Endereço", endereco || "—"],
+        ["E-mail", pac.email || "—"], ["Descrição do serviço", descricao], ["Valor", dinheiro(p.valor)],
+        ["Data do serviço", dataBR(p.data_pagamento)], ["Código do serviço", f.codigo_servico || "—"],
+        ["Alíquota ISS", f.aliquota_iss ? f.aliquota_iss + "%" : "—"], ["Inscrição municipal (CPBS)", f.inscricao_municipal || "—"]
+      ];
+      const textoCopiar = linhas.map(([k, v]) => `${k}: ${v}`).join("\n");
+      document.getElementById("detalhe").innerHTML = `
+        <h2>Nota fiscal (NFS-e)</h2>
+        ${!f.emissor ? `<div class="alertas">Os dados fiscais da clínica ainda não foram preenchidos (Configurações → Nota fiscal).</div>` : ""}
+        ${!pac.cpf ? `<div class="alertas">Paciente sem CPF no cadastro: a nota precisa do CPF do tomador.</div>` : ""}
+        <p class="dica"><strong>1.</strong> Copie os dados e abra o emissor. <strong>2.</strong> Emita a nota. <strong>3.</strong> Volte e registre o número.</p>
+        <dl class="dados">${linhas.map(([k, v]) => `<dt>${k}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+        <div class="acoes-rapidas">
+          <button type="button" class="secundario" id="botao-copiar-nf">Copiar dados</button>
+          <a class="botao" href="${emissor.url}" target="_blank" rel="noopener">Abrir ${emissor.nome}</a>
+        </div>
+        <h3 class="subtitulo-form">Registrar a nota emitida</h3>
+        <div class="duas-colunas">
+          <div><label for="nf-numero">Número da nota</label><input id="nf-numero" value="${escapar(p.nf_numero || "")}" maxlength="30"></div>
+          <div><label for="nf-data">Data de emissão</label><input id="nf-data" type="date" value="${p.nf_data || dataISO()}"></div>
+        </div>
+        <label for="nf-link">Link da nota (opcional)</label>
+        <input id="nf-link" type="url" value="${escapar(p.nf_link || "")}" placeholder="https://...">
+        ${p.nf_numero ? `<label class="interruptor"><input type="checkbox" id="nf-cancelada" ${p.nf_status === "cancelada" ? "checked" : ""}> Nota cancelada</label>` : ""}
+        <div class="botoes-janela"><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          <button type="button" onclick="salvarNota('${p.id}')">Salvar nota</button></div>`;
+      document.getElementById("botao-copiar-nf").onclick = async () => {
+        try { await navigator.clipboard.writeText(textoCopiar); mostrarAviso("Dados copiados!"); } catch { mostrarAviso("Não foi possível copiar.", "erro"); }
+      };
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+    async function salvarNota(id) {
+      const numero = document.getElementById("nf-numero").value.trim();
+      if (!numero) { mostrarAviso("Informe o número da nota.", "erro"); return; }
+      const link = document.getElementById("nf-link").value.trim();
+      if (link && !/^https:\/\//.test(link)) { mostrarAviso("O link deve começar com https://", "erro"); return; }
+      await salvar({ id, nf_numero: numero, nf_data: document.getElementById("nf-data").value || dataISO(), nf_link: link || null,
+        nf_status: document.getElementById("nf-cancelada")?.checked ? "cancelada" : "emitida" }, "Nota registrada!");
+    }
 
     function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
     document.querySelectorAll(".janela").forEach((j) =>

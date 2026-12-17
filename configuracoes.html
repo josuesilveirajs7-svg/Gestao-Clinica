@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=21">
+  <link rel="stylesheet" href="estilo.css?v=22">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=21"></script>
-  <script src="comum.js?v=21"></script>
+  <script src="config.js?v=22"></script>
+  <script src="comum.js?v=22"></script>
 </head>
 <body>
   <header class="topo">
@@ -130,6 +130,24 @@
         <label for="cidade">Cidade</label>
         <input id="cidade" data-campo="cidade" maxlength="60" placeholder="Fortaleza">
       </section>
+      <!-- ===== Nota fiscal ===== -->
+      <section class="cartao so-dono-config">
+        <h2>Nota fiscal (NFS-e)</h2>
+        <p class="dica">Confirme estes dados com a contadora. O app prepara a nota para você copiar no emissor e guarda o número.</p>
+        <label for="f-emissor">Onde a clínica emite</label>
+        <select id="f-emissor"><option value="">Ainda não definido</option><option value="nacional">Emissor Nacional (gov.br)</option><option value="iss_fortaleza">ISS Fortaleza</option></select>
+        <label for="f-regime">Regime</label>
+        <select id="f-regime"><option value="">Não informado</option><option>MEI</option><option>Simples Nacional</option><option>Autônomo (pessoa física)</option><option>Outro</option></select>
+        <div class="duas-colunas">
+          <div><label for="f-im">Inscrição municipal (CPBS)</label><input id="f-im" maxlength="30"></div>
+          <div><label for="f-codigo">Código do serviço</label><input id="f-codigo" maxlength="30" placeholder="ex.: 04.08"></div>
+        </div>
+        <div class="duas-colunas">
+          <div><label for="f-aliquota">Alíquota do ISS (%)</label><input id="f-aliquota" type="number" step="0.01" min="0" max="10"></div>
+          <div><label for="f-desc">Descrição padrão</label><input id="f-desc" maxlength="120" placeholder="Serviços de fisioterapia"></div>
+        </div>
+      </section>
+
       <!-- ===== Exportar ===== -->
       <section class="cartao so-dono-config">
         <h2>Exportar dados</h2>
@@ -322,6 +340,13 @@
       preencherHorarios(c);
       document.getElementById("falta_desconta").checked = !!c.falta_desconta;
       document.getElementById("aviso_falta_h").value = c.aviso_falta_h ?? 24;
+      const fiscal = c.fiscal || {};
+      document.getElementById("f-emissor").value = fiscal.emissor || "";
+      document.getElementById("f-regime").value = fiscal.regime || "";
+      document.getElementById("f-im").value = fiscal.inscricao_municipal || "";
+      document.getElementById("f-codigo").value = fiscal.codigo_servico || "";
+      document.getElementById("f-aliquota").value = fiscal.aliquota_iss ?? "";
+      document.getElementById("f-desc").value = fiscal.descricao_padrao || "";
       document.getElementById("online_ativo").checked = !!c.online_ativo;
       document.getElementById("online_mostrar_preco").checked = !!c.online_mostrar_preco;
       document.getElementById("online_antecedencia_h").value = c.online_antecedencia_h ?? 2;
@@ -394,6 +419,14 @@
       dados.intervalo_min = rascunho.intervalo_min || 0;
       dados.falta_desconta = document.getElementById("falta_desconta").checked;
       dados.aviso_falta_h = Number(document.getElementById("aviso_falta_h").value);
+      dados.fiscal = {
+        emissor: document.getElementById("f-emissor").value || null,
+        regime: document.getElementById("f-regime").value || null,
+        inscricao_municipal: document.getElementById("f-im").value.trim() || null,
+        codigo_servico: document.getElementById("f-codigo").value.trim() || null,
+        aliquota_iss: document.getElementById("f-aliquota").value === "" ? null : Number(document.getElementById("f-aliquota").value),
+        descricao_padrao: document.getElementById("f-desc").value.trim() || null
+      };
       dados.online_ativo = document.getElementById("online_ativo").checked;
       dados.online_mostrar_preco = document.getElementById("online_mostrar_preco").checked;
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
