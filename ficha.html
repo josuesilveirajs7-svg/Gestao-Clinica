@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=18">
+  <link rel="stylesheet" href="estilo.css?v=19">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=18"></script>
-  <script src="comum.js?v=18"></script>
+  <script src="config.js?v=19"></script>
+  <script src="comum.js?v=19"></script>
 </head>
 <body>
   <header class="topo">
@@ -163,6 +163,10 @@
           ${evolucoes[0] ? `<div><strong>${dataBR(evolucoes[0].data)}</strong><small>última evolução</small></div>` : ""}
           ${plano?.respostas?.reavaliacao ? `<div><strong>${dataBR(plano.respostas.reavaliacao)}</strong><small>reavaliação</small></div>` : ""}
         </div>
+        <div class="acoes-rapidas" style="margin-top:12px">
+          <a class="botao secundario-link" href="prontuario.html?paciente=${pacienteId}">PDF do prontuário</a>
+          ${fotos.length ? `<a class="botao secundario-link" href="antes-depois.html?paciente=${pacienteId}">Antes e depois</a>` : ""}
+        </div>
         <a class="link-ficha" href="termos.html?paciente=${pacienteId}">Termos assinados (${termos.length}) · imagem: ${escapar(autorizacaoImagem(termos) || "sem autorização")}</a>`;
     }
 
@@ -219,6 +223,7 @@
             ${v.autor_nome ? " · " + escapar(v.autor_nome) : ""}${v.motivo_correcao ? `<br><small>Motivo: ${escapar(v.motivo_correcao)}</small>` : ""}
             ${i > 0 ? ` <button type="button" class="link" onclick="verVersao('${v.id}')">ver</button>` : ""}</li>`).join("")}</ul>` : ""}
         <div class="botoes-janela"><span style="flex:1"></span>
+          <a class="botao secundario-link" href="prontuario.html?paciente=${pacienteId}&tipo=${r.tipo}">PDF</a>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           ${r.id === atuais().find((x) => x.id === r.id)?.id ? `<button type="button" onclick="abrirFormulario(null,'${r.id}')">Corrigir</button>` : ""}
         </div>`;
