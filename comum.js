@@ -211,6 +211,40 @@ async function salvarClinica(id, dados) {
   if (error) throw error;
 }
 
+// Corta as bordas vazias (brancas ou transparentes) da logo e centraliza num
+// quadrado, com uma margem pequena. Assim a marca aparece maior nos círculos e
+// quadrados do sistema. SVG e imagens sem borda voltam como estão.
+async function recortarLogo(arquivo) {
+  if (!arquivo || /svg/.test(arquivo.type || "")) return arquivo;
+  try {
+    const img = await createImageBitmap(arquivo);
+    const W = img.width, H = img.height;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const vazio = d[i + 3] < 25 || (d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238);
+      if (!vazio) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return arquivo;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (w > W * 0.9 && h > H * 0.9) return arquivo;            // já ocupa quase tudo
+    const lado = Math.round(Math.max(w, h) * 1.12);            // 6% de margem de cada lado
+    const saida = Math.min(lado, 800), k = saida / lado;
+    const o = document.createElement("canvas"); o.width = o.height = saida;
+    const octx = o.getContext("2d");
+    const temTransparencia = (() => { for (let i = 3; i < d.length; i += 40) if (d[i] < 250) return true; return false; })();
+    if (!temTransparencia) { octx.fillStyle = "#fff"; octx.fillRect(0, 0, saida, saida); }
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(c, x0, y0, w, h, (saida - w * k) / 2, (saida - h * k) / 2, w * k, h * k);
+    const blob = await new Promise((ok) => o.toBlob(ok, "image/png"));
+    return blob ? new File([blob], "logo.png", { type: "image/png" }) : arquivo;
+  } catch (e) { console.warn("Não foi possível recortar a logo:", e); return arquivo; }
+}
+
 // Envia a logo para o Storage e devolve o link dela.
 async function enviarLogo(clinicaId, arquivo) {
   if (MODO_DEMO) {

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=41">
+  <link rel="stylesheet" href="estilo.css?v=42">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=41"></script>
-  <script src="comum.js?v=41"></script>
+  <script src="config.js?v=42"></script>
+  <script src="comum.js?v=42"></script>
 </head>
 <body>
   <header class="topo">
@@ -34,12 +34,31 @@
           <div class="logo grande" id="logo-atual"></div>
           <div class="botoes">
             <button type="button" class="secundario" onclick="document.getElementById('arquivo-logo').click()">Trocar logo</button>
+            <button type="button" class="secundario" onclick="ajustarLogo(this)">Tirar bordas brancas</button>
             <button type="button" class="secundario" onclick="removerLogo()">Usar iniciais</button>
           </div>
           <input id="arquivo-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="oculto">
         </div>
-        <small style="color:#6b7785">Dica: PNG quadrado com fundo transparente, até 1 MB.</small>
+        <small style="color:#6b7785">Dica: PNG com fundo transparente, até 1 MB. As bordas brancas são cortadas sozinhas para a logo aparecer maior.</small>
       </section>
+
+      <!-- ===== Apresentação na página de agendamento ===== -->
+      <section class="cartao so-servicos" id="secao-sobre">
+        <h2>Quem sou eu (página de agendamento)</h2>
+        <p class="dica">Aparece para o cliente abaixo da lista de serviços. Instagram, WhatsApp e endereço vêm de "Contatos".</p>
+        <label>Sua foto (opcional)</label>
+        <div class="linha-form">
+          <img id="foto-sobre" class="foto-sobre oculto" alt="" style="width:72px;height:72px">
+          <button type="button" class="secundario" onclick="document.getElementById('arquivo-sobre').click()">Escolher foto</button>
+          <button type="button" class="link-perigo oculto" id="tirar-foto-sobre" onclick="fotoSobre=null;mostrarFotoSobre()">Remover</button>
+        </div>
+        <input id="arquivo-sobre" type="file" accept="image/*" class="oculto">
+        <label for="sobre-titulo">Título</label>
+        <input id="sobre-titulo" maxlength="60" placeholder="Quem sou eu">
+        <label for="sobre-texto">Texto</label>
+        <textarea id="sobre-texto" rows="5" maxlength="1200" placeholder="Conte sua formação, há quanto tempo atende, especialidades e como é o seu atendimento."></textarea>
+      </section>
+
 
       <!-- ===== Tipo de negócio ===== -->
       <section class="cartao" data-sem-traducao>
@@ -80,23 +99,6 @@
         <select id="fonte_titulo" data-campo="fonte_titulo"></select>
         <label for="fonte_texto">Textos</label>
         <select id="fonte_texto" data-campo="fonte_texto"></select>
-      </section>
-
-      <!-- ===== Apresentação na página de agendamento ===== -->
-      <section class="cartao so-servicos" id="secao-sobre">
-        <h2>Apresentação na página de agendamento</h2>
-        <p class="dica">Aparece para o cliente abaixo da lista de serviços. Instagram, WhatsApp e endereço vêm de "Contatos".</p>
-        <label>Sua foto (opcional)</label>
-        <div class="linha-form">
-          <img id="foto-sobre" class="foto-sobre oculto" alt="" style="width:72px;height:72px">
-          <button type="button" class="secundario" onclick="document.getElementById('arquivo-sobre').click()">Escolher foto</button>
-          <button type="button" class="link-perigo oculto" id="tirar-foto-sobre" onclick="fotoSobre=null;mostrarFotoSobre()">Remover</button>
-        </div>
-        <input id="arquivo-sobre" type="file" accept="image/*" class="oculto">
-        <label for="sobre-titulo">Título</label>
-        <input id="sobre-titulo" maxlength="60" placeholder="Quem sou eu">
-        <label for="sobre-texto">Texto</label>
-        <textarea id="sobre-texto" rows="5" maxlength="1200" placeholder="Conte sua formação, há quanto tempo atende, especialidades e como é o seu atendimento."></textarea>
       </section>
 
       <!-- ===== Loja online (só para tipo Loja) ===== -->
@@ -173,6 +175,7 @@
             <select id="online_dias"><option value="7">7 dias</option><option value="15">15 dias</option>
               <option value="30">30 dias</option><option value="60">60 dias</option></select></div>
         </div>
+        <p class="dica"><a href="#secao-sobre">Editar o "Quem sou eu" que aparece na página ›</a></p>
         <label for="link-online">Link para divulgar</label>
         <div class="linha-nova">
           <input id="link-online" readonly>
@@ -665,6 +668,21 @@
       atualizarPrevia();
     }
 
+    // Corta as bordas brancas/transparentes da logo atual (deixa a marca maior)
+    async function ajustarLogo(botao) {
+      const atual = rascunho.logo_url ?? clinica.logo_url;
+      if (!atual) { mostrarAviso("Envie uma logo primeiro.", "erro"); return; }
+      botao.disabled = true;
+      try {
+        const blob = await (await fetch(atual, { mode: "cors" })).blob();
+        const cortada = await recortarLogo(new File([blob], "logo.png", { type: blob.type || "image/png" }));
+        if (cortada === blob) { mostrarAviso("Não encontrei bordas para cortar."); botao.disabled = false; return; }
+        mudar("logo_url", await enviarLogo(clinica.id, cortada));
+        mostrarAviso("Logo ajustada. Veja a prévia e toque em Salvar.");
+      } catch (erro) { console.error(erro); mostrarAviso("Não foi possível ajustar. Envie a logo de novo pelo botão Trocar logo.", "erro"); }
+      botao.disabled = false;
+    }
+
     // Qualquer mudança passa por aqui e atualiza a prévia
     function mudar(campo, valor) {
       rascunho[campo] = valor;
@@ -696,7 +714,7 @@
       if (!arquivo) return;
       if (arquivo.size > 1024 * 1024) { mostrarAviso("A logo deve ter até 1 MB.", "erro"); return; }
       try {
-        mudar("logo_url", await enviarLogo(clinica.id, arquivo));
+        mudar("logo_url", await enviarLogo(clinica.id, await recortarLogo(arquivo)));
         mostrarAviso("Logo carregada. Toque em Salvar para confirmar.");
       } catch (erro) {
         mostrarAviso("Não foi possível enviar a logo.", "erro");

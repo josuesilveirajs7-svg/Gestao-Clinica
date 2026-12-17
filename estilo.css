@@ -751,3 +751,6 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .servico-meta > span { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 4px; }
 .servico-meta .ic { display: inline-block !important; }
 .servico-texto > strong { display: block; }
+/* Logo maior: menos margem interna em volta da imagem */
+.capa-publica .logo.grande img, .capa-logo img, .lateral-logo img { padding: 4px; }
+.capa-loja .logo.grande img { padding: 4px; }
