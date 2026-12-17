@@ -169,7 +169,7 @@ async function enviarLogo(clinicaId, arquivo) {
   }
   const extensao = arquivo.name.split(".").pop().toLowerCase();
   const caminho = `${clinicaId}/logo-${Date.now()}.${extensao}`;
-  const { error } = await banco.storage.from("logos").upload(caminho, arquivo);
+  const { error } = await banco.storage.from("logos").upload(caminho, arquivo, { contentType: arquivo.type || undefined });
   if (error) throw error;
   return banco.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
 }
@@ -466,15 +466,36 @@ async function registrarAuditoria(acao, paciente_id, registro_id = null) {
 
 // Envia foto para a pasta PRIVADA da clínica. Devolve o caminho guardado.
 async function enviarFoto(pacienteId, arquivo) {
+  const leve = await comprimirImagem(arquivo, 1600, 0.82);   // ~200–400 KB em vez de 3–8 MB
   if (MODO_DEMO) {
-    return await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(arquivo); });
+    return await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(leve); });
   }
   const u = await usuarioAtual();
-  const ext = (arquivo.name.split(".").pop() || "jpg").toLowerCase();
-  const caminho = `${u.clinica_id}/${pacienteId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const { error } = await banco.storage.from("fotos").upload(caminho, arquivo);
+  const caminho = `${u.clinica_id}/${pacienteId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+  const { error } = await banco.storage.from("fotos").upload(caminho, leve, { contentType: "image/jpeg" });
   if (error) throw error;
   return caminho;
+}
+
+// Diminui a foto antes de enviar: maior lado com no máximo "limite" pixels, em JPEG.
+// Também corrige a rotação de fotos de celular. Se algo falhar, envia a original.
+async function comprimirImagem(arquivo, limite = 1600, qualidade = 0.82) {
+  if (!arquivo.type.startsWith("image/") || arquivo.type === "image/svg+xml") return arquivo;
+  try {
+    const img = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
+    const escala = Math.min(1, limite / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width * escala);
+    canvas.height = Math.round(img.height * escala);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", qualidade));
+    return blob && blob.size < arquivo.size ? blob : arquivo;
+  } catch (erro) {
+    console.warn("Não foi possível comprimir a foto:", erro);
+    return arquivo;
+  }
 }
 
 // Link temporário (1 hora) para ver uma foto privada
