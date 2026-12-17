@@ -60,6 +60,11 @@ language sql stable security definer set search_path = public as $$
   select perfil from usuarios where id = auth.uid()
 $$;
 
+-- ---------- 3b. Permissões para o app (projetos novos do Supabase não dão sozinhos) ----------
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on clinicas, usuarios to authenticated;
+grant execute on function minha_clinica(), meu_perfil() to authenticated;
+
 -- ---------- 4. RLS: cada clínica só vê os próprios dados ----------
 alter table clinicas enable row level security;
 alter table usuarios enable row level security;
