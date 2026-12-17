@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=39">
+  <link rel="stylesheet" href="estilo.css?v=40">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=39"></script>
-  <script src="comum.js?v=39"></script>
+  <script src="config.js?v=40"></script>
+  <script src="comum.js?v=40"></script>
 </head>
 <body>
   <header class="topo">
@@ -75,7 +75,7 @@
       </div>
       <div class="duas-colunas" id="bloco-pagamento">
         <div><label for="v-forma">Forma</label><select id="v-forma"></select></div>
-        <div><label for="v-parcelas">Parcelas</label><select id="v-parcelas"></select></div>
+        <div id="bloco-v-parcelas"><label for="v-parcelas">Parcelas</label><select id="v-parcelas"></select></div>
       </div>
       <label for="v-obs">Observações</label>
       <textarea id="v-obs" rows="2" maxlength="300"></textarea>
@@ -128,6 +128,14 @@
       if (!vende) document.querySelectorAll(".so-vende").forEach((el) => el.classList.add("oculto"));
       document.getElementById("v-forma").innerHTML = FORMAS_PAGAMENTO.map((f) => `<option>${f}</option>`).join("");
       document.getElementById("v-parcelas").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join("");
+      // Parcelas só no cartão de crédito
+      const mostrarParcelas = () => {
+        const credito = document.getElementById("v-forma").value === "Cartão de crédito";
+        document.getElementById("bloco-v-parcelas").classList.toggle("oculto", !credito);
+        if (!credito) document.getElementById("v-parcelas").value = "1";
+      };
+      document.getElementById("v-forma").addEventListener("change", mostrarParcelas);
+      mostrarParcelas();
       try {
         [pacientes, servicos] = await Promise.all([listar("pacientes"), listar("servicos")]);
       } catch (e) { console.error(e); }
