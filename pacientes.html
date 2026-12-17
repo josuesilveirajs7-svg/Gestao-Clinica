@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de pacientes de um sistema para clínicas: busca por nome ou telefone, lista em ordem alfabética, resumo com atalhos para WhatsApp e mapa, e cadastro com endereço preenchido pelo CEP.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=36">
+  <link rel="stylesheet" href="estilo.css?v=37">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=36"></script>
-  <script src="comum.js?v=36"></script>
+  <script src="config.js?v=37"></script>
+  <script src="comum.js?v=37"></script>
 </head>
 <body>
   <header class="topo">
@@ -90,7 +90,7 @@
         <option>Indicação</option><option>Instagram</option><option>Google</option>
         <option>WhatsApp</option><option>Médico</option><option>Outro</option>
       </datalist>
-      <label for="f-observacoes">Observações (recados práticos, não clínicos)</label>
+      <label for="f-observacoes" id="rotulo-obs">Observações (recados práticos, não clínicos)</label>
       <textarea id="f-observacoes" data-campo="observacoes" rows="2" maxlength="500"></textarea>
 
       <div class="botoes-janela">
@@ -112,6 +112,7 @@
       usuario = await exigirLogin();
       if (!usuario) return;
       clinica = await carregarClinica();
+      if (clinica.tipo === "loja") document.getElementById("rotulo-obs").textContent = "Observações";
       aplicarMarca(clinica);
       await recarregar();
     }

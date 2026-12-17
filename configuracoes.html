@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=36">
+  <link rel="stylesheet" href="estilo.css?v=37">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=36"></script>
-  <script src="comum.js?v=36"></script>
+  <script src="config.js?v=37"></script>
+  <script src="comum.js?v=37"></script>
 </head>
 <body>
   <header class="topo">
@@ -43,11 +43,11 @@
 
       <!-- ===== Tipo de negócio ===== -->
       <section class="cartao" data-sem-traducao>
-        <h2>Tipo de negócio e palavras</h2>
-        <p class="dica">Escolha o tipo e as telas passam a usar as palavras dele. Dá para trocar qualquer palavra abaixo. Escreva no singular e minúsculo; mantenha o mesmo gênero da palavra original (ex.: "ficha" é feminino, "prontuário" é masculino).</p>
+        <h2 id="titulo-tipo">Tipo de negócio e palavras</h2>
+        <p class="dica so-servicos">Escolha o tipo e as telas passam a usar as palavras dele. Dá para trocar qualquer palavra abaixo. Escreva no singular e minúsculo; mantenha o mesmo gênero da palavra original (ex.: "ficha" é feminino, "prontuário" é masculino).</p>
         <label for="tipo-negocio">Tipo de negócio</label>
         <select id="tipo-negocio"></select>
-        <div class="grade-palavras">
+        <div class="grade-palavras so-servicos">
           <div><label for="v-cliente">Quem é atendido (em vez de "paciente")</label><input id="v-cliente" data-palavra="cliente" maxlength="30"></div>
           <div><label for="v-clientes">No plural</label><input id="v-clientes" data-palavra="clientes" maxlength="30"></div>
           <div><label for="v-negocio">O negócio (em vez de "clínica")</label><input id="v-negocio" data-palavra="negocio" maxlength="30"></div>
@@ -58,8 +58,8 @@
           <div><label for="v-evolucao">Em vez de "evolução"</label><input id="v-evolucao" data-palavra="evolucao" maxlength="30"></div>
           <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
         </div>
-        <p class="dica"><a href="modelos.html">Editar os modelos de ficha ›</a></p>
-        <div class="so-dono-config" id="caixa-modelos-prontos">
+        <p class="dica so-servicos"><a href="modelos.html">Editar os modelos de ficha ›</a></p>
+        <div class="so-dono-config so-servicos" id="caixa-modelos-prontos">
           <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem, serviços e pacotes de exemplo sem preço. São instalados sozinhos ao mudar para salão. Não apaga nem duplica nada.</p>
           <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
         </div>
@@ -85,6 +85,11 @@
       <!-- ===== Loja online (só para tipo Loja) ===== -->
       <section class="cartao so-loja oculto" id="secao-loja">
         <h2>Loja online</h2>
+        <div class="atalhos-loja">
+          <a class="botao" href="produtos.html">Produtos e preços</a>
+          <a class="botao secundario" href="pedidos.html">Pedidos</a>
+          <a class="botao secundario" id="ver-loja" target="_blank" rel="noopener">Ver minha loja</a>
+        </div>
         <label class="interruptor"><input type="checkbox" id="l-ativa"> Loja aberta para pedidos pelo site</label>
         <label for="link-loja">Link da sua loja</label>
         <div class="linha-form"><input id="link-loja" readonly><button type="button" class="secundario" onclick="copiarLinkLoja()">Copiar</button></div>
@@ -171,12 +176,12 @@
       </section>
 
       <!-- ===== Horários ===== -->
-      <section class="cartao">
-        <h2>Horário de atendimento</h2>
-        <p class="dica">A agenda avisa quando um horário marcado fica fora destes.</p>
+      <section class="cartao" id="secao-horarios">
+        <h2 id="titulo-horarios">Horário de atendimento</h2>
+        <p class="dica so-servicos">A agenda avisa quando um horário marcado fica fora destes.</p>
         <div id="horarios"></div>
-        <label for="intervalo_min">Folga entre atendimentos (deslocamento)</label>
-        <select id="intervalo_min">
+        <label for="intervalo_min" class="so-servicos">Folga entre atendimentos (deslocamento)</label>
+        <select id="intervalo_min" class="so-servicos">
           <option value="0">Sem folga</option><option value="15">15 min</option><option value="30">30 min</option>
           <option value="45">45 min</option><option value="60">1 hora</option>
         </select>
@@ -184,21 +189,21 @@
 
       <!-- ===== Contatos ===== -->
       <section class="cartao">
-        <h2>Contatos e registro</h2>
+        <h2 id="titulo-contatos">Contatos e registro</h2>
         <label for="whatsapp">WhatsApp</label>
         <input id="whatsapp" data-campo="whatsapp" inputmode="tel" placeholder="(85) 90000-0000">
         <label for="instagram">Instagram</label>
         <input id="instagram" data-campo="instagram" placeholder="@seuperfil">
         <label for="email">E-mail</label>
         <input id="email" data-campo="email" type="email">
-        <label for="endereco">Endereço (deixe vazio se atende só a domicílio)</label>
+        <label for="endereco" id="rotulo-endereco">Endereço (deixe vazio se atende só a domicílio)</label>
         <input id="endereco" data-campo="endereco">
-        <label for="registro">Registro profissional</label>
-        <input id="registro" data-campo="registro" placeholder="Crefito-6 000000-F">
+        <label for="registro" class="so-servicos">Registro profissional</label>
+        <input id="registro" data-campo="registro" placeholder="Crefito-6 000000-F" class="so-servicos">
       </section>
 
       <!-- ===== Recibo ===== -->
-      <section class="cartao">
+      <section class="cartao so-servicos">
         <h2>Dados do recibo</h2>
         <p class="dica">Aparecem no recibo de pagamento.</p>
         <label for="responsavel">Nome de quem assina</label>
@@ -209,7 +214,7 @@
         <input id="cidade" data-campo="cidade" maxlength="60" placeholder="Fortaleza">
       </section>
       <!-- ===== Nota fiscal ===== -->
-      <section class="cartao so-dono-config">
+      <section class="cartao so-dono-config so-servicos">
         <h2>Nota fiscal (NFS-e)</h2>
         <p class="dica">Confirme estes dados com a contadora. O app prepara a nota para você copiar no emissor e guarda o número.</p>
         <label for="f-emissor">Onde a clínica emite</label>
@@ -474,15 +479,26 @@
     // ---------- Loja online ----------
     let bairros = [], cupons = [];
     const numCampo = (id) => { const t = String(document.getElementById(id).value || "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
+    // Loja não usa nada de atendimento (agenda, ficha, registro profissional, recibo, NFS-e)
     function mostrarSecoesTipo() {
       const loja = document.getElementById("tipo-negocio").value === "loja";
-      document.getElementById("secao-loja").classList.toggle("oculto", !loja);
+      const secao = document.getElementById("secao-loja");
+      secao.classList.toggle("oculto", !loja);
       document.querySelectorAll(".so-servicos").forEach((el) => el.classList.toggle("oculto", loja));
+      // Na loja, as configurações da loja vêm logo depois da identidade
+      const identidade = document.querySelector("main section.cartao");
+      if (loja && identidade && identidade.nextElementSibling !== secao) identidade.after(secao);
+      document.getElementById("titulo-horarios").textContent = loja ? "Horário de funcionamento" : "Horário de atendimento";
+      document.getElementById("titulo-tipo").textContent = loja ? "Tipo de negócio" : "Tipo de negócio e palavras";
+      document.getElementById("titulo-contatos").textContent = loja ? "Contatos" : "Contatos e registro";
+      document.getElementById("rotulo-endereco").textContent = loja ? "Endereço da loja" : "Endereço (deixe vazio se atende só a domicílio)";
+      document.getElementById("ver-loja").href = document.getElementById("link-loja").value || "loja.html";
     }
     async function preencherLoja(c) {
       const l = c.loja || {};
       document.getElementById("l-ativa").checked = !!l.ativa;
       document.getElementById("link-loja").value = (MODO_DEMO ? location.href.replace(/[^/]*$/, "") + "loja.html" : ENDERECO_PUBLICO + "loja.html?c=" + c.apelido);
+      document.getElementById("ver-loja").href = document.getElementById("link-loja").value;
       document.getElementById("l-pix-tipo").value = l.pix_tipo || "email";
       document.getElementById("l-pix-chave").value = l.pix_chave || "";
       document.getElementById("l-pix-nome").value = l.pix_nome || "";

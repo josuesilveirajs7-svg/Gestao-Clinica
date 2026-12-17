@@ -711,3 +711,5 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .linha-cupom-item small { font-size: .75rem; color: #1c6b3a; }
 .linha-cupom-item.inativo { opacity: .55; }
 .linha-cupom-item.inativo small { color: #9b1c1c; }
+.atalhos-loja { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.atalhos-loja .botao { flex: 1; min-width: 130px; text-align: center; }
