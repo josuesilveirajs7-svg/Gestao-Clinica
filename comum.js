@@ -37,7 +37,10 @@ const CLINICA_DEMO = {
   modalidades: ["domicilio"],
   horarios: { 1: ["08:00", "17:00"], 2: ["12:00", "21:00"], 3: ["08:00", "17:00"],
               4: ["12:00", "21:00"], 5: ["12:00", "21:00"], 6: ["08:00", "18:00"] },
-  intervalo_min: 30
+  intervalo_min: 30,
+  documento: "",
+  cidade: "Fortaleza",
+  responsavel: "Patrícia E. P. Castro da Silveira"
 };
 
 // Fontes que podem ser escolhidas nas configurações
@@ -216,6 +219,12 @@ const DEMO_DADOS = {
   bloqueios: [],
   registros: [],
   fotos: [],
+  pagamentos: [
+    { id: "pg1", paciente_id: "p1", agendamento_id: "a1", descricao: "Fisioterapia traumato-ortopédica", valor: 180,
+      forma: "Pix", parcelas: 1, status: "pago", vencimento: HOJE_DEMO, data_pagamento: HOJE_DEMO },
+    { id: "pg2", paciente_id: "p2", descricao: "Pacote 10 sessões – drenagem", valor: 900, forma: "Cartão de crédito",
+      parcelas: 3, status: "pendente", vencimento: HOJE_DEMO }
+  ],
   modelos_ficha: [
     { id: "m1", tipo: "anamnese", nome: "Anamnese – Fisioterapia", ordem: 1, ativo: true, campos: [
       { id: "queixa", rotulo: "Queixa principal", tipo: "texto_longo" },
@@ -280,6 +289,46 @@ async function listarPor(tabela, campo, valor) {
   const { data, error } = await banco.from(tabela).select("*").eq(campo, valor);
   if (error) throw error;
   return data;
+}
+
+// Lista registros em que um campo está numa lista de valores (ex.: pagamentos destes agendamentos)
+async function listarEm(tabela, campo, valores) {
+  if (!valores.length) return [];
+  if (MODO_DEMO) return (await listar(tabela)).filter((r) => valores.includes(r[campo]));
+  const { data, error } = await banco.from(tabela).select("*").in(campo, valores);
+  if (error) throw error;
+  return data;
+}
+
+// Perfis que veem o financeiro
+const PERFIS_FINANCEIRO = ["dono", "recepcao", "admin_sistema"];
+const FORMAS_PAGAMENTO = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência", "Outro"];
+
+// 1234.5 -> "mil, duzentos e trinta e quatro reais e cinquenta centavos"
+function valorPorExtenso(valor) {
+  const u = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze",
+    "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+  const d = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+  const c = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+  const ate999 = (n) => {
+    if (n === 100) return "cem";
+    const partes = [];
+    if (n >= 100) partes.push(c[Math.floor(n / 100)]);
+    const r = n % 100;
+    if (r >= 20) { partes.push(d[Math.floor(r / 10)]); if (r % 10) partes.push(u[r % 10]); }
+    else if (r) partes.push(u[r]);
+    return partes.join(" e ");
+  };
+  const inteiro = Math.floor(valor + 1e-9), centavos = Math.round((valor - inteiro) * 100);
+  const milhoes = Math.floor(inteiro / 1e6), milhares = Math.floor((inteiro % 1e6) / 1000), resto = inteiro % 1000;
+  const blocos = [];
+  if (milhoes) blocos.push(ate999(milhoes) + (milhoes === 1 ? " milhão" : " milhões"));
+  if (milhares) blocos.push(milhares === 1 ? "mil" : ate999(milhares) + " mil");
+  if (resto) blocos.push(ate999(resto));
+  let texto = blocos.length > 1 && resto && (resto < 100 || resto % 100 === 0) ? blocos.slice(0, -1).join(", ") + " e " + blocos.at(-1) : blocos.join(", ");
+  if (inteiro) texto += (inteiro === 1 ? " real" : (resto === 0 && !milhares && milhoes ? " de reais" : " reais"));
+  if (centavos) texto += (inteiro ? " e " : "") + ate999(centavos) + (centavos === 1 ? " centavo" : " centavos");
+  return texto || "zero real";
 }
 
 // Perfis que podem ver dados clínicos (ficha, evolução, fotos)

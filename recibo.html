@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recibo</title>
+  <meta name="claude:search" content="Recibo de pagamento para imprimir ou salvar em PDF, com a marca da clínica, valor por extenso, dados do paciente e assinatura do profissional.">
+  <link rel="stylesheet" href="estilo.css?v=10">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=10"></script>
+  <script src="comum.js?v=10"></script>
+  <style>
+    .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
+    .barra-recibo .botao, .barra-recibo button { flex: 1; }
+    .folha { background: #fff; max-width: 760px; margin: 0 auto 40px; padding: 40px 44px; box-shadow: var(--sombra);
+             border-top: 8px solid var(--cor-primaria); font-size: 15px; }
+    .folha-topo { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #e1e6ec; padding-bottom: 18px; }
+    .folha-topo .logo { width: 72px; height: 72px; box-shadow: none; border: 1px solid #e1e6ec; }
+    .folha-topo h1 { margin: 0; font-size: 1.4rem; }
+    .folha-topo small { color: #6b7785; display: block; }
+    .titulo-recibo { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 0 14px; }
+    .titulo-recibo h2 { margin: 0; letter-spacing: .04em; }
+    .titulo-recibo strong { font-size: 1.5rem; color: var(--cor-secundaria); }
+    .texto-recibo { line-height: 1.8; text-align: justify; }
+    .assinatura { margin-top: 60px; text-align: center; }
+    .assinatura .linha { border-top: 1px solid #333; width: 70%; margin: 0 auto 6px; }
+    .assinatura small { color: #6b7785; display: block; }
+    @media print {
+      body { background: #fff; }
+      .barra-recibo, .faixa-demo { display: none !important; }
+      .folha { box-shadow: none; margin: 0; max-width: none; padding: 10mm 6mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-recibo">
+    <a class="botao secundario-link" href="javascript:history.back()">Voltar</a>
+    <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+  </div>
+
+  <article class="folha" id="folha"><p class="dica">Carregando...</p></article>
+
+  <script>
+    const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!PERFIS_FINANCEIRO.includes(usuario.perfil)) { location.href = "index.html"; return; }
+      const clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      const id = new URLSearchParams(location.search).get("id");
+      let p, paciente;
+      try {
+        [p] = await listarPor("pagamentos", "id", id);
+        if (p?.paciente_id) [paciente] = await listarPor("pacientes", "id", p.paciente_id);
+      } catch (erro) { console.error(erro); }
+      if (!p || p.status !== "pago") {
+        document.getElementById("folha").innerHTML = `<p>Recibo disponível só para recebimentos pagos.</p>`;
+        return;
+      }
+      const d = paraData(p.data_pagamento);
+      const dataExtenso = `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+      const contato = [clinica.registro, clinica.whatsapp, clinica.email].filter(Boolean).map(escapar).join(" · ");
+      const pagador = paciente
+        ? `<strong>${escapar(paciente.nome)}</strong>${paciente.cpf ? `, CPF ${escapar(paciente.cpf)}` : ""}`
+        : "<strong>______________________________</strong>";
+      const quemRecebe = `${escapar(clinica.responsavel || clinica.nome)}${clinica.documento ? `, CPF/CNPJ ${escapar(clinica.documento)}` : ""}`;
+
+      document.title = `Recibo – ${paciente?.nome || p.descricao}`;
+      document.getElementById("folha").innerHTML = `
+        <div class="folha-topo">
+          <div class="logo" data-marca="logo"></div>
+          <div><h1>${escapar(clinica.nome)}</h1><small>${contato}</small>
+            ${clinica.endereco ? `<small>${escapar(clinica.endereco)}</small>` : ""}</div>
+        </div>
+        <div class="titulo-recibo"><h2>RECIBO</h2><strong>${dinheiro(p.valor)}</strong></div>
+        <p class="texto-recibo">
+          Recebi de ${pagador} a importância de <strong>${dinheiro(p.valor)}</strong>
+          (${valorPorExtenso(Number(p.valor))}), referente a <strong>${escapar(p.descricao)}</strong>,
+          pago via ${escapar(p.forma || "—")}${p.parcelas > 1 ? ` em ${p.parcelas}x` : ""}.
+        </p>
+        <p class="texto-recibo">Para clareza, firmo o presente recibo.</p>
+        <p style="text-align:right;margin-top:30px">${escapar(clinica.cidade || "")}${clinica.cidade ? ", " : ""}${dataExtenso}.</p>
+        <div class="assinatura">
+          <div class="linha"></div>
+          <strong>${quemRecebe}</strong>
+          ${clinica.registro ? `<small>${escapar(clinica.registro)}</small>` : ""}
+        </div>`;
+      aplicarMarca(clinica); // aplica a logo no recibo recém-montado
+    }
+    iniciar();
+  </script>
+</body>
+</html>

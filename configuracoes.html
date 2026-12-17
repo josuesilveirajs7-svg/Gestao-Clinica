@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=9">
+  <link rel="stylesheet" href="estilo.css?v=10">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=9"></script>
-  <script src="comum.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="comum.js?v=10"></script>
 </head>
 <body>
   <header class="topo">
@@ -90,6 +90,18 @@
         <input id="endereco" data-campo="endereco">
         <label for="registro">Registro profissional</label>
         <input id="registro" data-campo="registro" placeholder="Crefito-6 000000-F">
+      </section>
+
+      <!-- ===== Recibo ===== -->
+      <section class="cartao">
+        <h2>Dados do recibo</h2>
+        <p class="dica">Aparecem no recibo de pagamento.</p>
+        <label for="responsavel">Nome de quem assina</label>
+        <input id="responsavel" data-campo="responsavel" maxlength="100">
+        <label for="documento">CPF ou CNPJ</label>
+        <input id="documento" data-campo="documento" maxlength="18" inputmode="numeric">
+        <label for="cidade">Cidade</label>
+        <input id="cidade" data-campo="cidade" maxlength="60" placeholder="Fortaleza">
       </section>
       <div data-rodape></div>
     </div>
@@ -301,7 +313,8 @@
       botao.disabled = true;
       // Só os campos editáveis vão para o banco
       const dados = {};
-      ["nome", "slogan", "logo_url", "fonte_titulo", "fonte_texto", "whatsapp", "instagram", "email", "endereco", "registro"]
+      ["nome", "slogan", "logo_url", "fonte_titulo", "fonte_texto", "whatsapp", "instagram", "email", "endereco", "registro",
+       "responsavel", "documento", "cidade"]
         .concat(CORES.map(([c]) => c))
         .forEach((campo) => (dados[campo] = rascunho[campo] || null));
       dados.modalidades = rascunho.modalidades;

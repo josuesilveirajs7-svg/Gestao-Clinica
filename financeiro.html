@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Financeiro</title>
+  <meta name="claude:search" content="Financeiro de um sistema para clínicas: resumo do mês com recebido, a receber e atrasado, recebimentos por forma de pagamento, lista de contas a receber e recibo para imprimir.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=10">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=10"></script>
+  <script src="comum.js?v=10"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Financeiro</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="nav-data">
+      <button type="button" class="secundario" onclick="mudarMes(-1)" aria-label="Mês anterior">‹</button>
+      <div class="titulo-data" id="titulo-mes"></div>
+      <button type="button" class="secundario" onclick="mudarMes(1)" aria-label="Próximo mês">›</button>
+    </div>
+
+    <div class="cartoes-resumo">
+      <div class="cartao-numero"><small>Recebido</small><strong id="r-recebido">—</strong></div>
+      <div class="cartao-numero"><small>A receber no mês</small><strong id="r-receber">—</strong></div>
+      <div class="cartao-numero alerta-num"><small>Atrasado</small><strong id="r-atrasado">—</strong></div>
+    </div>
+
+    <div class="cartao" id="por-forma"></div>
+
+    <div class="abas">
+      <button type="button" class="filtro ativo" id="aba-recebidos" onclick="trocarAba('recebidos')">Recebidos</button>
+      <button type="button" class="filtro" id="aba-pendentes" onclick="trocarAba('pendentes')">A receber</button>
+      <button type="button" class="filtro" id="aba-cancelados" onclick="trocarAba('cancelados')">Cancelados</button>
+    </div>
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" onclick="abrirFormulario()">+ Recebimento</button>
+  </div>
+
+  <!-- Detalhe -->
+  <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
+
+  <!-- Formulário -->
+  <div class="janela oculto" id="janela-form">
+    <form class="cartao janela-caixa" id="form-pagamento" autocomplete="off">
+      <h2 id="titulo-form">Novo recebimento</h2>
+      <div class="abas">
+        <button type="button" class="filtro" id="st-pago" onclick="definirStatus('pago')">Já foi pago</button>
+        <button type="button" class="filtro" id="st-pendente" onclick="definirStatus('pendente')">Vai pagar depois</button>
+      </div>
+      <label for="f-paciente">Paciente</label>
+      <input id="f-paciente" list="lista-pacientes" placeholder="Digite o nome (opcional)">
+      <datalist id="lista-pacientes"></datalist>
+      <label for="f-descricao">Descrição *</label>
+      <input id="f-descricao" required maxlength="120" placeholder="Ex.: Sessão de fisioterapia, pacote 10 sessões">
+      <div class="duas-colunas">
+        <div><label for="f-valor">Valor (R$) *</label>
+          <input id="f-valor" type="number" inputmode="decimal" min="0" step="0.01" required></div>
+        <div><label for="f-data" id="rotulo-data">Data do pagamento</label><input id="f-data" type="date" required></div>
+      </div>
+      <div class="duas-colunas">
+        <div><label for="f-forma">Forma</label><select id="f-forma"></select></div>
+        <div id="bloco-parcelas"><label for="f-parcelas">Parcelas</label>
+          <select id="f-parcelas"></select></div>
+      </div>
+      <label for="f-obs">Observações</label>
+      <textarea id="f-obs" rows="2" maxlength="300"></textarea>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    let usuario, pacientes = [], pagamentos = [], atrasados = [];
+    let mes = dataISO().slice(0, 7);   // "2026-12"
+    let aba = "recebidos";
+    let editando = null, statusForm = "pago";
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!PERFIS_FINANCEIRO.includes(usuario.perfil)) { location.href = "index.html"; return; }
+      aplicarMarca(await carregarClinica());
+      document.getElementById("f-forma").innerHTML = FORMAS_PAGAMENTO.map((f) => `<option>${f}</option>`).join("");
+      document.getElementById("f-parcelas").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join("");
+      try { pacientes = await listar("pacientes"); } catch (e) { console.error(e); }
+      pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      await carregar();
+      // Veio da agenda: já abre o recebimento preenchido
+      if (params.get("agendamento")) await abrirDaAgenda(params.get("agendamento"));
+    }
+
+    // ---------- Carregar o mês ----------
+    function limitesMes() {
+      const [a, m] = mes.split("-").map(Number);
+      const fim = new Date(a, m, 0).getDate();
+      return { de: `${mes}-01`, ate: `${mes}-${String(fim).padStart(2, "0")}` };
+    }
+    async function carregar() {
+      const { de, ate } = limitesMes();
+      try {
+        const [porVenc, porPag, antigos] = await Promise.all([
+          listar("pagamentos", { campo: "vencimento", de, ate }),
+          listar("pagamentos", { campo: "data_pagamento", de, ate }),
+          listar("pagamentos", { campo: "vencimento", de: "2000-01-01", ate: somarDias(dataISO(), -1) })]);
+        const mapa = new Map([...porVenc, ...porPag].map((p) => [p.id, p]));
+        pagamentos = [...mapa.values()];
+        atrasados = antigos.filter((p) => p.status === "pendente");
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar o financeiro.", "erro"); return; }
+      desenhar();
+    }
+    function mudarMes(passo) {
+      const [a, m] = mes.split("-").map(Number);
+      const d = new Date(a, m - 1 + passo, 1);
+      mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      carregar();
+    }
+
+    // ---------- Desenhar ----------
+    const nomePaciente = (id) => pacientes.find((p) => p.id === id)?.nome || "";
+    const dataBR = (iso) => iso ? iso.split("-").reverse().join("/") : "";
+    const soma = (lista) => lista.reduce((s, p) => s + Number(p.valor || 0), 0);
+
+    function desenhar() {
+      const [a, m] = mes.split("-").map(Number);
+      document.getElementById("titulo-mes").textContent = `${MESES[m - 1]} de ${a}`;
+      const { de, ate } = limitesMes();
+      const recebidos = pagamentos.filter((p) => p.status === "pago" && p.data_pagamento >= de && p.data_pagamento <= ate);
+      const pendentes = pagamentos.filter((p) => p.status === "pendente" && p.vencimento >= de && p.vencimento <= ate);
+      document.getElementById("r-recebido").textContent = dinheiro(soma(recebidos));
+      document.getElementById("r-receber").textContent = dinheiro(soma(pendentes));
+      document.getElementById("r-atrasado").textContent = dinheiro(soma(atrasados));
+
+      // Recebido por forma de pagamento (barras)
+      const total = soma(recebidos);
+      const porForma = FORMAS_PAGAMENTO.map((f) => [f, soma(recebidos.filter((p) => (p.forma || "Outro") === f))]).filter(([, v]) => v);
+      document.getElementById("por-forma").innerHTML = porForma.length
+        ? `<h3>Recebido por forma</h3>` + porForma.sort((x, y) => y[1] - x[1]).map(([f, v]) => `
+            <div class="barra-linha"><span>${f}</span>
+              <div class="barra-fundo"><div class="barra" style="width:${Math.max(4, (v / total) * 100)}%"></div></div>
+              <strong>${dinheiro(v)}</strong></div>`).join("")
+        : `<p class="dica" style="margin:0">Nenhum recebimento neste mês.</p>`;
+
+      // Lista conforme a aba
+      let lista;
+      if (aba === "recebidos") lista = recebidos.sort((x, y) => y.data_pagamento.localeCompare(x.data_pagamento));
+      else if (aba === "pendentes") lista = [...new Map([...atrasados, ...pendentes].map((p) => [p.id, p])).values()].sort((x, y) => x.vencimento.localeCompare(y.vencimento));
+      else lista = pagamentos.filter((p) => p.status === "cancelado");
+      ["recebidos", "pendentes", "cancelados"].forEach((x) => document.getElementById("aba-" + x).classList.toggle("ativo", x === aba));
+
+      document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
+        const atrasado = p.status === "pendente" && p.vencimento < dataISO();
+        return `
+          <div class="item-pagamento ${p.status} ${atrasado ? "atrasado" : ""}" onclick="abrirDetalhe('${p.id}')">
+            <div class="info">
+              <strong>${escapar(p.descricao)}</strong>
+              <small>${[escapar(nomePaciente(p.paciente_id)), p.forma, p.status === "pago" ? dataBR(p.data_pagamento) : (atrasado ? "venceu " : "vence ") + dataBR(p.vencimento)].filter(Boolean).join(" · ")}</small>
+            </div>
+            <strong class="valor">${dinheiro(p.valor)}</strong>
+          </div>`;
+      }).join("") : `<p class="vazio">Nada por aqui.</p>`;
+    }
+    function trocarAba(x) { aba = x; desenhar(); }
+
+    // ---------- Detalhe ----------
+    function abrirDetalhe(id) {
+      const p = [...pagamentos, ...atrasados].find((x) => x.id === id);
+      const linhas = [
+        ["Paciente", nomePaciente(p.paciente_id)], ["Valor", dinheiro(p.valor)],
+        ["Forma", p.forma + (p.parcelas > 1 ? ` em ${p.parcelas}x` : "")],
+        ["Situação", { pago: "Pago", pendente: "A receber", cancelado: "Cancelado" }[p.status]],
+        [p.status === "pago" ? "Pago em" : "Vencimento", dataBR(p.status === "pago" ? p.data_pagamento : p.vencimento)],
+        ["Observações", p.observacoes]
+      ].filter(([, v]) => v);
+      document.getElementById("detalhe").innerHTML = `
+        <h2>${escapar(p.descricao)}</h2>
+        <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+        ${p.status === "pendente" ? `<button type="button" class="largo" onclick="marcarPago('${p.id}')">Marcar como pago hoje</button>` : ""}
+        ${p.status === "pago" ? `<a class="botao largo" href="recibo.html?id=${p.id}">Recibo</a>` : ""}
+        <div class="botoes-janela">
+          ${p.status !== "cancelado" ? `<button type="button" class="secundario" onclick="cancelar('${p.id}', this)">Cancelar recebimento</button>` : ""}
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          ${p.status !== "cancelado" ? `<button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>` : ""}
+        </div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function salvar(registro, mensagem) {
+      try {
+        await gravar("pagamentos", registro);
+        fecharJanelas();
+        mostrarAviso(mensagem);
+        await carregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+    }
+    const marcarPago = (id) => salvar({ id, status: "pago", data_pagamento: dataISO() }, "Marcado como pago!");
+    function cancelar(id, botao) {
+      // Confirmação dentro da própria janela (sem caixas do navegador)
+      if (botao.dataset.confirmar) return salvar({ id, status: "cancelado" }, "Recebimento cancelado.");
+      botao.dataset.confirmar = "1";
+      botao.textContent = "Toque de novo para cancelar";
+    }
+
+    // ---------- Formulário ----------
+    const rotuloPaciente = (p) => p.telefone ? `${p.nome} — ${p.telefone}` : p.nome;
+
+    function definirStatus(st) {
+      statusForm = st;
+      document.getElementById("st-pago").classList.toggle("ativo", st === "pago");
+      document.getElementById("st-pendente").classList.toggle("ativo", st === "pendente");
+      document.getElementById("rotulo-data").textContent = st === "pago" ? "Data do pagamento" : "Vencimento";
+    }
+    document.getElementById("f-forma").addEventListener("change", (e) =>
+      document.getElementById("bloco-parcelas").classList.toggle("oculto", e.target.value !== "Cartão de crédito"));
+
+    function abrirFormulario(id, preenchido = {}) {
+      fecharJanelas();
+      editando = id ? { ...[...pagamentos, ...atrasados].find((x) => x.id === id) } : { status: "pago", forma: "Pix", parcelas: 1, ...preenchido };
+      document.getElementById("titulo-form").textContent = id ? "Editar recebimento" : "Novo recebimento";
+      document.getElementById("lista-pacientes").innerHTML = pacientes.filter((p) => p.ativo !== false)
+        .map((p) => `<option value="${escapar(rotuloPaciente(p))}">`).join("");
+      const pac = pacientes.find((p) => p.id === editando.paciente_id);
+      document.getElementById("f-paciente").value = pac ? rotuloPaciente(pac) : "";
+      document.getElementById("f-descricao").value = editando.descricao || "";
+      document.getElementById("f-valor").value = editando.valor ?? "";
+      document.getElementById("f-forma").value = editando.forma || "Pix";
+      document.getElementById("f-parcelas").value = editando.parcelas || 1;
+      document.getElementById("bloco-parcelas").classList.toggle("oculto", editando.forma !== "Cartão de crédito");
+      document.getElementById("f-obs").value = editando.observacoes || "";
+      definirStatus(editando.status === "pendente" ? "pendente" : "pago");
+      document.getElementById("f-data").value = (editando.status === "pendente" ? editando.vencimento : editando.data_pagamento) || dataISO();
+      document.getElementById("janela-form").classList.remove("oculto");
+    }
+
+    // Recebimento a partir de um atendimento da agenda
+    async function abrirDaAgenda(agendamentoId) {
+      try {
+        const [a] = await listarPor("agendamentos", "id", agendamentoId);
+        if (!a) return;
+        const [s] = a.servico_id ? await listarPor("servicos", "id", a.servico_id) : [];
+        abrirFormulario(null, { paciente_id: a.paciente_id, agendamento_id: a.id, valor: a.preco ?? "",
+          descricao: `${s?.nome || "Atendimento"} – ${dataBR(a.data)}` });
+      } catch (erro) { console.error(erro); }
+    }
+
+    document.getElementById("form-pagamento").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const texto = document.getElementById("f-paciente").value.trim();
+      const p = texto ? pacientes.find((x) => rotuloPaciente(x) === texto || x.nome.toLowerCase() === texto.toLowerCase()) : null;
+      if (texto && !p) { mostrarAviso("Escolha um paciente da lista ou deixe em branco.", "erro"); return; }
+      const data = document.getElementById("f-data").value;
+      const forma = document.getElementById("f-forma").value;
+      const registro = {
+        id: editando.id,
+        paciente_id: p?.id || null,
+        agendamento_id: editando.agendamento_id || null,
+        descricao: document.getElementById("f-descricao").value.trim(),
+        valor: Number(document.getElementById("f-valor").value),
+        forma,
+        parcelas: forma === "Cartão de crédito" ? Number(document.getElementById("f-parcelas").value) : 1,
+        status: statusForm,
+        vencimento: statusForm === "pendente" ? data : (editando.vencimento || data),
+        data_pagamento: statusForm === "pago" ? data : null,
+        observacoes: document.getElementById("f-obs").value.trim() || null
+      };
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      await salvar(registro, "Recebimento salvo!");
+      botao.disabled = false;
+      if (params.get("agendamento")) history.replaceState(null, "", "financeiro.html");
+    });
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>

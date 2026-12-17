@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=9">
+  <link rel="stylesheet" href="estilo.css?v=10">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=9"></script>
-  <script src="comum.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="comum.js?v=10"></script>
 </head>
 <body>
   <header class="topo">
@@ -117,6 +117,7 @@
     const DURACOES = [15, 30, 45, 60, 75, 90, 120, 150, 180];
     const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+    let pagamentosAg = [];   // recebimentos ligados aos atendimentos do período
     let usuario, clinica, pacientes = [], servicos = [], agendamentos = [], bloqueios = [];
     let dataAtual = new URLSearchParams(location.search).get("data") || dataISO();
     let visao = localStorage.getItem("agenda_visao") || "dia";
@@ -161,6 +162,11 @@
           listar("bloqueios", { campo: "data", de, ate })]);
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar a agenda.", "erro"); return; }
       agendamentos.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+      pagamentosAg = [];
+      if (PERFIS_FINANCEIRO.includes(usuario.perfil)) {
+        try { pagamentosAg = (await listarEm("pagamentos", "agendamento_id", agendamentos.map((a) => a.id))).filter((p) => p.status !== "cancelado"); }
+        catch (erro) { console.error(erro); }
+      }
       desenhar(de, ate);
     }
 
@@ -225,6 +231,7 @@
               <strong>${escapar(p.nome)}</strong>
               <small>${escapar(s.nome)}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
             </div>
+            ${pagamentosAg.some((pg) => pg.agendamento_id === a.id && pg.status === "pago") ? '<span class="chip-pago" title="Pago">R$ ✓</span>' : ""}
             <span class="chip-status">${STATUS[a.status].nome}</span>
           </div>`;
       }).join("");
@@ -266,7 +273,14 @@
         ${PERFIS_CLINICOS.includes(usuario.perfil) && a.status !== "cancelado" ? `
           <a class="botao botao-ficha" href="ficha.html?paciente=${a.paciente_id}&agendamento=${a.id}&novo=evolucao&data=${a.data}">Registrar evolução</a>
           <a class="link-ficha" href="ficha.html?paciente=${a.paciente_id}">Ver ficha clínica</a>` : ""}
-        <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+${(() => {
+          if (!PERFIS_FINANCEIRO.includes(usuario.perfil) || a.status === "cancelado") return "";
+          const pg = pagamentosAg.find((x) => x.agendamento_id === a.id);
+          if (pg?.status === "pago") return `<a class="link-ficha" href="recibo.html?id=${pg.id}">✓ Pago (${dinheiro(pg.valor)}) · ver recibo</a>`;
+          if (pg) return `<a class="link-ficha" href="financeiro.html">A receber: ${dinheiro(pg.valor)} · abrir financeiro</a>`;
+          return `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
+        })()}
+                <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirAgendamento('${a.id}')">Editar / remarcar</button>

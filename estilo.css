@@ -301,3 +301,25 @@ button.pequeno { padding: 7px 12px; font-size: .85rem; }
 .previa-ficha { border: 1px dashed #d5dbe3; border-radius: 12px; padding: 4px 14px 14px; }
 .previa-ficha span.opcao { display: inline-block; border-radius: 10px; }
 .item-servico .info { cursor: pointer; }
+
+/* ---------- Financeiro ---------- */
+.cartoes-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.cartao-numero { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cartao-numero small { color: #6b7785; font-size: .75rem; }
+.cartao-numero strong { font-family: var(--fonte-titulo); color: var(--cor-secundaria); font-size: 1.05rem; overflow-wrap: anywhere; }
+.cartao-numero.alerta-num strong { color: var(--cor-destaque); }
+.barra-linha { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 8px 0; font-size: .9rem; }
+.barra-fundo { background: var(--cor-fundo); border-radius: 6px; height: 12px; overflow: hidden; }
+.barra { background: var(--cor-primaria); height: 100%; border-radius: 6px; }
+.item-pagamento { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 12px 14px; margin-bottom: 8px;
+                  display: flex; align-items: center; gap: 12px; cursor: pointer; border-left: 5px solid #1f7a4d; }
+.item-pagamento .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item-pagamento small { color: #6b7785; }
+.item-pagamento .valor { color: var(--cor-secundaria); white-space: nowrap; }
+.item-pagamento.pendente { border-left-color: var(--cor-destaque2); }
+.item-pagamento.atrasado { border-left-color: var(--cor-destaque); }
+.item-pagamento.atrasado small { color: var(--cor-destaque); }
+.item-pagamento.cancelado { opacity: .55; border-left-color: #c9d1da; }
+.chip-pago { font-size: .7rem; font-weight: 700; padding: 3px 7px; border-radius: 20px; background: #d9f2e4; color: #14543a; white-space: nowrap; }
+a.botao.largo { display: block; margin: 8px 0; }
+@media (max-width: 420px) { .barra-linha { grid-template-columns: 80px minmax(0, 1fr) auto; } }
