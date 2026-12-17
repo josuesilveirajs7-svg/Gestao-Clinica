@@ -3,6 +3,9 @@
 // (conexão com o banco, login, marca da clínica, avisos)
 // =====================================================================
 
+// Marca de quem desenvolveu o sistema (aparece no rodapé). Mude aqui se trocar o nome.
+const DESENVOLVEDOR = "JS Sistemas";
+
 // Modo demonstração: liga sozinho quando o config.js está vazio.
 // Os dados ficam só no navegador, para testar sem banco.
 const MODO_DEMO = !SUPABASE_URL || !SUPABASE_CHAVE;
@@ -388,6 +391,14 @@ function mostrarAviso(texto, tipo = "ok") {
   clearTimeout(caixa._tempo);
   caixa._tempo = setTimeout(() => caixa.classList.remove("visivel"), 3000);
 }
+
+// Preenche os rodapés: <div data-rodape></div>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-rodape]").forEach((el) => {
+    el.className = "rodape-dev";
+    el.innerHTML = `Desenvolvido por <strong>${DESENVOLVEDOR}</strong>`;
+  });
+});
 
 // Registra o service worker (deixa o app instalável no celular)
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

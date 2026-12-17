@@ -279,3 +279,7 @@ button.link { background: none; color: var(--cor-primaria); padding: 0 4px; text
 .opcao.marcada { background: var(--cor-primaria); color: var(--sobre-primaria); border-color: transparent; }
 .escala { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
 .escala .opcao { padding: 9px 0; text-align: center; }
+
+/* ---------- Rodapé do desenvolvedor ---------- */
+.rodape-dev { text-align: center; font-size: .78rem; color: #8a96a3; margin: 28px 0 8px; letter-spacing: .02em; }
+.rodape-dev strong { color: var(--cor-secundaria); font-weight: 600; }
