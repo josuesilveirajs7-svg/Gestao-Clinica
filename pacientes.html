@@ -103,13 +103,13 @@
   </div>
 
   <script>
-    let pacientes = [];
+    let pacientes = [], usuario;
     let editando = null;
     const CAMPOS = [...document.querySelectorAll("#form-paciente [data-campo]")].map((el) => el.dataset.campo);
 
     // ---------- Início ----------
     async function iniciar() {
-      const usuario = await exigirLogin();
+      usuario = await exigirLogin();
       if (!usuario) return;
       aplicarMarca(await carregarClinica());
       await recarregar();
@@ -236,8 +236,9 @@
           ${tel ? `<a class="botao" href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
           ${endereco ? `<a class="botao secundario-link" href="${linkMapa}" target="_blank" rel="noopener">Abrir no mapa</a>` : ""}
         </div>
+        ${PERFIS_CLINICOS.includes(usuario.perfil) ? `<a class="botao botao-ficha" href="ficha.html?paciente=${p.id}">Ficha clínica</a>` : ""}
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
-        <p class="dica">Em breve aqui: histórico de atendimentos, pacotes e ficha clínica.</p>
+        <p class="dica">Em breve aqui: histórico de atendimentos e pacotes.</p>
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>

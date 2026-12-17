@@ -211,6 +211,30 @@ const DEMO_DADOS = {
     { id: "a2", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "15:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "agendado" }
   ],
   bloqueios: [],
+  registros: [],
+  fotos: [],
+  modelos_ficha: [
+    { id: "m1", tipo: "anamnese", nome: "Anamnese – Fisioterapia", ordem: 1, ativo: true, campos: [
+      { id: "queixa", rotulo: "Queixa principal", tipo: "texto_longo" },
+      { id: "eva", rotulo: "Dor agora (0 a 10)", tipo: "escala" },
+      { id: "doencas", rotulo: "Doenças associadas", tipo: "multipla", opcoes: ["Hipertensão", "Diabetes", "Osteoporose", "Outra"] },
+      { id: "atividade", rotulo: "Atividade física", tipo: "escolha", opcoes: ["Sedentário", "Ativo", "Atleta"] },
+      { id: "medicamentos", rotulo: "Medicamentos em uso", tipo: "texto_longo" }] },
+    { id: "m2", tipo: "avaliacao", nome: "Avaliação – Corporal", ordem: 2, ativo: true, campos: [
+      { id: "peso", rotulo: "Peso", tipo: "numero", unidade: "kg" },
+      { id: "t1", rotulo: "Perimetria", tipo: "titulo" },
+      { id: "cintura", rotulo: "Cintura", tipo: "numero", unidade: "cm" },
+      { id: "edema", rotulo: "Edema / retenção", tipo: "sim_nao" }] },
+    { id: "m3", tipo: "plano", nome: "Plano de tratamento", ordem: 3, ativo: true, campos: [
+      { id: "objetivos", rotulo: "Objetivos", tipo: "texto_longo" },
+      { id: "sessoes", rotulo: "Número de sessões", tipo: "numero" },
+      { id: "reavaliacao", rotulo: "Reavaliar em", tipo: "data" }] },
+    { id: "m4", tipo: "evolucao", nome: "Evolução da sessão", ordem: 4, ativo: true, campos: [
+      { id: "eva_antes", rotulo: "Dor antes (0 a 10)", tipo: "escala" },
+      { id: "procedimento", rotulo: "Procedimento realizado", tipo: "texto_longo" },
+      { id: "resposta", rotulo: "Reação / resposta do paciente", tipo: "texto_longo" },
+      { id: "eva_depois", rotulo: "Dor depois (0 a 10)", tipo: "escala" }] }
+  ],
   categorias: [
     { id: "cat1", nome: "Fisioterapia", ordem: 1 },
     { id: "cat2", nome: "Estética corporal e bem-estar", ordem: 2 },
@@ -245,6 +269,46 @@ async function listar(tabela, periodo) {
   const { data, error } = await consulta;
   if (error) throw error;
   return data;
+}
+
+// Lista registros em que um campo tem um valor (ex.: registros do paciente X).
+async function listarPor(tabela, campo, valor) {
+  if (MODO_DEMO) return (await listar(tabela)).filter((r) => r[campo] === valor);
+  const { data, error } = await banco.from(tabela).select("*").eq(campo, valor);
+  if (error) throw error;
+  return data;
+}
+
+// Perfis que podem ver dados clínicos (ficha, evolução, fotos)
+const PERFIS_CLINICOS = ["dono", "profissional"];
+
+// Registra na auditoria quem viu ou fez o quê (falha aqui não trava a tela)
+async function registrarAuditoria(acao, paciente_id, registro_id = null) {
+  if (MODO_DEMO) return;
+  const u = await usuarioAtual();
+  const { error } = await banco.from("auditoria").insert({ clinica_id: u.clinica_id, acao, paciente_id, registro_id });
+  if (error) console.error("auditoria:", error);
+}
+
+// Envia foto para a pasta PRIVADA da clínica. Devolve o caminho guardado.
+async function enviarFoto(pacienteId, arquivo) {
+  if (MODO_DEMO) {
+    return await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(arquivo); });
+  }
+  const u = await usuarioAtual();
+  const ext = (arquivo.name.split(".").pop() || "jpg").toLowerCase();
+  const caminho = `${u.clinica_id}/${pacienteId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const { error } = await banco.storage.from("fotos").upload(caminho, arquivo);
+  if (error) throw error;
+  return caminho;
+}
+
+// Link temporário (1 hora) para ver uma foto privada
+async function linkFoto(caminho) {
+  if (MODO_DEMO || caminho.startsWith("data:")) return caminho;
+  const { data, error } = await banco.storage.from("fotos").createSignedUrl(caminho, 3600);
+  if (error) throw error;
+  return data.signedUrl;
 }
 
 // Apaga um registro (usado só onde apagar é permitido, ex.: bloqueios).

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Ficha clínica</title>
+  <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="javascript:history.back()" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Ficha clínica</div>
+  </header>
+
+  <main class="conteudo">
+    <div id="restrito" class="cartao oculto">
+      <h2>Acesso restrito</h2>
+      <p>A ficha clínica tem dados de saúde e só pode ser aberta pela dona da clínica e pelas profissionais.</p>
+      <a class="botao" href="index.html">Voltar ao início</a>
+    </div>
+
+    <div id="area-ficha" class="oculto">
+      <div class="cartao cabeca-ficha" id="cabeca"></div>
+      <div class="filtros" id="filtros"></div>
+      <div id="linha-tempo"></div>
+    </div>
+  </main>
+
+  <div class="barra-salvar oculto" id="barra">
+    <button type="button" onclick="abrirEscolha()">+ Novo registro</button>
+  </div>
+
+  <!-- Escolher modelo -->
+  <div class="janela oculto" id="janela-escolha"><div class="cartao janela-caixa" id="escolha"></div></div>
+  <!-- Ver registro -->
+  <div class="janela oculto" id="janela-ver"><div class="cartao janela-caixa" id="ver"></div></div>
+  <!-- Preencher registro -->
+  <div class="janela oculto" id="janela-form">
+    <form class="cartao janela-caixa" id="form-registro" autocomplete="off">
+      <h2 id="titulo-form"></h2>
+      <div id="aviso-correcao" class="alertas oculto">
+        <label for="f-motivo">Motivo da correção *</label>
+        <input id="f-motivo" maxlength="200" placeholder="Ex.: medida digitada errada">
+        <small>A versão anterior continua guardada no histórico.</small>
+      </div>
+      <label for="f-data">Data</label>
+      <input id="f-data" type="date" required>
+      <div id="campos"></div>
+      <h3 class="subtitulo-form">Fotos</h3>
+      <p class="dica">Só com autorização de imagem assinada pelo paciente.</p>
+      <input id="f-fotos" type="file" accept="image/*" multiple>
+      <div class="miniaturas" id="previa-fotos"></div>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const TIPOS = { anamnese: "Anamnese", avaliacao: "Avaliação", plano: "Plano", evolucao: "Evolução" };
+    const params = new URLSearchParams(location.search);
+    const pacienteId = params.get("paciente");
+    const agendamentoId = params.get("agendamento");
+
+    let usuario, clinica, paciente, modelos = [], registros = [], fotos = [];
+    let filtro = "todos";
+    let formAtual = null;        // { modelo, corrige } em preenchimento
+    let fotosNovas = [];         // arquivos escolhidos no formulário
+
+    // ---------- Início ----------
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      if (!PERFIS_CLINICOS.includes(usuario.perfil)) {
+        document.getElementById("restrito").classList.remove("oculto");
+        return;
+      }
+      try {
+        const [lp, lm] = await Promise.all([listarPor("pacientes", "id", pacienteId), listar("modelos_ficha")]);
+        paciente = lp[0];
+        modelos = lm.filter((m) => m.ativo !== false).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao abrir a ficha.", "erro"); return; }
+      if (!paciente) { mostrarAviso("Paciente não encontrado.", "erro"); return; }
+
+      document.getElementById("area-ficha").classList.remove("oculto");
+      document.getElementById("barra").classList.remove("oculto");
+      registrarAuditoria("ver_ficha", pacienteId);
+      await recarregar();
+
+      // Veio da agenda pedindo uma evolução nova
+      const novo = params.get("novo");
+      if (novo) {
+        const m = modelos.find((x) => x.tipo === novo);
+        if (m) abrirFormulario(m.id);
+      }
+    }
+
+    async function recarregar() {
+      try {
+        [registros, fotos] = await Promise.all([listarPor("registros", "paciente_id", pacienteId), listarPor("fotos", "paciente_id", pacienteId)]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar registros.", "erro"); return; }
+      desenharCabeca();
+      desenharFiltros();
+      desenharLinhaTempo();
+    }
+
+    // ---------- Versões: o "atual" é o que ninguém corrigiu ----------
+    function atuais() {
+      const corrigidos = new Set(registros.map((r) => r.corrige_id).filter(Boolean));
+      return registros.filter((r) => !corrigidos.has(r.id))
+        .sort((a, b) => (b.data + b.criado_em).localeCompare(a.data + a.criado_em));
+    }
+    // Do mais novo ao original
+    function cadeia(r) {
+      const lista = [r];
+      while (lista.at(-1).corrige_id) {
+        const anterior = registros.find((x) => x.id === lista.at(-1).corrige_id);
+        if (!anterior) break;
+        lista.push(anterior);
+      }
+      return lista;
+    }
+    const fotosDe = (r) => { const ids = cadeia(r).map((x) => x.id); return fotos.filter((f) => ids.includes(f.registro_id)); };
+    const dataBR = (iso) => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
+
+    // ---------- Cabeçalho do paciente ----------
+    function desenharCabeca() {
+      const lista = atuais();
+      const plano = lista.find((r) => r.tipo === "plano");
+      const sessoesPlano = Number(plano?.respostas?.sessoes) || 0;
+      const evolucoes = lista.filter((r) => r.tipo === "evolucao");
+      const desdePlano = plano ? evolucoes.filter((e) => e.data >= plano.data).length : 0;
+      const idade = paciente.data_nascimento ? Math.floor((paraData(dataISO()) - paraData(paciente.data_nascimento)) / 31557600000) + " anos" : "";
+
+      document.getElementById("cabeca").innerHTML = `
+        <div class="cabeca-resumo">
+          <span class="avatar grande">${escapar(iniciais(paciente.nome))}</span>
+          <div><h2>${escapar(paciente.nome)}</h2>
+            <small class="dica">${[idade, escapar(paciente.telefone)].filter(Boolean).join(" · ")}</small></div>
+        </div>
+        <div class="indicadores">
+          <div><strong>${evolucoes.length}</strong><small>sessões registradas</small></div>
+          ${sessoesPlano ? `<div><strong>${desdePlano} de ${sessoesPlano}</strong><small>sessões do plano</small></div>` : ""}
+          ${evolucoes[0] ? `<div><strong>${dataBR(evolucoes[0].data)}</strong><small>última evolução</small></div>` : ""}
+          ${plano?.respostas?.reavaliacao ? `<div><strong>${dataBR(plano.respostas.reavaliacao)}</strong><small>reavaliação</small></div>` : ""}
+        </div>`;
+    }
+
+    function desenharFiltros() {
+      const opcoes = { todos: "Tudo", ...TIPOS };
+      document.getElementById("filtros").innerHTML = Object.entries(opcoes).map(([k, v]) =>
+        `<button type="button" class="filtro ${k === filtro ? "ativo" : ""}" onclick="filtro='${k}';desenharFiltros();desenharLinhaTempo()">${v}</button>`).join("");
+    }
+
+    // ---------- Linha do tempo ----------
+    function valorTexto(campo, v) {
+      if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "";
+      if (Array.isArray(v)) return v.join(", ");
+      if (campo.tipo === "sim_nao") return v ? "Sim" : "Não";
+      if (campo.tipo === "data") return dataBR(v);
+      if (campo.tipo === "escala") return v + "/10";
+      return String(v) + (campo.unidade ? " " + campo.unidade : "");
+    }
+
+    function desenharLinhaTempo() {
+      const lista = atuais().filter((r) => filtro === "todos" || r.tipo === filtro);
+      document.getElementById("linha-tempo").innerHTML = lista.length ? lista.map((r) => {
+        const resumo = (r.campos || []).filter((c) => c.tipo !== "titulo")
+          .map((c) => [c.rotulo, valorTexto(c, r.respostas?.[c.id])]).filter(([, v]) => v).slice(0, 2);
+        const nFotos = fotosDe(r).length;
+        return `
+          <div class="item-registro tipo-${r.tipo}" onclick="verRegistro('${r.id}')">
+            <div class="topo-registro">
+              <span class="etiqueta-tipo">${TIPOS[r.tipo]}</span>
+              <small>${dataBR(r.data)}${r.autor_nome ? " · " + escapar(r.autor_nome) : ""}</small>
+            </div>
+            <strong>${escapar(r.modelo_nome || TIPOS[r.tipo])}</strong>
+            ${resumo.map(([k, v]) => `<p class="linha-resumo"><em>${escapar(k)}:</em> ${escapar(v)}</p>`).join("")}
+            <small class="dica">${r.corrige_id ? "✎ corrigido" : ""}${nFotos ? (r.corrige_id ? " · " : "") + "📷 " + nFotos + " foto(s)" : ""}</small>
+          </div>`;
+      }).join("") : `<p class="vazio">Nenhum registro ${filtro === "todos" ? "ainda" : "deste tipo"}. Toque em "+ Novo registro".</p>`;
+    }
+
+    // ---------- Ver um registro ----------
+    async function verRegistro(id) {
+      const r = registros.find((x) => x.id === id);
+      const versoes = cadeia(r);
+      const lista = fotosDe(r);
+      document.getElementById("ver").innerHTML = `
+        <span class="etiqueta-tipo">${TIPOS[r.tipo]}</span>
+        <h2>${escapar(r.modelo_nome || TIPOS[r.tipo])}</h2>
+        <p class="dica">${dataBR(r.data)}${r.autor_nome ? " · por " + escapar(r.autor_nome) : ""}</p>
+        <dl class="dados">${(r.campos || []).map((c) => c.tipo === "titulo"
+          ? `<dt class="titulo-secao">${escapar(c.rotulo)}</dt><dd></dd>`
+          : `<dt>${escapar(c.rotulo)}</dt><dd>${escapar(valorTexto(c, r.respostas?.[c.id])) || '<span class="dica">—</span>'}</dd>`).join("")}</dl>
+        ${lista.length ? `<h3 class="subtitulo-form">Fotos</h3><div class="miniaturas" id="fotos-ver">${lista.map(() => '<span class="carregando-foto"></span>').join("")}</div>` : ""}
+        ${versoes.length > 1 ? `<h3 class="subtitulo-form">Histórico de correções</h3><ul class="historico">
+          ${versoes.map((v, i) => `<li>${i === 0 ? "<strong>Atual</strong>" : "Versão anterior"} · ${new Date(v.criado_em).toLocaleString("pt-BR")}
+            ${v.autor_nome ? " · " + escapar(v.autor_nome) : ""}${v.motivo_correcao ? `<br><small>Motivo: ${escapar(v.motivo_correcao)}</small>` : ""}
+            ${i > 0 ? ` <button type="button" class="link" onclick="verVersao('${v.id}')">ver</button>` : ""}</li>`).join("")}</ul>` : ""}
+        <div class="botoes-janela"><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          ${r.id === atuais().find((x) => x.id === r.id)?.id ? `<button type="button" onclick="abrirFormulario(null,'${r.id}')">Corrigir</button>` : ""}
+        </div>`;
+      document.getElementById("janela-ver").classList.remove("oculto");
+
+      // Fotos privadas: busca links temporários
+      if (lista.length) {
+        const links = await Promise.all(lista.map((f) => linkFoto(f.caminho).catch(() => "")));
+        document.getElementById("fotos-ver").innerHTML = links.map((l) => l
+          ? `<a href="${l}" target="_blank" rel="noopener"><img src="${l}" alt="Foto do registro"></a>` : "").join("");
+      }
+    }
+
+    // Abre uma versão antiga só para leitura
+    function verVersao(id) {
+      const antiga = registros.find((x) => x.id === id);
+      document.getElementById("ver").innerHTML = `
+        <span class="etiqueta-tipo">Versão anterior</span>
+        <h2>${escapar(antiga.modelo_nome)}</h2>
+        <p class="dica">${new Date(antiga.criado_em).toLocaleString("pt-BR")}</p>
+        <dl class="dados">${(antiga.campos || []).filter((c) => c.tipo !== "titulo").map((c) =>
+          `<dt>${escapar(c.rotulo)}</dt><dd>${escapar(valorTexto(c, antiga.respostas?.[c.id])) || "—"}</dd>`).join("")}</dl>
+        <div class="botoes-janela"><span style="flex:1"></span><button type="button" onclick="fecharJanelas()">Fechar</button></div>`;
+    }
+
+    // ---------- Escolher modelo ----------
+    function abrirEscolha() {
+      document.getElementById("escolha").innerHTML = `<h2>Novo registro</h2>` +
+        Object.entries(TIPOS).map(([tipo, nome]) => {
+          const doTipo = modelos.filter((m) => m.tipo === tipo);
+          return doTipo.length ? `<h3 class="titulo-grupo">${nome}</h3>` + doTipo.map((m) =>
+            `<button type="button" class="opcao-modelo" onclick="abrirFormulario('${m.id}')">${escapar(m.nome)}<span>›</span></button>`).join("") : "";
+        }).join("") +
+        `<div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button></div>`;
+      document.getElementById("janela-escolha").classList.remove("oculto");
+    }
+
+    // ---------- Formulário dinâmico ----------
+    function campoHtml(c, v) {
+      const id = "c-" + c.id;
+      switch (c.tipo) {
+        case "titulo": return `<h3 class="subtitulo-form">${escapar(c.rotulo)}</h3>`;
+        case "texto": return `<label for="${id}">${escapar(c.rotulo)}</label><input id="${id}" data-c="${c.id}" value="${escapar(v ?? "")}">`;
+        case "texto_longo": return `<label for="${id}">${escapar(c.rotulo)}</label><textarea id="${id}" data-c="${c.id}" rows="3">${escapar(v ?? "")}</textarea>`;
+        case "data": return `<label for="${id}">${escapar(c.rotulo)}</label><input id="${id}" type="date" data-c="${c.id}" value="${escapar(v ?? "")}">`;
+        case "numero": return `<label for="${id}">${escapar(c.rotulo)}${c.unidade ? " (" + escapar(c.unidade) + ")" : ""}</label>
+          <input id="${id}" type="number" inputmode="decimal" step="any" data-c="${c.id}" data-numero value="${v ?? ""}">`;
+        case "escala": return `<label>${escapar(c.rotulo)}</label><div class="escala" data-c="${c.id}" data-unico>
+          ${Array.from({ length: 11 }, (_, n) => `<button type="button" class="opcao ${v === n ? "marcada" : ""}" data-valor="${n}">${n}</button>`).join("")}</div>`;
+        case "sim_nao": return `<label>${escapar(c.rotulo)}</label><div class="opcoes" data-c="${c.id}" data-unico data-simnao>
+          <button type="button" class="opcao ${v === true ? "marcada" : ""}" data-valor="sim">Sim</button>
+          <button type="button" class="opcao ${v === false ? "marcada" : ""}" data-valor="nao">Não</button></div>`;
+        case "escolha": return `<label>${escapar(c.rotulo)}</label><div class="opcoes" data-c="${c.id}" data-unico>
+          ${(c.opcoes || []).map((o) => `<button type="button" class="opcao ${v === o ? "marcada" : ""}" data-valor="${escapar(o)}">${escapar(o)}</button>`).join("")}</div>`;
+        case "multipla": return `<label>${escapar(c.rotulo)}</label><div class="opcoes" data-c="${c.id}">
+          ${(c.opcoes || []).map((o) => `<button type="button" class="opcao ${(v || []).includes(o) ? "marcada" : ""}" data-valor="${escapar(o)}">${escapar(o)}</button>`).join("")}</div>`;
+        default: return "";
+      }
+    }
+
+    // Tocar numa opção: marca/desmarca (única ou múltipla)
+    document.getElementById("campos").addEventListener("click", (e) => {
+      const botao = e.target.closest(".opcao");
+      if (!botao) return;
+      const grupo = botao.parentElement;
+      if (grupo.hasAttribute("data-unico")) {
+        const jaMarcada = botao.classList.contains("marcada");
+        grupo.querySelectorAll(".opcao").forEach((b) => b.classList.remove("marcada"));
+        if (!jaMarcada) botao.classList.add("marcada");
+      } else botao.classList.toggle("marcada");
+    });
+
+    function lerRespostas() {
+      const r = {};
+      document.querySelectorAll("#campos [data-c]").forEach((el) => {
+        const id = el.dataset.c;
+        if (el.matches("input, textarea")) {
+          const v = el.value.trim();
+          if (v !== "") r[id] = el.hasAttribute("data-numero") ? Number(v) : v;
+        } else {
+          const marcadas = [...el.querySelectorAll(".opcao.marcada")].map((b) => b.dataset.valor);
+          if (el.classList.contains("escala")) { if (marcadas.length) r[id] = Number(marcadas[0]); }
+          else if (el.hasAttribute("data-simnao")) { if (marcadas.length) r[id] = marcadas[0] === "sim"; }
+          else if (el.hasAttribute("data-unico")) { if (marcadas.length) r[id] = marcadas[0]; }
+          else if (marcadas.length) r[id] = marcadas;
+        }
+      });
+      return r;
+    }
+
+    // modeloId para registro novo; corrigeId para corrigir um existente
+    function abrirFormulario(modeloId, corrigeId) {
+      fecharJanelas();
+      const base = corrigeId ? registros.find((x) => x.id === corrigeId) : null;
+      const modelo = base ? { id: base.modelo_id, nome: base.modelo_nome, tipo: base.tipo, campos: base.campos }
+                          : modelos.find((m) => m.id === modeloId);
+      formAtual = { modelo, corrige: base };
+      fotosNovas = [];
+      document.getElementById("previa-fotos").innerHTML = "";
+      document.getElementById("f-fotos").value = "";
+      document.getElementById("titulo-form").textContent = (base ? "Corrigir: " : "") + modelo.nome;
+      document.getElementById("aviso-correcao").classList.toggle("oculto", !base);
+      document.getElementById("f-motivo").value = "";
+      document.getElementById("f-data").value = base ? base.data : (params.get("data") || dataISO());
+      document.getElementById("campos").innerHTML = (modelo.campos || []).map((c) => campoHtml(c, base?.respostas?.[c.id])).join("");
+      document.getElementById("janela-form").classList.remove("oculto");
+    }
+
+    document.getElementById("f-fotos").addEventListener("change", (e) => {
+      fotosNovas = [...e.target.files].filter((f) => f.size <= 8 * 1024 * 1024);
+      if (fotosNovas.length < e.target.files.length) mostrarAviso("Fotos acima de 8 MB foram ignoradas.", "erro");
+      document.getElementById("previa-fotos").innerHTML = fotosNovas.map((f) => `<img src="${URL.createObjectURL(f)}" alt="Prévia">`).join("");
+    });
+
+    document.getElementById("form-registro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { modelo, corrige } = formAtual;
+      const motivo = document.getElementById("f-motivo").value.trim();
+      if (corrige && !motivo) { mostrarAviso("Informe o motivo da correção.", "erro"); return; }
+      const respostas = lerRespostas();
+      if (!Object.keys(respostas).length && !fotosNovas.length) { mostrarAviso("Preencha pelo menos um campo.", "erro"); return; }
+
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      try {
+        const salvo = await gravar("registros", {
+          paciente_id: pacienteId,
+          tipo: modelo.tipo,
+          modelo_id: modelo.id || null,
+          modelo_nome: modelo.nome,
+          campos: modelo.campos,
+          respostas,
+          data: document.getElementById("f-data").value,
+          agendamento_id: corrige ? corrige.agendamento_id : (agendamentoId || null),
+          autor_nome: usuario.nome,
+          corrige_id: corrige ? corrige.id : null,
+          motivo_correcao: corrige ? motivo : null,
+          criado_em: MODO_DEMO ? new Date().toISOString() : undefined
+        });
+        registrarAuditoria(corrige ? "corrigir_registro" : "criar_registro", pacienteId, salvo.id);
+
+        for (const arquivo of fotosNovas) {
+          const caminho = await enviarFoto(pacienteId, arquivo);
+          await gravar("fotos", { paciente_id: pacienteId, registro_id: salvo.id, caminho });
+        }
+        if (fotosNovas.length) registrarAuditoria("enviar_foto", pacienteId, salvo.id);
+
+        // Evolução feita a partir da agenda: marca o atendimento como "atendido"
+        if (!corrige && modelo.tipo === "evolucao" && agendamentoId) {
+          await gravar("agendamentos", { id: agendamentoId, status: "atendido" });
+        }
+        fecharJanelas();
+        mostrarAviso(corrige ? "Correção salva. A versão anterior ficou no histórico." : "Registro salvo!");
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+      botao.disabled = false;
+    });
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>

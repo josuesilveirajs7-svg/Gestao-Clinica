@@ -6,6 +6,7 @@
 | `index.html` | Login e tela inicial (menu) |
 | `configuracoes.html` | Nome, logo, cores, fontes, tipos de atendimento e contatos, com prévia ao vivo |
 | `agenda.html` | Agenda por dia e semana: status, conflitos, lembrete por WhatsApp, bloqueios |
+| `ficha.html` | Ficha clínica: anamnese, avaliação, plano e evolução por modelos; fotos privadas; correção com histórico |
 | `pacientes.html` | Cadastro de pacientes: busca, resumo com WhatsApp e mapa, CEP automático |
 | `servicos.html` | Serviços por categoria: duração, preço por modalidade, ativar/desativar |
 | `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
@@ -15,6 +16,7 @@
 | `servicos.sql` | Parte 2: categorias e serviços (rodar depois do banco.sql) |
 | `pacientes.sql` | Parte 3: pacientes |
 | `agenda.sql` | Parte 4: horários, agendamentos e bloqueios |
+| `ficha.sql` | Parte 5: modelos de ficha, registros, fotos privadas, auditoria |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 

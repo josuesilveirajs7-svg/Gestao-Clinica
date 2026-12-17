@@ -245,3 +245,37 @@ input[type=search] { margin-top: 4px; }
 .botoes-status button.status-cancelado { background: #e6eaef; color: #56616d; }
 .alertas { background: #fff4e5; border: 1px solid var(--cor-destaque2); border-radius: 10px; padding: 10px 12px; margin-top: 14px; font-size: .9rem; }
 .alertas ul { margin: 6px 0; padding-left: 18px; }
+
+/* ---------- Ficha clínica ---------- */
+.botao-ficha { display: block; width: 100%; margin: 4px 0 10px; background: var(--cor-secundaria); color: var(--sobre-secundaria); }
+.link-ficha { display: block; text-align: center; margin-bottom: 8px; font-size: .9rem; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.indicadores div { background: var(--cor-fundo); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+.indicadores strong { font-family: var(--fonte-titulo); color: var(--cor-secundaria); font-size: 1.15rem; }
+.indicadores small { color: #6b7785; font-size: .78rem; }
+.item-registro { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 14px 16px; margin-bottom: 10px;
+                 cursor: pointer; border-left: 5px solid var(--cor-primaria); }
+.item-registro.tipo-anamnese { border-left-color: var(--cor-secundaria); }
+.item-registro.tipo-avaliacao { border-left-color: var(--cor-destaque2); }
+.item-registro.tipo-plano { border-left-color: var(--cor-destaque); }
+.topo-registro { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.topo-registro small { color: #6b7785; }
+.etiqueta-tipo { display: inline-block; font-size: .7rem; font-weight: 700; padding: 2px 9px; border-radius: 20px;
+                 background: var(--cor-clara); color: var(--cor-secundaria); }
+.linha-resumo { margin: 4px 0 0; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+                -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.linha-resumo em { font-style: normal; color: #6b7785; }
+.dados .titulo-secao { grid-column: 1 / -1; font-family: var(--fonte-titulo); color: var(--cor-secundaria); font-size: 1rem; margin-top: 8px; }
+.dados .titulo-secao + dd { display: none; }
+.miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.miniaturas img, .carregando-foto { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: #e6eaef; display: block; }
+.historico { padding-left: 18px; font-size: .9rem; }
+.historico li { margin-bottom: 8px; }
+button.link { background: none; color: var(--cor-primaria); padding: 0 4px; text-decoration: underline; font-size: .9rem; }
+.opcao-modelo { width: 100%; display: flex; justify-content: space-between; background: #fff; color: var(--cor-texto);
+                border: 1px solid #d5dbe3; margin-bottom: 8px; font-weight: 500; text-align: left; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.opcao { background: #fff; color: var(--cor-texto); border: 1px solid #d5dbe3; padding: 8px 12px; font-size: .9rem; font-weight: 500; }
+.opcao.marcada { background: var(--cor-primaria); color: var(--sobre-primaria); border-color: transparent; }
+.escala { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+.escala .opcao { padding: 9px 0; text-align: center; }
