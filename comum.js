@@ -57,6 +57,9 @@ const MARCA_JP = {
   fonte_titulo: "Poppins", fonte_texto: "Inter"
 };
 
+// Versão dos termos de uso (termos-uso.html). Mudou o texto? Mude aqui e a dona aceita de novo.
+const TERMOS_VERSAO = "1.0 de 17/12/2026";
+
 // Fontes que podem ser escolhidas nas configurações
 const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond", "Lora",
                 "Montserrat", "Poppins", "Nunito", "Raleway", "Inter", "Quicksand"];
@@ -600,7 +603,7 @@ function mostrarAviso(texto, tipo = "ok") {
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-rodape]").forEach((el) => {
     el.className = "rodape-dev";
-    el.innerHTML = `Desenvolvido por <strong>${DESENVOLVEDOR}</strong>`;
+    el.innerHTML = `Desenvolvido por <strong>${DESENVOLVEDOR}</strong> · <a href="termos-uso.html">Termos de uso e privacidade</a>`;
   });
 });
 

@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=28">
+  <link rel="stylesheet" href="estilo.css?v=29">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=28"></script>
-  <script src="comum.js?v=28"></script>
+  <script src="config.js?v=29"></script>
+  <script src="comum.js?v=29"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -60,6 +60,19 @@
     </main>
   </section>
 
+  <!-- ===== Aceite dos termos (dona, no primeiro acesso e a cada nova versão) ===== -->
+  <div class="janela oculto" id="janela-termos">
+    <div class="cartao janela-caixa">
+      <h2>Termos de uso</h2>
+      <p>Para continuar usando o sistema, leia e aceite os termos de uso e a política de privacidade da JP Sistemas (versão <span class="versao-termos"></span>).</p>
+      <p><a href="termos-uso.html" target="_blank">Ler os termos de uso e a política de privacidade ›</a></p>
+      <label class="interruptor"><input type="checkbox" id="li-termos"> Li e aceito os termos de uso e a política de privacidade</label>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="sair()">Sair</button>
+        <button type="button" id="botao-aceitar" onclick="aceitarTermos()">Aceitar e continuar</button></div>
+    </div>
+  </div>
+
   <script>
     // Ao abrir: mostra a marca do último acesso e decide entre login e início.
     async function iniciar() {
@@ -78,9 +91,25 @@
       const hojeTexto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
       document.getElementById("hoje-extenso").textContent = hojeTexto[0].toUpperCase() + hojeTexto.slice(1);
       if (moduloAtivo(clinica, "agenda")) resumoDoDia();
+      if (usuario.perfil === "dono" && clinica.termos_versao !== TERMOS_VERSAO && !MODO_DEMO) {
+        document.querySelectorAll(".versao-termos").forEach((el) => (el.textContent = TERMOS_VERSAO));
+        document.getElementById("janela-termos").classList.remove("oculto");
+      }
       document.getElementById("tela-inicio").classList.remove("oculto");
       if (moduloAtivo(clinica, "pacotes")) avisarPacotes(clinica);
       if (moduloAtivo(clinica, "online")) avisarPedidos();
+    }
+
+    // Registra o aceite dos termos (data, versão e quem aceitou ficam no banco)
+    async function aceitarTermos() {
+      if (!document.getElementById("li-termos").checked) { mostrarAviso("Marque que leu e aceita os termos.", "erro"); return; }
+      const botao = document.getElementById("botao-aceitar");
+      botao.disabled = true;
+      const { data, error } = await banco.rpc("aceitar_termos", { p_versao: TERMOS_VERSAO });
+      botao.disabled = false;
+      if (error || !data) { console.error(error); mostrarAviso("Não foi possível registrar. Tente de novo.", "erro"); return; }
+      document.getElementById("janela-termos").classList.add("oculto");
+      mostrarAviso("Termos aceitos. Obrigado!");
     }
 
     // Resumo do dia e lista dos atendimentos de hoje

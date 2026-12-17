@@ -15,6 +15,8 @@
 | `termos.html` | Termos do paciente: assinatura com o dedo, revogação da imagem, modelos de termo |
 | `termo.html` | Termo assinado para imprimir ou salvar em PDF |
 | `admin.html` | Painel do administrador: empresas clientes, tipo de negócio, módulos, pausar, entrar para suporte |
+| `termos-uso.html` | Termos de uso e política de privacidade (página pública). Mudou o texto? Troque `TERMOS_VERSAO` no comum.js e a dona aceita de novo |
+| `aceite.sql` | Guarda a versão, a data e quem aceitou os termos |
 | `negocio.sql` | Tipo de negócio, palavras das telas e modelos prontos para salão |
 | `equipe.html` | Equipe da clínica: perfis, ativar/desativar, convites |
 | `cadastro.html` | Página em que o convidado cria a própria senha |
