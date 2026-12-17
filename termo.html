@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Termo assinado</title>
   <meta name="claude:search" content="Termo assinado pelo paciente para imprimir ou salvar em PDF, com a marca da clínica, o texto do termo, a opção escolhida e a imagem da assinatura.">
-  <link rel="stylesheet" href="estilo.css?v=15">
+  <link rel="stylesheet" href="estilo.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=15"></script>
-  <script src="comum.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="comum.js?v=16"></script>
   <style>
     .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
     .barra-recibo .botao, .barra-recibo button { flex: 1; }
@@ -43,7 +43,7 @@
     async function iniciar() {
       const usuario = await exigirLogin();
       if (!usuario) return;
-      if (!PERFIS_CLINICOS.includes(usuario.perfil)) { location.href = "index.html"; return; }
+      if (!PERFIS_CLINICOS.includes(usuario.perfil) && !PERFIS_FINANCEIRO.includes(usuario.perfil)) { location.href = "index.html"; return; }
       const clinica = await carregarClinica();
       aplicarMarca(clinica);
       let t;
@@ -61,8 +61,13 @@
         <div class="assinatura-final">
           <img src="${t.assinatura}" alt="Assinatura">
           <div class="linha"></div>
-          <strong>${escapar(t.assinante_nome)}</strong><small>${escapar(t.assinante_relacao)}</small>
+          <strong>${escapar(t.assinante_nome)}</strong><small>${t.tipo === "contrato" ? "Contratante" : escapar(t.assinante_relacao)}</small>
         </div>
+        ${t.assinatura_profissional ? `<div class="assinatura-final">
+          <img src="${t.assinatura_profissional}" alt="Assinatura da profissional">
+          <div class="linha"></div>
+          <strong>${escapar(clinica.responsavel || t.profissional_nome || "")}</strong><small>Contratada${clinica.registro ? " · " + escapar(clinica.registro) : ""}</small>
+        </div>` : ""}
         <p class="selo">Assinado eletronicamente na tela em ${quando}, na presença de ${escapar(t.profissional_nome || clinica.responsavel || "")}.
           Registro nº ${escapar(t.id)}.</p>`;
       aplicarMarca(clinica);

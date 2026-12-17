@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=15">
+  <link rel="stylesheet" href="estilo.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=15"></script>
-  <script src="comum.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="comum.js?v=16"></script>
 </head>
 <body>
   <header class="topo">
@@ -116,6 +116,7 @@
     const params = new URLSearchParams(location.search);
     let usuario, clinica, pacientes = [], servicos = [], catalogo = [], vendidos = [];
     let filtro = "ativos", editandoCat = null, situacaoVenda = "pago";
+    let contratos = [];   // contratos assinados ligados aos pacotes
     const FILTROS = { ativos: "Ativos", acabando: "Acabando", vencido: "Vencidos", concluido: "Concluídos", cancelado: "Cancelados" };
 
     async function iniciar() {
@@ -145,6 +146,7 @@
         [catalogo, vendidos] = await Promise.all([listar("pacotes"), carregarPacotesComUso(null, clinica.falta_desconta)]);
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar pacotes.", "erro"); return; }
       catalogo.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      try { contratos = await listarEm("termos_assinados", "pacote_paciente_id", vendidos.map((v) => v.id)); } catch (e) { contratos = []; }
       desenharVendidos();
       desenharCatalogo();
     }
@@ -191,6 +193,7 @@
           <div class="progresso" title="${v.usadas} usadas, ${v.agendadas} agendadas">
             <div class="usado" style="width:${pctUsado}%"></div><div class="agendado" style="width:${Math.min(pctAgendado, 100 - pctUsado)}%"></div>
           </div>
+          ${contratos.some((c) => c.pacote_paciente_id === v.id) ? "" : (v.situacao !== "cancelado" ? '<small class="sem-contrato">Sem contrato assinado</small>' : "")}
           <small><strong>${v.usadas} de ${v.sessoes_total}</strong> usadas · ${v.agendadas} agendada(s) · ${v.restantes} restante(s)${v.validade ? " · até " + dataBR(v.validade) : ""}</small>
         </div>`;
     }
@@ -221,6 +224,11 @@
           ${v.preco != null ? `<dt>Valor</dt><dd>${dinheiro(v.preco)}</dd>` : ""}
           ${v.observacoes ? `<dt>Observações</dt><dd>${escapar(v.observacoes)}</dd>` : ""}
         </dl>
+        ${(() => {
+          const ct = contratos.find((c) => c.pacote_paciente_id === v.id);
+          if (ct) return `<a class="link-ficha" href="termo.html?id=${ct.id}">✓ Contrato assinado · imprimir</a>`;
+          return vende && v.situacao !== "cancelado" ? `<a class="botao largo secundario-link" href="termos.html?paciente=${v.paciente_id}&pacote=${v.id}&novo=contrato">Assinar contrato</a>` : "";
+        })()}
         <h3 class="subtitulo-form">Sessões</h3>
         ${sessoes.length ? `<ol class="historico">${sessoes.map((a) => `<li>${dataBR(a.data)} às ${a.hora.slice(0, 5)} · ${nomesStatus[a.status]}</li>`).join("")}</ol>`
           : `<p class="dica">Nenhuma sessão agendada ainda. Na Agenda, ao marcar este paciente, escolha o pacote.</p>`}
@@ -346,7 +354,7 @@
           pagamentoId = pg.id;
         }
         // 2) O pacote do paciente
-        await gravar("pacotes_paciente", {
+        const vendido = await gravar("pacotes_paciente", {
           paciente_id: p.id, pacote_id: document.getElementById("v-modelo").value || null, nome,
           servico_id: document.getElementById("v-servico").value || null,
           sessoes_total: Number(document.getElementById("v-sessoes").value), preco,
@@ -357,6 +365,13 @@
         mostrarAviso("Pacote vendido!");
         filtro = "ativos";
         await recarregar();
+        // Oferece assinar o contrato na hora
+        document.getElementById("detalhe").innerHTML = `
+          <div class="pronto"><div class="icone-pronto">✓</div><h2>Pacote vendido!</h2>
+          <p>Quer colher a assinatura do contrato agora?</p>
+          <a class="botao largo" href="termos.html?paciente=${p.id}&pacote=${vendido.id}&novo=contrato">Assinar contrato</a>
+          <button type="button" class="secundario largo" onclick="fecharJanelas()">Depois</button></div>`;
+        document.getElementById("janela-detalhe").classList.remove("oculto");
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao vender. Tente de novo.", "erro"); }
       botao.disabled = false;
     });

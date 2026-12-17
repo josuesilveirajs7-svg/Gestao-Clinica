@@ -28,6 +28,7 @@
 | `pacotes.sql` | Parte 7: pacotes e sessões |
 | `online.sql` | Parte 8: agendamento online (funções públicas seguras) |
 | `termos.sql` | Parte 9: termos assinados e modelos de termo |
+| `contrato.sql` | Parte 10: contrato de pacote (tipo contrato, assinatura das duas partes) |
 | `usuarios.sql` | Liga os logins à clínica piloto |
 | `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
 
@@ -50,7 +51,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=16`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=17`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Termos do paciente em um sistema para clínicas: termo de consentimento e autorização de uso de imagem assinados com o dedo na tela, lista de termos assinados, revogação e edição dos modelos de termo.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=15">
+  <link rel="stylesheet" href="estilo.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=15"></script>
-  <script src="comum.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="comum.js?v=16"></script>
 </head>
 <body>
   <header class="topo">
@@ -56,12 +56,20 @@
           <select id="a-relacao"><option>Paciente</option><option>Responsável legal</option></select></div>
       </div>
       <label class="interruptor"><input type="checkbox" id="a-li" required> Li e concordo com o termo acima</label>
-      <label>Assinatura (com o dedo)</label>
+      <label id="rotulo-assinatura">Assinatura (com o dedo)</label>
       <div class="quadro-assinatura">
         <canvas id="assinatura"></canvas>
         <span class="linha-assinatura">Assine aqui</span>
       </div>
-      <button type="button" class="link" onclick="limparAssinatura()">Limpar assinatura</button>
+      <button type="button" class="link" onclick="prepararQuadro('assinatura')">Limpar assinatura</button>
+      <div id="bloco-prof" class="oculto">
+        <label>Assinatura da contratada (profissional)</label>
+        <div class="quadro-assinatura">
+          <canvas id="assinatura-prof"></canvas>
+          <span class="linha-assinatura">Profissional assina aqui</span>
+        </div>
+        <button type="button" class="link" onclick="prepararQuadro('assinatura-prof')">Limpar assinatura</button>
+      </div>
       <div class="botoes-janela"><span style="flex:1"></span>
         <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
         <button type="submit" id="botao-assinar">Assinar</button>
@@ -75,31 +83,63 @@
   <script>
     const params = new URLSearchParams(location.search);
     const pacienteId = params.get("paciente");
-    const TIPOS_TERMO = { consentimento: "Consentimento", imagem: "Uso de imagem", outro: "Outro" };
+    const TIPOS_TERMO = { consentimento: "Consentimento", imagem: "Uso de imagem", contrato: "Contrato", outro: "Outro" };
+    const pacoteId = params.get("pacote");
     const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
     let usuario, clinica, paciente, modelos = [], termos = [];
-    let modeloAtual = null, opcaoImagem = null, assinou = false;
+    let modeloAtual = null, opcaoImagem = null;
+    let pacote = null, extrasPacote = {};   // dados do pacote para o contrato
+    let soContratos = false;                // recepção: vê e coleta só contratos
+    const assinou = {};
 
     async function iniciar() {
       usuario = await exigirLogin();
       if (!usuario) return;
       clinica = await carregarClinica();
       aplicarMarca(clinica);
-      if (!PERFIS_CLINICOS.includes(usuario.perfil)) { document.getElementById("restrito").classList.remove("oculto"); return; }
+      soContratos = !PERFIS_CLINICOS.includes(usuario.perfil);
+      if (soContratos && !PERFIS_FINANCEIRO.includes(usuario.perfil)) { document.getElementById("restrito").classList.remove("oculto"); return; }
       try {
         [[paciente], modelos] = await Promise.all([listarPor("pacientes", "id", pacienteId), listar("modelos_termo")]);
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao abrir os termos.", "erro"); return; }
       if (!paciente) { mostrarAviso("Paciente não encontrado.", "erro"); return; }
       modelos.sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+      if (soContratos) modelos = modelos.filter((m) => m.tipo === "contrato");
+      if (pacoteId) await carregarPacote();
       if (usuario.perfil === "dono") document.getElementById("botao-modelos").classList.remove("oculto");
       document.getElementById("area").classList.remove("oculto");
       document.getElementById("barra").classList.remove("oculto");
       await recarregar();
-      if (params.get("novo") === "imagem") { const m = modelos.find((x) => x.tipo === "imagem" && x.ativo !== false); if (m) abrirAssinatura(m.id); }
+      const novo = params.get("novo");
+      if (novo) {
+        const m = modelos.find((x) => x.tipo === novo && x.ativo !== false);
+        if (m) abrirAssinatura(m.id); else if (novo === "contrato") mostrarAviso("Nenhum modelo de contrato ativo. A dona pode criar em Editar modelos.", "erro");
+      }
+    }
+
+    // Dados do pacote vendido que entram no contrato
+    async function carregarPacote() {
+      try {
+        [pacote] = await listarPor("pacotes_paciente", "id", pacoteId);
+        if (!pacote) return;
+        const [s] = pacote.servico_id ? await listarPor("servicos", "id", pacote.servico_id) : [];
+        let pg = null;
+        if (pacote.pagamento_id) { try { [pg] = await listarPor("pagamentos", "id", pacote.pagamento_id); } catch { /* sem acesso ao financeiro */ } }
+        const local = (s?.modalidades?.length ? s.modalidades : clinica.modalidades || ["domicilio"]);
+        extrasPacote = {
+          pacote: pacote.nome, sessoes: String(pacote.sessoes_total), servico: s?.nome || "atendimento",
+          local: local.includes("domicilio") && local.length === 1 ? "no endereço do(a) CONTRATANTE" :
+                 local.includes("clinica") && local.length === 1 ? "no consultório da CONTRATADA" : "no local combinado entre as partes",
+          valor: pacote.preco != null ? dinheiro(pacote.preco) : "a combinar",
+          valor_extenso: pacote.preco != null ? valorPorExtenso(Number(pacote.preco)) : "a combinar",
+          forma_pagamento: pg ? pg.forma + (pg.parcelas > 1 ? ` em ${pg.parcelas}x` : "") : "forma combinada entre as partes",
+          validade: pacote.validade ? pacote.validade.split("-").reverse().join("/") : "o fim do tratamento combinado"
+        };
+      } catch (erro) { console.error(erro); }
     }
 
     async function recarregar() {
-      try { termos = await listarPor("termos_assinados", "paciente_id", pacienteId); }
+      try { termos = await listarPor("termos_assinados", "paciente_id", pacienteId); if (soContratos) termos = termos.filter((x) => x.tipo === "contrato"); }
       catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar termos.", "erro"); return; }
       termos.sort((a, b) => b.assinado_em.localeCompare(a.assinado_em));
       desenhar();
@@ -112,8 +152,9 @@
       document.getElementById("cabeca").innerHTML = `
         <div class="cabeca-resumo"><span class="avatar grande">${escapar(iniciais(paciente.nome))}</span>
           <div><h2>${escapar(paciente.nome)}</h2><small class="dica">${termos.length} termo(s) assinado(s)</small></div></div>
-        <p class="situacao-imagem ${img && img !== OPCOES_IMAGEM[0] ? "ok" : "sem"}">
-          <strong>Uso de imagem:</strong> ${img ? escapar(img) : "sem autorização assinada"}</p>`;
+        ${soContratos ? "" : `<p class="situacao-imagem ${img && img !== OPCOES_IMAGEM[0] ? "ok" : "sem"}">
+          <strong>Uso de imagem:</strong> ${img ? escapar(img) : "sem autorização assinada"}</p>`}
+        ${pacote ? `<p class="dica">Pacote: <strong>${escapar(pacote.nome)}</strong></p>` : ""}`;
       document.getElementById("lista").innerHTML = termos.length ? termos.map((t) => `
         <div class="item-registro ${t.revogado_em ? "revogado" : ""}" onclick="verTermo('${t.id}')">
           <div class="topo-registro"><span class="etiqueta-tipo">${TIPOS_TERMO[t.tipo] || t.tipo}</span><small>${dataHora(t.assinado_em)}</small></div>
@@ -129,7 +170,14 @@
         paciente: paciente.nome, cpf: paciente.cpf || "não informado",
         nascimento: paciente.data_nascimento ? paciente.data_nascimento.split("-").reverse().join("/") : "",
         clinica: clinica.nome, profissional: clinica.responsavel || clinica.nome, registro: clinica.registro || "",
-        cidade: clinica.cidade || "", data: `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`
+        cidade: clinica.cidade || "", data: `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`,
+        documento: clinica.documento || "não informado",
+        endereco: [paciente.rua, paciente.numero, paciente.complemento, paciente.bairro, paciente.cidade].filter(Boolean).join(", ") || "endereço não informado",
+        aviso_horas: String(clinica.aviso_falta_h ?? 24),
+        regra_falta: clinica.falta_desconta
+          ? "A falta sem aviso no prazo será considerada sessão realizada e descontada do pacote."
+          : "A falta sem aviso no prazo poderá ser reagendada uma única vez, conforme disponibilidade de agenda.",
+        ...extrasPacote
       };
       return texto.replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
     }
@@ -158,8 +206,12 @@
       document.getElementById("a-nome").value = paciente.nome;
       document.getElementById("a-relacao").value = "Paciente";
       document.getElementById("a-li").checked = false;
+      const ehContrato = modeloAtual.tipo === "contrato";
+      document.getElementById("bloco-prof").classList.toggle("oculto", !ehContrato);
+      document.getElementById("rotulo-assinatura").textContent = ehContrato ? "Assinatura do(a) contratante (com o dedo)" : "Assinatura (com o dedo)";
       document.getElementById("janela-assinar").classList.remove("oculto");
-      prepararQuadro();
+      prepararQuadro("assinatura");
+      if (ehContrato) prepararQuadro("assinatura-prof");
     }
     function escolherImagem(i) {
       opcaoImagem = OPCOES_IMAGEM[i];
@@ -167,27 +219,28 @@
     }
 
     // Quadro de assinatura: desenha com dedo, caneta ou mouse
-    function prepararQuadro() {
-      const canvas = document.getElementById("assinatura");
+    function prepararQuadro(id) {
+      const canvas = document.getElementById(id);
       const escala = window.devicePixelRatio || 1;
       const largura = canvas.clientWidth, altura = canvas.clientHeight;
       canvas.width = largura * escala; canvas.height = altura * escala;
       const ctx = canvas.getContext("2d");
       ctx.scale(escala, escala);
       ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#10233f";
-      assinou = false;
+      assinou[id] = false;
       let desenhando = false;
       const ponto = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       canvas.onpointerdown = (e) => { desenhando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...ponto(e)); };
-      canvas.onpointermove = (e) => { if (!desenhando) return; ctx.lineTo(...ponto(e)); ctx.stroke(); assinou = true; };
+      canvas.onpointermove = (e) => { if (!desenhando) return; ctx.lineTo(...ponto(e)); ctx.stroke(); assinou[id] = true; };
       canvas.onpointerup = canvas.onpointercancel = () => { desenhando = false; };
     }
-    function limparAssinatura() { prepararQuadro(); }
 
     document.getElementById("form-assinar").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (modeloAtual.tipo === "imagem" && !opcaoImagem) { mostrarAviso("Escolha o que o paciente autoriza.", "erro"); return; }
-      if (!assinou) { mostrarAviso("Falta a assinatura.", "erro"); return; }
+      if (!assinou["assinatura"]) { mostrarAviso("Falta a assinatura.", "erro"); return; }
+      const ehContrato = modeloAtual.tipo === "contrato";
+      if (ehContrato && !assinou["assinatura-prof"]) { mostrarAviso("Falta a assinatura da profissional.", "erro"); return; }
       const botao = document.getElementById("botao-assinar");
       botao.disabled = true;
       try {
@@ -198,6 +251,8 @@
           assinante_relacao: document.getElementById("a-relacao").value,
           assinatura: document.getElementById("assinatura").toDataURL("image/png"),
           profissional_nome: usuario.nome,
+          pacote_paciente_id: ehContrato ? pacoteId : null,
+          assinatura_profissional: ehContrato ? document.getElementById("assinatura-prof").toDataURL("image/png") : null,
           assinado_em: MODO_DEMO ? new Date().toISOString() : undefined
         });
         registrarAuditoria("assinar_termo", pacienteId, null);
@@ -220,6 +275,9 @@
         ${t.opcao_imagem ? `<p><strong>Opção escolhida:</strong> ${escapar(t.opcao_imagem)}</p>` : ""}
         <div class="assinatura-salva"><img src="${t.assinatura}" alt="Assinatura">
           <small>${escapar(t.assinante_nome)} (${escapar(t.assinante_relacao)}) · ${dataHora(t.assinado_em)}</small></div>
+        ${t.assinatura_profissional ? `<div class="assinatura-salva"><img src="${t.assinatura_profissional}" alt="Assinatura da profissional">
+          <small>${escapar(clinica.responsavel || t.profissional_nome || "")} (Contratada)</small></div>` : ""}
+        ${t.pacote_paciente_id ? `<a class="link-ficha" href="pacotes.html">Ver pacotes</a>` : ""}
         <div class="botoes-janela">
           ${t.tipo === "imagem" && !t.revogado_em ? `<button type="button" class="secundario" onclick="revogar('${t.id}', this)">Revogar</button>` : ""}
           <span style="flex:1"></span>

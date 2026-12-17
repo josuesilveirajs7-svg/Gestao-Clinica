@@ -398,3 +398,4 @@ button.voltar { padding: 0; margin-bottom: 6px; text-decoration: none; }
 .opcao-modelo.inativo { opacity: .55; }
 .acoes-rapidas .botao-ficha { margin: 0; }
 .quadro-assinatura { user-select: none; -webkit-user-select: none; }
+.sem-contrato { color: var(--cor-destaque) !important; font-weight: 600; }

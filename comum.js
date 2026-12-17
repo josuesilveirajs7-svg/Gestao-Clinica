@@ -45,7 +45,8 @@ const CLINICA_DEMO = {
   documento: "",
   cidade: "Fortaleza",
   responsavel: "Patrícia E. P. Castro da Silveira",
-  falta_desconta: false
+  falta_desconta: false,
+  aviso_falta_h: 24
 };
 
 // Fontes que podem ser escolhidas nas configurações
@@ -229,7 +230,9 @@ const DEMO_DADOS = {
     { id: "t1", nome: "Termo de Consentimento Livre e Esclarecido (TCLE)", tipo: "consentimento", ordem: 1, ativo: true,
       texto: "Eu, {paciente}, CPF {cpf}, declaro que fui informado(a) por {profissional}, {registro}, sobre os procedimentos indicados, seus objetivos, riscos e alternativas, e que não há garantia de resultado.\n\nAutorizo o registro das informações no prontuário, mantido em sigilo conforme a LGPD.\n\n{cidade}, {data}." },
     { id: "t2", nome: "Autorização de uso de imagem", tipo: "imagem", ordem: 2, ativo: true,
-      texto: "Eu, {paciente}, CPF {cpf}, autorizo {profissional}, {registro}, a registrar fotos e vídeos das regiões tratadas, conforme a opção escolhida abaixo. Posso revogar esta autorização a qualquer momento.\n\n{cidade}, {data}." }
+      texto: "Eu, {paciente}, CPF {cpf}, autorizo {profissional}, {registro}, a registrar fotos e vídeos das regiões tratadas, conforme a opção escolhida abaixo. Posso revogar esta autorização a qualquer momento.\n\n{cidade}, {data}." },
+    { id: "t3", nome: "Contrato de prestação de serviços – Pacote", tipo: "contrato", ordem: 3, ativo: true,
+      texto: "CONTRATANTE: {paciente}, CPF {cpf}, residente em {endereco}.\nCONTRATADA: {profissional}, {registro}.\n\n1. OBJETO: pacote {pacote}, {sessoes} sessões de {servico}, {local}.\n2. VALOR: {valor} ({valor_extenso}), por {forma_pagamento}.\n3. VALIDADE: até {validade}.\n4. FALTAS: aviso com {aviso_horas} horas de antecedência. {regra_falta}\n\n{cidade}, {data}." }
   ],
   pacotes: [
     { id: "pc1", nome: "Pacote 10 sessões – Drenagem", servico_id: "s3", sessoes: 10, preco: 900, validade_dias: 120, ativo: true },

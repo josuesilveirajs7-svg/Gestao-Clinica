@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=15">
+  <link rel="stylesheet" href="estilo.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=15"></script>
-  <script src="comum.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="comum.js?v=16"></script>
 </head>
 <body>
   <header class="topo">
@@ -64,6 +64,9 @@
         <p class="dica">Onde a clínica atende. Os serviços terão um preço para cada opção marcada.</p>
         <div id="modalidades"></div>
         <label class="interruptor"><input type="checkbox" id="falta_desconta"> Falta conta como sessão usada do pacote</label>
+        <label for="aviso_falta_h">Antecedência para desmarcar sem perder a sessão</label>
+        <select id="aviso_falta_h"><option value="2">2 horas</option><option value="6">6 horas</option><option value="12">12 horas</option>
+          <option value="24">24 horas</option><option value="48">48 horas</option></select>
       </section>
 
       <!-- ===== Agendamento online ===== -->
@@ -287,6 +290,7 @@
         (cx.checked = (c.modalidades || []).includes(cx.dataset.modalidade)));
       preencherHorarios(c);
       document.getElementById("falta_desconta").checked = !!c.falta_desconta;
+      document.getElementById("aviso_falta_h").value = c.aviso_falta_h ?? 24;
       document.getElementById("online_ativo").checked = !!c.online_ativo;
       document.getElementById("online_mostrar_preco").checked = !!c.online_mostrar_preco;
       document.getElementById("online_antecedencia_h").value = c.online_antecedencia_h ?? 2;
@@ -358,6 +362,7 @@
       dados.horarios = rascunho.horarios || {};
       dados.intervalo_min = rascunho.intervalo_min || 0;
       dados.falta_desconta = document.getElementById("falta_desconta").checked;
+      dados.aviso_falta_h = Number(document.getElementById("aviso_falta_h").value);
       dados.online_ativo = document.getElementById("online_ativo").checked;
       dados.online_mostrar_preco = document.getElementById("online_mostrar_preco").checked;
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
