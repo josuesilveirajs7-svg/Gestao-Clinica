@@ -1,0 +1,28 @@
+// =====================================================================
+// sw.js — Service worker: deixa o app instalável e abrindo mais rápido.
+// Sempre que publicar mudanças, aumente o número da VERSAO.
+// =====================================================================
+const VERSAO = "clinica-v1";
+const ARQUIVOS = ["index.html", "configuracoes.html", "estilo.css", "comum.js", "config.js",
+                  "manifest.json", "icone-192.png", "icone-512.png"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((nomes) =>
+    Promise.all(nomes.filter((n) => n !== VERSAO).map((n) => caches.delete(n)))));
+  self.clients.claim();
+});
+
+// Busca primeiro na internet (dados sempre atualizados); sem internet, usa a cópia.
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) return;
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => { const copia = r.clone(); caches.open(VERSAO).then((c) => c.put(e.request, copia)); return r; })
+      .catch(() => caches.match(e.request))
+  );
+});

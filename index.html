@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Gestão Clínica</title>
+  <meta name="claude:search" content="Prévia de um sistema de gestão para clínicas de fisioterapia e estética. Tela inicial com menu de agenda, pacientes, serviços e configurações, com a marca da clínica aplicada. Funciona em modo demonstração, guardando os dados no próprio navegador.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="apple-touch-icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
+
+  <!-- ===== Tela de login ===== -->
+  <section id="tela-login" class="tela-login oculto">
+    <div class="caixa-login cartao">
+      <div class="logo grande" data-marca="logo"></div>
+      <h1 data-marca="nome"></h1>
+      <p class="slogan" data-marca="slogan"></p>
+      <form id="form-login">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="current-password" required>
+        <button id="botao-entrar" type="submit">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== Tela inicial ===== -->
+  <section id="tela-inicio" class="oculto">
+    <header class="topo">
+      <div class="logo" data-marca="logo"></div>
+      <div class="nome" data-marca="nome"></div>
+      <button onclick="sair()">Sair</button>
+    </header>
+    <main class="conteudo">
+      <h1 class="saudacao" id="saudacao">Olá!</h1>
+      <nav class="grade-menu">
+        <a class="item-menu em-breve" href="#"><span class="icone">📅</span><strong>Agenda</strong><small><span class="etiqueta">em breve</span></small></a>
+        <a class="item-menu em-breve" href="#"><span class="icone">👤</span><strong>Pacientes</strong><small><span class="etiqueta">em breve</span></small></a>
+        <a class="item-menu em-breve" href="#"><span class="icone">💆</span><strong>Serviços</strong><small><span class="etiqueta">em breve</span></small></a>
+        <a class="item-menu" id="menu-config" href="configuracoes.html"><span class="icone">🎨</span><strong>Configurações</strong><small>Nome, logo, cores e contatos</small></a>
+      </nav>
+    </main>
+  </section>
+
+  <script>
+    // Ao abrir: mostra a marca do último acesso e decide entre login e início.
+    async function iniciar() {
+      aplicarMarca(ultimaMarca());
+      if (MODO_DEMO) document.getElementById("faixa-demo").classList.remove("oculto");
+
+      const usuario = await usuarioAtual();
+      if (!usuario) {
+        document.getElementById("tela-login").classList.remove("oculto");
+        return;
+      }
+      const clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      document.title = clinica.nome;
+      document.getElementById("saudacao").textContent = "Olá, " + usuario.nome.split(" ")[0] + "!";
+      // Só o dono e o administrador mexem nas configurações
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) {
+        document.getElementById("menu-config").classList.add("oculto");
+      }
+      document.getElementById("tela-inicio").classList.remove("oculto");
+    }
+
+    // Botão Entrar
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const botao = document.getElementById("botao-entrar");
+      botao.disabled = true;
+      try {
+        await entrar(document.getElementById("email").value, document.getElementById("senha").value);
+        location.reload();
+      } catch (erro) {
+        mostrarAviso(erro.message, "erro");
+        botao.disabled = false;
+      }
+    });
+
+    iniciar();
+  </script>
+</body>
+</html>

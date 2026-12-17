@@ -1,0 +1,138 @@
+/* =====================================================================
+   estilo.css — Padrão visual único de todas as telas
+   As cores e fontes NÃO ficam aqui: vêm da clínica (aplicarMarca).
+   Os valores abaixo são só o padrão enquanto a marca carrega.
+   ===================================================================== */
+:root {
+  --cor-primaria: #004AAD;
+  --cor-secundaria: #042C60;
+  --cor-clara: #CADFFE;
+  --cor-fundo: #F8F8F8;
+  --cor-texto: #0F2427;
+  --cor-destaque: #FF8A5B;
+  --cor-destaque2: #FFC857;
+  --sobre-primaria: #FFFFFF;
+  --sobre-secundaria: #FFFFFF;
+  --fonte-titulo: Georgia, serif;
+  --fonte-texto: Arial, sans-serif;
+  --raio: 14px;
+  --sombra: 0 2px 10px rgba(0, 0, 0, .07);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte-texto);
+  font-size: 16px;
+  line-height: 1.45;
+}
+h1, h2, h3 { font-family: var(--fonte-titulo); color: var(--cor-secundaria); margin: 0 0 .5em; line-height: 1.2; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.25rem; }
+a { color: var(--cor-primaria); }
+
+/* ---------- Topo ---------- */
+.topo {
+  background: var(--cor-secundaria);
+  color: var(--sobre-secundaria);
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 12px;
+  position: sticky; top: 0; z-index: 10;
+}
+.topo .nome { font-family: var(--fonte-titulo); font-size: 1.1rem; font-weight: 600; flex: 1; }
+.topo button { background: transparent; color: inherit; border: 1px solid currentColor; padding: 6px 12px; font-size: .85rem; }
+
+/* ---------- Logo ---------- */
+.logo { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+        background: #fff; display: flex; align-items: center; justify-content: center; }
+.logo img { width: 100%; height: 100%; object-fit: contain; }
+.logo-iniciais { font-family: var(--fonte-titulo); font-weight: 700; color: var(--cor-primaria); font-size: 1rem; }
+.logo.grande { width: 96px; height: 96px; box-shadow: var(--sombra); }
+.logo.grande .logo-iniciais { font-size: 2rem; }
+
+/* ---------- Conteúdo ---------- */
+.conteudo { max-width: 960px; margin: 0 auto; padding: 20px 16px 80px; }
+.cartao { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 18px; margin-bottom: 16px; }
+
+/* ---------- Botões e campos ---------- */
+button, .botao {
+  font-family: var(--fonte-texto); font-size: 1rem; font-weight: 600;
+  border: none; border-radius: 10px; padding: 12px 18px; cursor: pointer;
+  background: var(--cor-primaria); color: var(--sobre-primaria);
+  text-decoration: none; display: inline-block; text-align: center;
+}
+button.secundario { background: var(--cor-clara); color: var(--cor-secundaria); }
+button.destaque { background: var(--cor-destaque); color: #fff; }
+button:disabled { opacity: .6; cursor: wait; }
+
+label { display: block; font-size: .85rem; font-weight: 600; margin: 12px 0 4px; }
+input, select, textarea {
+  width: 100%; font: inherit; color: var(--cor-texto);
+  padding: 11px 12px; border: 1px solid #d5dbe3; border-radius: 10px; background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--cor-primaria); border-color: transparent; }
+
+/* ---------- Login ---------- */
+.tela-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.caixa-login { width: 100%; max-width: 380px; text-align: center; }
+.caixa-login .logo { margin: 0 auto 14px; }
+.caixa-login form { text-align: left; margin-top: 18px; }
+.caixa-login button { width: 100%; margin-top: 18px; }
+.slogan { color: var(--cor-primaria); margin: -4px 0 0; font-size: .95rem; }
+
+/* ---------- Menu da tela inicial ---------- */
+.saudacao { margin: 6px 0 18px; }
+.grade-menu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 700px) { .grade-menu { grid-template-columns: repeat(4, 1fr); } }
+.item-menu {
+  background: #fff; border-radius: var(--raio); box-shadow: var(--sombra);
+  padding: 18px 14px; text-decoration: none; color: var(--cor-texto);
+  display: flex; flex-direction: column; gap: 10px; min-height: 120px;
+  border-top: 4px solid var(--cor-primaria);
+}
+.item-menu .icone { width: 40px; height: 40px; border-radius: 10px; background: var(--cor-clara);
+                    color: var(--cor-primaria); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+.item-menu strong { font-family: var(--fonte-titulo); color: var(--cor-secundaria); }
+.item-menu small { color: #6b7785; }
+.item-menu.em-breve { opacity: .55; border-top-color: #c9d1da; pointer-events: none; }
+.etiqueta { display: inline-block; background: var(--cor-destaque2); color: #3b2a00; font-size: .7rem;
+            font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+
+/* ---------- Configurações ---------- */
+.layout-config { display: grid; gap: 16px; }
+.previa-fixa { order: -1; }   /* no celular a prévia aparece primeiro */
+@media (min-width: 860px) { .layout-config { grid-template-columns: 1fr 340px; align-items: start; }
+                            .previa-fixa { order: 0; grid-column: 2; grid-row: 1; position: sticky; top: 80px; } }
+.linha-cor { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.linha-cor input[type=color] { width: 48px; height: 42px; padding: 2px; flex-shrink: 0; cursor: pointer; }
+.linha-cor input[type=text] { width: 110px; text-transform: uppercase; font-family: monospace; }
+.linha-cor span { font-size: .9rem; flex: 1; }
+.paletas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.paleta { background: #fff; color: var(--cor-texto); border: 1px solid #d5dbe3; padding: 8px 10px; font-size: .85rem;
+          display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.paleta i { display: inline-flex; }
+.paleta i b { width: 14px; height: 14px; border-radius: 50%; margin-left: -4px; border: 2px solid #fff; }
+.area-logo { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.area-logo .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.area-logo button { padding: 9px 14px; font-size: .9rem; }
+.barra-salvar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; box-shadow: 0 -2px 12px rgba(0,0,0,.08);
+                padding: 12px 16px; display: flex; gap: 10px; justify-content: flex-end; z-index: 20; }
+.barra-salvar button { flex: 1; max-width: 220px; }
+
+/* Prévia (miniatura do app com a marca nova) */
+.previa { border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); background: var(--cor-fundo); }
+.previa .topo { position: static; }
+.previa .corpo { padding: 16px; }
+.previa .mini-cartao { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--cor-primaria); }
+.previa .mini-cartao.alerta { border-left-color: var(--cor-destaque); }
+.previa .chip { display: inline-block; background: var(--cor-clara); color: var(--cor-secundaria); border-radius: 20px; padding: 3px 10px; font-size: .75rem; font-weight: 600; }
+
+/* ---------- Avisos ---------- */
+.aviso { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -150%); transition: transform .25s;
+         background: #1f7a4d; color: #fff; padding: 12px 18px; border-radius: 10px; z-index: 50; box-shadow: var(--sombra); }
+.aviso.visivel { transform: translate(-50%, 0); }
+.aviso-erro { background: #b3261e; }
+.faixa-demo { background: var(--cor-destaque2); color: #3b2a00; text-align: center; font-size: .8rem; padding: 6px; }
+.oculto { display: none !important; }

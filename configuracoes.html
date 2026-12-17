@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Configurações</title>
+  <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="comum.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Configurações</div>
+  </header>
+
+  <main class="conteudo layout-config">
+    <div>
+      <!-- ===== Identidade ===== -->
+      <section class="cartao">
+        <h2>Identidade</h2>
+        <label for="nome">Nome da clínica</label>
+        <input id="nome" data-campo="nome" maxlength="60">
+        <label for="slogan">Frase de apresentação (opcional)</label>
+        <input id="slogan" data-campo="slogan" maxlength="80">
+        <label>Logo</label>
+        <div class="area-logo">
+          <div class="logo grande" id="logo-atual"></div>
+          <div class="botoes">
+            <button type="button" class="secundario" onclick="document.getElementById('arquivo-logo').click()">Trocar logo</button>
+            <button type="button" class="secundario" onclick="removerLogo()">Usar iniciais</button>
+          </div>
+          <input id="arquivo-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="oculto">
+        </div>
+        <small style="color:#6b7785">Dica: PNG quadrado com fundo transparente, até 1 MB.</small>
+      </section>
+
+      <!-- ===== Cores ===== -->
+      <section class="cartao">
+        <h2>Cores</h2>
+        <label>Paletas prontas</label>
+        <div class="paletas" id="paletas"></div>
+        <div id="lista-cores"></div>
+      </section>
+
+      <!-- ===== Fontes ===== -->
+      <section class="cartao">
+        <h2>Fontes</h2>
+        <label for="fonte_titulo">Títulos</label>
+        <select id="fonte_titulo" data-campo="fonte_titulo"></select>
+        <label for="fonte_texto">Textos</label>
+        <select id="fonte_texto" data-campo="fonte_texto"></select>
+      </section>
+
+      <!-- ===== Contatos ===== -->
+      <section class="cartao">
+        <h2>Contatos e registro</h2>
+        <label for="whatsapp">WhatsApp</label>
+        <input id="whatsapp" data-campo="whatsapp" inputmode="tel" placeholder="(85) 90000-0000">
+        <label for="instagram">Instagram</label>
+        <input id="instagram" data-campo="instagram" placeholder="@seuperfil">
+        <label for="email">E-mail</label>
+        <input id="email" data-campo="email" type="email">
+        <label for="endereco">Endereço (deixe vazio se atende só a domicílio)</label>
+        <input id="endereco" data-campo="endereco">
+        <label for="registro">Registro profissional</label>
+        <input id="registro" data-campo="registro" placeholder="Crefito-6 000000-F">
+      </section>
+    </div>
+
+    <!-- ===== Prévia ao vivo ===== -->
+    <aside class="previa-fixa">
+      <h2>Prévia</h2>
+      <div class="previa" id="previa">
+        <div class="topo">
+          <div class="logo" data-marca="logo"></div>
+          <div class="nome" data-marca="nome"></div>
+        </div>
+        <div class="corpo">
+          <h3>Hoje</h3>
+          <div class="mini-cartao"><strong>09:00 · Maria S.</strong><br><span class="chip">Fisioterapia</span></div>
+          <div class="mini-cartao alerta"><strong>14:00 · João P.</strong><br><span class="chip">Última sessão do pacote</span></div>
+          <button type="button" style="width:100%">Novo agendamento</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" class="secundario" onclick="desfazer()">Desfazer</button>
+    <button type="button" id="botao-salvar" onclick="salvar()">Salvar</button>
+  </div>
+
+  <script>
+    // As cores que podem ser editadas, com o nome que aparece na tela
+    const CORES = [
+      ["cor_primaria", "Principal (botões)"],
+      ["cor_secundaria", "Topo e títulos"],
+      ["cor_clara", "Fundo suave e etiquetas"],
+      ["cor_fundo", "Fundo das telas"],
+      ["cor_texto", "Texto"],
+      ["cor_destaque", "Destaque (alertas)"],
+      ["cor_destaque2", "Detalhes"]
+    ];
+
+    // Paletas prontas (a ordem segue a lista CORES acima)
+    const PALETAS = {
+      "Azul (Patrícia)": ["#004AAD", "#042C60", "#CADFFE", "#F8F8F8", "#0F2427", "#FF8A5B", "#FFC857"],
+      "Terroso calmo":   ["#8B5E3C", "#5A3E2B", "#EAD9C6", "#FAF6F1", "#3A2A20", "#C97B5A", "#D9B56A"],
+      "Rosé":            ["#B85C6E", "#6B2E3A", "#F6DDE2", "#FFF8F9", "#3A1F25", "#E8899A", "#F2C46D"],
+      "Verde sálvia":    ["#4F7F62", "#2F4F3E", "#DCEBDF", "#F7FAF7", "#1F2D25", "#E39B6A", "#E8C872"]
+    };
+
+    let clinica = null;   // como está salvo no banco
+    let rascunho = null;  // o que está sendo editado
+
+    // Monta a tela e preenche com os dados da clínica
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!["dono", "admin_sistema"].includes(usuario.perfil)) {
+        location.href = "index.html";
+        return;
+      }
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      montarCores();
+      montarPaletas();
+      montarFontes();
+      preencher(clinica);
+    }
+
+    // Cria uma linha (seletor + código) para cada cor
+    function montarCores() {
+      document.getElementById("lista-cores").innerHTML = CORES.map(([campo, rotulo]) => `
+        <div class="linha-cor">
+          <input type="color" id="${campo}" aria-label="${rotulo}">
+          <span>${rotulo}</span>
+          <input type="text" id="${campo}_hex" maxlength="7" aria-label="Código ${rotulo}">
+        </div>`).join("");
+
+      CORES.forEach(([campo]) => {
+        const seletor = document.getElementById(campo);
+        const codigo = document.getElementById(campo + "_hex");
+        seletor.addEventListener("input", () => { codigo.value = seletor.value.toUpperCase(); mudar(campo, seletor.value); });
+        codigo.addEventListener("input", () => {
+          if (/^#[0-9a-f]{6}$/i.test(codigo.value)) { seletor.value = codigo.value; mudar(campo, codigo.value.toUpperCase()); }
+        });
+      });
+    }
+
+    function montarPaletas() {
+      document.getElementById("paletas").innerHTML = Object.entries(PALETAS).map(([nome, cores]) => `
+        <button type="button" class="paleta" onclick="usarPaleta('${nome}')">
+          <i>${cores.slice(0, 4).map((c) => `<b style="background:${c}"></b>`).join("")}</i>${nome}
+        </button>`).join("");
+    }
+
+    function montarFontes() {
+      const opcoes = FONTES.map((f) => `<option value="${f}">${f}</option>`).join("");
+      document.getElementById("fonte_titulo").innerHTML = opcoes;
+      document.getElementById("fonte_texto").innerHTML = opcoes;
+    }
+
+    // Coloca os valores da clínica nos campos
+    function preencher(c) {
+      rascunho = { ...c };
+      document.querySelectorAll("[data-campo]").forEach((el) => (el.value = c[el.dataset.campo] || ""));
+      CORES.forEach(([campo]) => {
+        document.getElementById(campo).value = c[campo];
+        document.getElementById(campo + "_hex").value = c[campo].toUpperCase();
+      });
+      atualizarPrevia();
+    }
+
+    // Qualquer mudança passa por aqui e atualiza a prévia
+    function mudar(campo, valor) {
+      rascunho[campo] = valor;
+      atualizarPrevia();
+    }
+    document.querySelectorAll("[data-campo]").forEach((el) =>
+      el.addEventListener("input", () => mudar(el.dataset.campo, el.value.trim())));
+
+    function atualizarPrevia() {
+      aplicarMarca(rascunho, document.getElementById("previa"));
+      document.getElementById("logo-atual").innerHTML = rascunho.logo_url
+        ? `<img src="${rascunho.logo_url}" alt="Logo">`
+        : `<span class="logo-iniciais">${iniciais(rascunho.nome)}</span>`;
+    }
+
+    function usarPaleta(nome) {
+      PALETAS[nome].forEach((cor, i) => {
+        const campo = CORES[i][0];
+        rascunho[campo] = cor;
+        document.getElementById(campo).value = cor;
+        document.getElementById(campo + "_hex").value = cor;
+      });
+      atualizarPrevia();
+    }
+
+    // Logo: envia o arquivo e mostra na prévia (só grava de vez ao Salvar)
+    document.getElementById("arquivo-logo").addEventListener("change", async (e) => {
+      const arquivo = e.target.files[0];
+      if (!arquivo) return;
+      if (arquivo.size > 1024 * 1024) { mostrarAviso("A logo deve ter até 1 MB.", "erro"); return; }
+      try {
+        mudar("logo_url", await enviarLogo(clinica.id, arquivo));
+        mostrarAviso("Logo carregada. Toque em Salvar para confirmar.");
+      } catch (erro) {
+        mostrarAviso("Não foi possível enviar a logo.", "erro");
+      }
+      e.target.value = "";
+    });
+
+    function removerLogo() { mudar("logo_url", ""); }
+
+    function desfazer() {
+      preencher(clinica);
+      mostrarAviso("Alterações desfeitas.");
+    }
+
+    async function salvar() {
+      if (!rascunho.nome) { mostrarAviso("Preencha o nome da clínica.", "erro"); return; }
+      const botao = document.getElementById("botao-salvar");
+      botao.disabled = true;
+      // Só os campos editáveis vão para o banco
+      const dados = {};
+      ["nome", "slogan", "logo_url", "fonte_titulo", "fonte_texto", "whatsapp", "instagram", "email", "endereco", "registro"]
+        .concat(CORES.map(([c]) => c))
+        .forEach((campo) => (dados[campo] = rascunho[campo] || null));
+      try {
+        await salvarClinica(clinica.id, dados);
+        clinica = { ...clinica, ...dados };
+        aplicarMarca(clinica);
+        mostrarAviso("Configurações salvas!");
+      } catch (erro) {
+        mostrarAviso("Erro ao salvar. Tente de novo.", "erro");
+      }
+      botao.disabled = false;
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>

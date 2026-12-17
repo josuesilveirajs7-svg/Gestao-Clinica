@@ -1,0 +1,43 @@
+# Manual técnico — Gestão Clínica
+
+## O que cada arquivo faz
+| Arquivo | Função |
+|---|---|
+| `index.html` | Login e tela inicial (menu) |
+| `configuracoes.html` | Nome, logo, cores, fontes e contatos da clínica, com prévia ao vivo |
+| `estilo.css` | Visual de todas as telas. As cores vêm da clínica, não daqui |
+| `comum.js` | Funções de todas as telas: login, carregar/salvar clínica, aplicar a marca, avisos |
+| `config.js` | Endereço e chave pública do Supabase |
+| `banco.sql` | Cria as tabelas, a segurança (RLS) e a clínica piloto |
+| `manifest.json`, `sw.js`, `icone-*.png` | Deixam o site instalável no celular |
+
+## Como a personalização funciona
+1. Nome, logo, cores e fontes ficam na tabela `clinicas`.
+2. Ao abrir, `aplicarMarca()` lê esses dados e troca as variáveis do CSS (`--cor-primaria` etc.).
+3. A cor do texto em cima dos botões (branco ou escuro) é escolhida sozinha por `corTextoSobre()`.
+4. Para um cliente novo: nova linha em `clinicas`. Nenhum código muda.
+
+## Modo demonstração
+Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador. Serve para testar telas.
+
+## Ligar ao Supabase (uma vez)
+1. Criar o projeto no Supabase.
+2. SQL Editor → colar `banco.sql` → Run.
+3. Authentication → Users → Add user: criar o seu login e o da Patrícia.
+4. Rodar o bloco 7 do `banco.sql` com os e-mails certos.
+5. Preencher `config.js` com a URL e a chave pública (Project Settings → API).
+6. Subir os arquivos no GitHub e publicar no GitHub Pages.
+
+## Publicar uma mudança
+1. Testar no ambiente de teste.
+2. Em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+3. Subir os arquivos alterados no GitHub.
+4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
+
+## O cliente quer… então mexa em…
+| Pedido | Onde |
+|---|---|
+| Trocar nome, logo, cores, fontes ou contatos | Tela Configurações (sem código) |
+| Nova paleta pronta | `configuracoes.html`, lista `PALETAS` |
+| Nova fonte na lista | `comum.js`, lista `FONTES` |
+| Nome e ícone do app instalado | `manifest.json` e `icone-*.png` |

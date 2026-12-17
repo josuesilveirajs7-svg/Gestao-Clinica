@@ -1,0 +1,197 @@
+// =====================================================================
+// comum.js — Funções usadas em todas as telas
+// (conexão com o banco, login, marca da clínica, avisos)
+// =====================================================================
+
+// Modo demonstração: liga sozinho quando o config.js está vazio.
+// Os dados ficam só no navegador, para testar sem banco.
+const MODO_DEMO = !SUPABASE_URL || !SUPABASE_CHAVE;
+
+// Conexão com o Supabase (só existe fora do modo demonstração)
+const banco = MODO_DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE);
+
+// Clínica usada no modo demonstração (a clínica piloto)
+const CLINICA_DEMO = {
+  id: "demo",
+  nome: "Patrícia Castro Fisioterapia",
+  apelido: "patricia-castro",
+  slogan: "Fisioterapia e estética no conforto da sua casa",
+  logo_url: "",
+  cor_primaria: "#004AAD",
+  cor_secundaria: "#042C60",
+  cor_clara: "#CADFFE",
+  cor_fundo: "#F8F8F8",
+  cor_texto: "#0F2427",
+  cor_destaque: "#FF8A5B",
+  cor_destaque2: "#FFC857",
+  fonte_titulo: "Fraunces",
+  fonte_texto: "Open Sans",
+  whatsapp: "(85) 99617-9620",
+  instagram: "@fisiopatriciapcast",
+  email: "fisiopatriciapcast@gmail.com",
+  endereco: "",
+  registro: "Crefito-6 394992-F"
+};
+
+// Fontes que podem ser escolhidas nas configurações
+const FONTES = ["Fraunces", "Open Sans", "Playfair Display", "Cormorant Garamond", "Lora",
+                "Montserrat", "Poppins", "Nunito", "Raleway", "Inter", "Quicksand"];
+
+// ---------------------------------------------------------------------
+// LOGIN
+// ---------------------------------------------------------------------
+
+// Devolve { nome, perfil, clinica_id } do usuário logado, ou null.
+async function usuarioAtual() {
+  if (MODO_DEMO) return { nome: "Patrícia Castro", perfil: "dono", clinica_id: "demo" };
+  const { data } = await banco.auth.getUser();
+  if (!data.user) return null;
+  const { data: u } = await banco.from("usuarios").select("*").eq("id", data.user.id).single();
+  return u || null;
+}
+
+// Usada no topo de cada tela protegida: se não estiver logado, volta ao login.
+async function exigirLogin() {
+  const u = await usuarioAtual();
+  if (!u) { location.href = "index.html"; return null; }
+  return u;
+}
+
+async function entrar(email, senha) {
+  const { error } = await banco.auth.signInWithPassword({ email, password: senha });
+  if (error) throw new Error("E-mail ou senha incorretos.");
+}
+
+async function sair() {
+  if (!MODO_DEMO) await banco.auth.signOut();
+  location.href = "index.html";
+}
+
+// ---------------------------------------------------------------------
+// CLÍNICA (dados e marca)
+// ---------------------------------------------------------------------
+
+// Busca os dados da clínica do usuário logado.
+async function carregarClinica() {
+  if (MODO_DEMO) {
+    const salvo = localStorage.getItem("demo_clinica");
+    return salvo ? { ...CLINICA_DEMO, ...JSON.parse(salvo) } : { ...CLINICA_DEMO };
+  }
+  const u = await usuarioAtual();
+  const { data, error } = await banco.from("clinicas").select("*").eq("id", u.clinica_id).single();
+  if (error) throw error;
+  return data;
+}
+
+// Salva as alterações da clínica (nome, cores, contatos...).
+async function salvarClinica(id, dados) {
+  if (MODO_DEMO) {
+    localStorage.setItem("demo_clinica", JSON.stringify(dados));
+    return;
+  }
+  const { error } = await banco.from("clinicas").update(dados).eq("id", id);
+  if (error) throw error;
+}
+
+// Envia a logo para o Storage e devolve o link dela.
+async function enviarLogo(clinicaId, arquivo) {
+  if (MODO_DEMO) {
+    // No modo demonstração a imagem é guardada no próprio navegador
+    return await new Promise((ok) => {
+      const leitor = new FileReader();
+      leitor.onload = () => ok(leitor.result);
+      leitor.readAsDataURL(arquivo);
+    });
+  }
+  const extensao = arquivo.name.split(".").pop().toLowerCase();
+  const caminho = `${clinicaId}/logo-${Date.now()}.${extensao}`;
+  const { error } = await banco.storage.from("logos").upload(caminho, arquivo, { upsert: true });
+  if (error) throw error;
+  return banco.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
+}
+
+// Escolhe texto branco ou escuro para ficar legível sobre uma cor.
+function corTextoSobre(hex) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const luz = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luz > 0.6 ? "#14202B" : "#FFFFFF";
+}
+
+// Carrega as fontes escolhidas no Google Fonts.
+function carregarFontes(titulo, texto) {
+  const familias = [...new Set([titulo, texto])]
+    .map((f) => "family=" + f.replace(/ /g, "+") + ":wght@400;600;700").join("&");
+  let link = document.getElementById("fontes-marca");
+  if (!link) {
+    link = document.createElement("link");
+    link.id = "fontes-marca";
+    link.rel = "stylesheet";
+    document.head.appendChild(link);
+  }
+  link.href = `https://fonts.googleapis.com/css2?${familias}&display=swap`;
+}
+
+// Iniciais para usar quando a clínica ainda não tem logo (ex.: "PC").
+function iniciais(nome) {
+  return (nome || "?").split(" ").filter((p) => p.length > 2).slice(0, 2)
+    .map((p) => p[0]).join("").toUpperCase() || "?";
+}
+
+// Aplica a marca na tela: cores, fontes, nome e logo.
+// Elementos com data-marca="nome" recebem o nome; data-marca="logo" recebem a logo.
+function aplicarMarca(c, alvo = document.documentElement) {
+  const s = alvo.style;
+  s.setProperty("--cor-primaria", c.cor_primaria);
+  s.setProperty("--cor-secundaria", c.cor_secundaria);
+  s.setProperty("--cor-clara", c.cor_clara);
+  s.setProperty("--cor-fundo", c.cor_fundo);
+  s.setProperty("--cor-texto", c.cor_texto);
+  s.setProperty("--cor-destaque", c.cor_destaque);
+  s.setProperty("--cor-destaque2", c.cor_destaque2);
+  s.setProperty("--sobre-primaria", corTextoSobre(c.cor_primaria));
+  s.setProperty("--sobre-secundaria", corTextoSobre(c.cor_secundaria));
+  s.setProperty("--fonte-titulo", `"${c.fonte_titulo}", Georgia, serif`);
+  s.setProperty("--fonte-texto", `"${c.fonte_texto}", Arial, sans-serif`);
+  carregarFontes(c.fonte_titulo, c.fonte_texto);
+
+  const raiz = alvo === document.documentElement ? document : alvo;
+  raiz.querySelectorAll('[data-marca="nome"]').forEach((el) => (el.textContent = c.nome));
+  raiz.querySelectorAll('[data-marca="slogan"]').forEach((el) => (el.textContent = c.slogan || ""));
+  raiz.querySelectorAll('[data-marca="logo"]').forEach((el) => {
+    el.innerHTML = c.logo_url
+      ? `<img src="${c.logo_url}" alt="Logo ${c.nome}">`
+      : `<span class="logo-iniciais">${iniciais(c.nome)}</span>`;
+  });
+
+  if (alvo === document.documentElement) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.cor_secundaria);
+    // Guarda a marca para a tela de login já abrir com a cara da clínica
+    localStorage.setItem("ultima_marca", JSON.stringify(c));
+  }
+}
+
+// Marca guardada do último acesso (usada antes do login).
+function ultimaMarca() {
+  const salvo = localStorage.getItem("ultima_marca");
+  return salvo ? JSON.parse(salvo) : CLINICA_DEMO;
+}
+
+// ---------------------------------------------------------------------
+// AVISOS NA TELA
+// ---------------------------------------------------------------------
+function mostrarAviso(texto, tipo = "ok") {
+  let caixa = document.getElementById("aviso");
+  if (!caixa) {
+    caixa = document.createElement("div");
+    caixa.id = "aviso";
+    document.body.appendChild(caixa);
+  }
+  caixa.textContent = texto;
+  caixa.className = "aviso aviso-" + tipo + " visivel";
+  clearTimeout(caixa._tempo);
+  caixa._tempo = setTimeout(() => caixa.classList.remove("visivel"), 3000);
+}
+
+// Registra o service worker (deixa o app instalável no celular)
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
