@@ -105,7 +105,7 @@ async function enviarLogo(clinicaId, arquivo) {
   }
   const extensao = arquivo.name.split(".").pop().toLowerCase();
   const caminho = `${clinicaId}/logo-${Date.now()}.${extensao}`;
-  const { error } = await banco.storage.from("logos").upload(caminho, arquivo, { upsert: true });
+  const { error } = await banco.storage.from("logos").upload(caminho, arquivo);
   if (error) throw error;
   return banco.storage.from("logos").getPublicUrl(caminho).data.publicUrl;
 }
