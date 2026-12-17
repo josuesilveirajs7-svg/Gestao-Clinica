@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Termos</title>
+  <meta name="claude:search" content="Termos do paciente em um sistema para clínicas: termo de consentimento e autorização de uso de imagem assinados com o dedo na tela, lista de termos assinados, revogação e edição dos modelos de termo.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=15">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=15"></script>
+  <script src="comum.js?v=15"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="javascript:history.back()" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Termos</div>
+  </header>
+
+  <main class="conteudo">
+    <div id="restrito" class="cartao oculto">
+      <h2>Acesso restrito</h2>
+      <p>Os termos fazem parte do prontuário e só podem ser abertos pela dona da clínica e pelas profissionais.</p>
+      <a class="botao" href="index.html">Voltar ao início</a>
+    </div>
+
+    <div id="area" class="oculto">
+      <div class="cartao cabeca-ficha" id="cabeca"></div>
+      <div id="lista"></div>
+      <button type="button" class="secundario largo so-dono oculto" id="botao-modelos" onclick="abrirModelos()">Editar modelos de termo</button>
+    </div>
+  </main>
+
+  <div class="barra-salvar oculto" id="barra">
+    <button type="button" onclick="abrirEscolha()">Coletar assinatura</button>
+  </div>
+
+  <div class="janela oculto" id="janela-escolha"><div class="cartao janela-caixa" id="escolha"></div></div>
+  <div class="janela oculto" id="janela-ver"><div class="cartao janela-caixa" id="ver"></div></div>
+
+  <!-- Assinar -->
+  <div class="janela oculto" id="janela-assinar">
+    <form class="cartao janela-caixa caixa-larga" id="form-assinar">
+      <h2 id="titulo-termo"></h2>
+      <div class="texto-termo" id="texto-termo"></div>
+      <div id="bloco-imagem" class="oculto">
+        <label>O que o paciente autoriza</label>
+        <div class="opcoes opcoes-coluna" id="opcoes-imagem"></div>
+      </div>
+      <div class="duas-colunas">
+        <div><label for="a-nome">Quem assina *</label><input id="a-nome" required maxlength="100"></div>
+        <div><label for="a-relacao">Relação</label>
+          <select id="a-relacao"><option>Paciente</option><option>Responsável legal</option></select></div>
+      </div>
+      <label class="interruptor"><input type="checkbox" id="a-li" required> Li e concordo com o termo acima</label>
+      <label>Assinatura (com o dedo)</label>
+      <div class="quadro-assinatura">
+        <canvas id="assinatura"></canvas>
+        <span class="linha-assinatura">Assine aqui</span>
+      </div>
+      <button type="button" class="link" onclick="limparAssinatura()">Limpar assinatura</button>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-assinar">Assinar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modelos -->
+  <div class="janela oculto" id="janela-modelos"><div class="cartao janela-caixa caixa-larga" id="modelos"></div></div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const pacienteId = params.get("paciente");
+    const TIPOS_TERMO = { consentimento: "Consentimento", imagem: "Uso de imagem", outro: "Outro" };
+    const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    let usuario, clinica, paciente, modelos = [], termos = [];
+    let modeloAtual = null, opcaoImagem = null, assinou = false;
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      if (!PERFIS_CLINICOS.includes(usuario.perfil)) { document.getElementById("restrito").classList.remove("oculto"); return; }
+      try {
+        [[paciente], modelos] = await Promise.all([listarPor("pacientes", "id", pacienteId), listar("modelos_termo")]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao abrir os termos.", "erro"); return; }
+      if (!paciente) { mostrarAviso("Paciente não encontrado.", "erro"); return; }
+      modelos.sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+      if (usuario.perfil === "dono") document.getElementById("botao-modelos").classList.remove("oculto");
+      document.getElementById("area").classList.remove("oculto");
+      document.getElementById("barra").classList.remove("oculto");
+      await recarregar();
+      if (params.get("novo") === "imagem") { const m = modelos.find((x) => x.tipo === "imagem" && x.ativo !== false); if (m) abrirAssinatura(m.id); }
+    }
+
+    async function recarregar() {
+      try { termos = await listarPor("termos_assinados", "paciente_id", pacienteId); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar termos.", "erro"); return; }
+      termos.sort((a, b) => b.assinado_em.localeCompare(a.assinado_em));
+      desenhar();
+    }
+
+    const dataHora = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+    function desenhar() {
+      const img = autorizacaoImagem(termos);
+      document.getElementById("cabeca").innerHTML = `
+        <div class="cabeca-resumo"><span class="avatar grande">${escapar(iniciais(paciente.nome))}</span>
+          <div><h2>${escapar(paciente.nome)}</h2><small class="dica">${termos.length} termo(s) assinado(s)</small></div></div>
+        <p class="situacao-imagem ${img && img !== OPCOES_IMAGEM[0] ? "ok" : "sem"}">
+          <strong>Uso de imagem:</strong> ${img ? escapar(img) : "sem autorização assinada"}</p>`;
+      document.getElementById("lista").innerHTML = termos.length ? termos.map((t) => `
+        <div class="item-registro ${t.revogado_em ? "revogado" : ""}" onclick="verTermo('${t.id}')">
+          <div class="topo-registro"><span class="etiqueta-tipo">${TIPOS_TERMO[t.tipo] || t.tipo}</span><small>${dataHora(t.assinado_em)}</small></div>
+          <strong>${escapar(t.nome_termo)}</strong>
+          <small class="dica">Assinado por ${escapar(t.assinante_nome)} (${escapar(t.assinante_relacao)})${t.opcao_imagem ? " · " + escapar(t.opcao_imagem) : ""}${t.revogado_em ? " · REVOGADO" : ""}</small>
+        </div>`).join("") : `<p class="vazio">Nenhum termo assinado ainda.</p>`;
+    }
+
+    // ---------- Texto com os dados preenchidos ----------
+    function montarTexto(texto) {
+      const d = new Date();
+      const valores = {
+        paciente: paciente.nome, cpf: paciente.cpf || "não informado",
+        nascimento: paciente.data_nascimento ? paciente.data_nascimento.split("-").reverse().join("/") : "",
+        clinica: clinica.nome, profissional: clinica.responsavel || clinica.nome, registro: clinica.registro || "",
+        cidade: clinica.cidade || "", data: `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`
+      };
+      return texto.replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
+    }
+
+    // ---------- Escolher termo ----------
+    function abrirEscolha() {
+      const ativos = modelos.filter((m) => m.ativo !== false);
+      document.getElementById("escolha").innerHTML = `<h2>Qual termo?</h2>` +
+        (ativos.length ? ativos.map((m) => `<button type="button" class="opcao-modelo" onclick="abrirAssinatura('${m.id}')">${escapar(m.nome)}<span>›</span></button>`).join("")
+          : `<p class="vazio">Nenhum modelo de termo ativo.</p>`) +
+        `<div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button></div>`;
+      document.getElementById("janela-escolha").classList.remove("oculto");
+    }
+
+    // ---------- Assinar ----------
+    function abrirAssinatura(id) {
+      fecharJanelas();
+      modeloAtual = modelos.find((m) => m.id === id);
+      opcaoImagem = null;
+      document.getElementById("titulo-termo").textContent = modeloAtual.nome;
+      document.getElementById("texto-termo").textContent = montarTexto(modeloAtual.texto);
+      const ehImagem = modeloAtual.tipo === "imagem";
+      document.getElementById("bloco-imagem").classList.toggle("oculto", !ehImagem);
+      document.getElementById("opcoes-imagem").innerHTML = OPCOES_IMAGEM.map((o, i) =>
+        `<button type="button" class="opcao" data-i="${i}" onclick="escolherImagem(${i})">${escapar(o)}</button>`).join("");
+      document.getElementById("a-nome").value = paciente.nome;
+      document.getElementById("a-relacao").value = "Paciente";
+      document.getElementById("a-li").checked = false;
+      document.getElementById("janela-assinar").classList.remove("oculto");
+      prepararQuadro();
+    }
+    function escolherImagem(i) {
+      opcaoImagem = OPCOES_IMAGEM[i];
+      document.querySelectorAll("#opcoes-imagem .opcao").forEach((b) => b.classList.toggle("marcada", Number(b.dataset.i) === i));
+    }
+
+    // Quadro de assinatura: desenha com dedo, caneta ou mouse
+    function prepararQuadro() {
+      const canvas = document.getElementById("assinatura");
+      const escala = window.devicePixelRatio || 1;
+      const largura = canvas.clientWidth, altura = canvas.clientHeight;
+      canvas.width = largura * escala; canvas.height = altura * escala;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(escala, escala);
+      ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#10233f";
+      assinou = false;
+      let desenhando = false;
+      const ponto = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      canvas.onpointerdown = (e) => { desenhando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...ponto(e)); };
+      canvas.onpointermove = (e) => { if (!desenhando) return; ctx.lineTo(...ponto(e)); ctx.stroke(); assinou = true; };
+      canvas.onpointerup = canvas.onpointercancel = () => { desenhando = false; };
+    }
+    function limparAssinatura() { prepararQuadro(); }
+
+    document.getElementById("form-assinar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (modeloAtual.tipo === "imagem" && !opcaoImagem) { mostrarAviso("Escolha o que o paciente autoriza.", "erro"); return; }
+      if (!assinou) { mostrarAviso("Falta a assinatura.", "erro"); return; }
+      const botao = document.getElementById("botao-assinar");
+      botao.disabled = true;
+      try {
+        const salvo = await gravar("termos_assinados", {
+          paciente_id: pacienteId, modelo_id: modeloAtual.id, nome_termo: modeloAtual.nome, tipo: modeloAtual.tipo,
+          texto_final: document.getElementById("texto-termo").textContent, opcao_imagem: opcaoImagem,
+          assinante_nome: document.getElementById("a-nome").value.trim(),
+          assinante_relacao: document.getElementById("a-relacao").value,
+          assinatura: document.getElementById("assinatura").toDataURL("image/png"),
+          profissional_nome: usuario.nome,
+          assinado_em: MODO_DEMO ? new Date().toISOString() : undefined
+        });
+        registrarAuditoria("assinar_termo", pacienteId, null);
+        fecharJanelas();
+        mostrarAviso("Termo assinado!");
+        await recarregar();
+        verTermo(salvo.id);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+      botao.disabled = false;
+    });
+
+    // ---------- Ver / revogar ----------
+    function verTermo(id) {
+      const t = termos.find((x) => x.id === id);
+      document.getElementById("ver").innerHTML = `
+        <span class="etiqueta-tipo">${TIPOS_TERMO[t.tipo] || t.tipo}</span>
+        <h2>${escapar(t.nome_termo)}</h2>
+        ${t.revogado_em ? `<div class="alertas">Revogado em ${dataHora(t.revogado_em)}${t.revogado_motivo ? ": " + escapar(t.revogado_motivo) : ""}</div>` : ""}
+        <div class="texto-termo">${escapar(t.texto_final)}</div>
+        ${t.opcao_imagem ? `<p><strong>Opção escolhida:</strong> ${escapar(t.opcao_imagem)}</p>` : ""}
+        <div class="assinatura-salva"><img src="${t.assinatura}" alt="Assinatura">
+          <small>${escapar(t.assinante_nome)} (${escapar(t.assinante_relacao)}) · ${dataHora(t.assinado_em)}</small></div>
+        <div class="botoes-janela">
+          ${t.tipo === "imagem" && !t.revogado_em ? `<button type="button" class="secundario" onclick="revogar('${t.id}', this)">Revogar</button>` : ""}
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
+          <a class="botao" href="termo.html?id=${t.id}">Imprimir / PDF</a>
+        </div>`;
+      document.getElementById("janela-ver").classList.remove("oculto");
+    }
+
+    async function revogar(id, botao) {
+      if (!botao.dataset.confirmar) {
+        botao.dataset.confirmar = "1";
+        botao.insertAdjacentHTML("beforebegin", `<input id="motivo-revogar" placeholder="Motivo (opcional)" maxlength="150" style="flex-basis:100%">`);
+        botao.textContent = "Confirmar revogação";
+        return;
+      }
+      try {
+        await gravar("termos_assinados", { id, revogado_em: new Date().toISOString(), revogado_motivo: document.getElementById("motivo-revogar").value.trim() || null });
+        fecharJanelas(); mostrarAviso("Autorização revogada."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao revogar.", "erro"); }
+    }
+
+    // ---------- Modelos de termo (só a dona) ----------
+    function abrirModelos(editarId) {
+      const m = editarId === "novo" ? { nome: "", tipo: "consentimento", texto: "", ativo: true } : modelos.find((x) => x.id === editarId);
+      document.getElementById("modelos").innerHTML = m ? `
+        <h2>${m.id ? "Editar termo" : "Novo termo"}</h2>
+        <label for="mt-nome">Nome *</label><input id="mt-nome" value="${escapar(m.nome)}" maxlength="100">
+        <label for="mt-tipo">Tipo</label>
+        <select id="mt-tipo">${Object.entries(TIPOS_TERMO).map(([k, v]) => `<option value="${k}" ${k === m.tipo ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <label for="mt-texto">Texto *</label>
+        <textarea id="mt-texto" rows="14">${escapar(m.texto)}</textarea>
+        <p class="dica">Marcadores preenchidos na hora: {paciente} {cpf} {nascimento} {clinica} {profissional} {registro} {cidade} {data}.
+          No tipo "Uso de imagem", o paciente escolhe uma das opções de autorização. Termos já assinados não mudam.</p>
+        <div class="botoes-janela">
+          ${m.id ? `<button type="button" class="secundario" onclick="salvarModelo('${m.id}', ${m.ativo === false})">${m.ativo === false ? "Reativar" : "Desativar"}</button>` : ""}
+          <span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="abrirModelos()">Voltar</button>
+          <button type="button" onclick="salvarModelo('${m.id || ""}')">Salvar</button>
+        </div>` : `
+        <h2>Modelos de termo</h2>
+        ${modelos.map((x) => `<button type="button" class="opcao-modelo ${x.ativo === false ? "inativo" : ""}" onclick="abrirModelos('${x.id}')">
+          ${escapar(x.nome)}${x.ativo === false ? " (inativo)" : ""}<span>›</span></button>`).join("")}
+        <div class="botoes-janela"><button type="button" class="secundario" onclick="abrirModelos('novo')">+ Novo termo</button>
+          <span style="flex:1"></span><button type="button" onclick="fecharJanelas()">Fechar</button></div>`;
+      document.getElementById("janela-modelos").classList.remove("oculto");
+    }
+
+    async function salvarModelo(id, alternarAtivo) {
+      const atual = modelos.find((x) => x.id === id);
+      let registro;
+      if (alternarAtivo !== undefined) registro = { id, ativo: alternarAtivo };
+      else {
+        const nome = document.getElementById("mt-nome").value.trim(), texto = document.getElementById("mt-texto").value.trim();
+        if (!nome || !texto) { mostrarAviso("Preencha nome e texto.", "erro"); return; }
+        registro = { id: id || undefined, nome, texto, tipo: document.getElementById("mt-tipo").value,
+          ativo: atual ? atual.ativo !== false : true, ordem: atual?.ordem || modelos.length + 1 };
+      }
+      try {
+        await gravar("modelos_termo", registro);
+        modelos = (await listar("modelos_termo")).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+        mostrarAviso("Modelo salvo."); abrirModelos();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar.", "erro"); }
+    }
+
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    document.querySelectorAll(".janela").forEach((j) =>
+      j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
+
+    iniciar();
+  </script>
+</body>
+</html>

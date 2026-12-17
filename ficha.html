@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=14">
+  <link rel="stylesheet" href="estilo.css?v=15">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=14"></script>
-  <script src="comum.js?v=14"></script>
+  <script src="config.js?v=15"></script>
+  <script src="comum.js?v=15"></script>
 </head>
 <body>
   <header class="topo">
@@ -55,7 +55,7 @@
       <input id="f-data" type="date" required>
       <div id="campos"></div>
       <h3 class="subtitulo-form">Fotos</h3>
-      <p class="dica">Só com autorização de imagem assinada pelo paciente.</p>
+      <p class="dica" id="aviso-imagem">Só com autorização de imagem assinada pelo paciente.</p>
       <input id="f-fotos" type="file" accept="image/*" multiple>
       <div class="miniaturas" id="previa-fotos"></div>
       <div class="botoes-janela"><span style="flex:1"></span>
@@ -71,7 +71,7 @@
     const pacienteId = params.get("paciente");
     const agendamentoId = params.get("agendamento");
 
-    let usuario, clinica, paciente, modelos = [], registros = [], fotos = [];
+    let usuario, clinica, paciente, modelos = [], registros = [], fotos = [], termos = [];
     let filtro = "todos";
     let formAtual = null;        // { modelo, corrige } em preenchimento
     let fotosNovas = [];         // arquivos escolhidos no formulário
@@ -108,7 +108,8 @@
 
     async function recarregar() {
       try {
-        [registros, fotos] = await Promise.all([listarPor("registros", "paciente_id", pacienteId), listarPor("fotos", "paciente_id", pacienteId)]);
+        [registros, fotos, termos] = await Promise.all([listarPor("registros", "paciente_id", pacienteId),
+          listarPor("fotos", "paciente_id", pacienteId), listarPor("termos_assinados", "paciente_id", pacienteId).catch(() => [])]);
       } catch (erro) { console.error(erro); mostrarErroFixo("Erro ao carregar registros: " + (erro.message || erro)); return; }
       desenharCabeca();
       desenharFiltros();
@@ -161,7 +162,8 @@
           ${sessoesPlano ? `<div><strong>${desdePlano} de ${sessoesPlano}</strong><small>sessões do plano</small></div>` : ""}
           ${evolucoes[0] ? `<div><strong>${dataBR(evolucoes[0].data)}</strong><small>última evolução</small></div>` : ""}
           ${plano?.respostas?.reavaliacao ? `<div><strong>${dataBR(plano.respostas.reavaliacao)}</strong><small>reavaliação</small></div>` : ""}
-        </div>`;
+        </div>
+        <a class="link-ficha" href="termos.html?paciente=${pacienteId}">Termos assinados (${termos.length}) · imagem: ${escapar(autorizacaoImagem(termos) || "sem autorização")}</a>`;
     }
 
     function desenharFiltros() {
@@ -322,6 +324,12 @@
       document.getElementById("f-motivo").value = "";
       document.getElementById("f-data").value = base ? base.data : (params.get("data") || dataISO());
       document.getElementById("campos").innerHTML = (modelo.campos || []).map((c) => campoHtml(c, base?.respostas?.[c.id])).join("");
+      const img = autorizacaoImagem(termos);
+      const aviso = document.getElementById("aviso-imagem");
+      aviso.innerHTML = !img || img === OPCOES_IMAGEM[0]
+        ? `⚠️ Paciente <strong>sem autorização de imagem</strong>. <a href="termos.html?paciente=${pacienteId}&novo=imagem">Coletar assinatura</a> antes de tirar fotos.`
+        : `Autorização de imagem: ${escapar(img)}.`;
+      aviso.className = !img || img === OPCOES_IMAGEM[0] ? "alertas" : "dica";
       document.getElementById("janela-form").classList.remove("oculto");
     }
 

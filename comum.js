@@ -224,6 +224,13 @@ const DEMO_DADOS = {
   bloqueios: [],
   registros: [],
   fotos: [],
+  termos_assinados: [],
+  modelos_termo: [
+    { id: "t1", nome: "Termo de Consentimento Livre e Esclarecido (TCLE)", tipo: "consentimento", ordem: 1, ativo: true,
+      texto: "Eu, {paciente}, CPF {cpf}, declaro que fui informado(a) por {profissional}, {registro}, sobre os procedimentos indicados, seus objetivos, riscos e alternativas, e que não há garantia de resultado.\n\nAutorizo o registro das informações no prontuário, mantido em sigilo conforme a LGPD.\n\n{cidade}, {data}." },
+    { id: "t2", nome: "Autorização de uso de imagem", tipo: "imagem", ordem: 2, ativo: true,
+      texto: "Eu, {paciente}, CPF {cpf}, autorizo {profissional}, {registro}, a registrar fotos e vídeos das regiões tratadas, conforme a opção escolhida abaixo. Posso revogar esta autorização a qualquer momento.\n\n{cidade}, {data}." }
+  ],
   pacotes: [
     { id: "pc1", nome: "Pacote 10 sessões – Drenagem", servico_id: "s3", sessoes: 10, preco: 900, validade_dias: 120, ativo: true },
     { id: "pc2", nome: "Pacote 5 sessões – Fisioterapia", servico_id: "s1", sessoes: 5, preco: 800, validade_dias: 60, ativo: true }
@@ -369,6 +376,21 @@ function calcularUso(p, ags, faltaDesconta) {
   return { ...p, usadas, agendadas, restantes, livres, situacao };
 }
 const SITUACAO_PACOTE = { ativo: "Ativo", acabando: "Acabando", vencido: "Vencido", concluido: "Concluído", cancelado: "Cancelado" };
+
+// Opções do termo de imagem (a primeira não permite fotos)
+const OPCOES_IMAGEM = [
+  "Não autorizo fotos nem vídeos",
+  "Autorizo só para o prontuário (não divulgar)",
+  "Autorizo prontuário e divulgação, sem mostrar o rosto",
+  "Autorizo prontuário e divulgação, inclusive com o rosto"
+];
+
+// Situação da autorização de imagem do paciente, pelo termo mais recente não revogado
+function autorizacaoImagem(termos) {
+  const validos = termos.filter((t) => t.tipo === "imagem" && !t.revogado_em)
+    .sort((a, b) => b.assinado_em.localeCompare(a.assinado_em));
+  return validos[0]?.opcao_imagem || null;
+}
 
 // Perfis que podem ver dados clínicos (ficha, evolução, fotos)
 const PERFIS_CLINICOS = ["dono", "profissional"];

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termo assinado</title>
+  <meta name="claude:search" content="Termo assinado pelo paciente para imprimir ou salvar em PDF, com a marca da clínica, o texto do termo, a opção escolhida e a imagem da assinatura.">
+  <link rel="stylesheet" href="estilo.css?v=15">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=15"></script>
+  <script src="comum.js?v=15"></script>
+  <style>
+    .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
+    .barra-recibo .botao, .barra-recibo button { flex: 1; }
+    .folha { background: #fff; max-width: 760px; margin: 0 auto 40px; padding: 40px 44px; box-shadow: var(--sombra);
+             border-top: 8px solid var(--cor-primaria); font-size: 14.5px; }
+    .folha-topo { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #e1e6ec; padding-bottom: 16px; margin-bottom: 18px; }
+    .folha-topo .logo { width: 64px; height: 64px; box-shadow: none; border: 1px solid #e1e6ec; }
+    .folha-topo h1 { margin: 0; font-size: 1.3rem; }
+    .folha-topo small { color: #6b7785; display: block; }
+    .folha .texto-termo { background: none; border: 0; padding: 0; max-height: none; text-align: justify; line-height: 1.7; }
+    .assinatura-final { margin-top: 30px; text-align: center; }
+    .assinatura-final img { max-width: 320px; height: 110px; object-fit: contain; display: block; margin: 0 auto -6px; }
+    .assinatura-final .linha { border-top: 1px solid #333; width: 70%; margin: 0 auto 6px; }
+    .assinatura-final small { color: #6b7785; display: block; }
+    .selo { margin-top: 26px; font-size: .78rem; color: #6b7785; border-top: 1px dashed #d5dbe3; padding-top: 10px; }
+    @media print {
+      body { background: #fff; }
+      .barra-recibo { display: none !important; }
+      .folha { box-shadow: none; margin: 0; max-width: none; padding: 8mm 6mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-recibo">
+    <a class="botao secundario-link" href="javascript:history.back()">Voltar</a>
+    <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+  </div>
+  <article class="folha" id="folha"><p class="dica">Carregando...</p></article>
+
+  <script>
+    async function iniciar() {
+      const usuario = await exigirLogin();
+      if (!usuario) return;
+      if (!PERFIS_CLINICOS.includes(usuario.perfil)) { location.href = "index.html"; return; }
+      const clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      let t;
+      try { [t] = await listarPor("termos_assinados", "id", new URLSearchParams(location.search).get("id")); } catch (e) { console.error(e); }
+      if (!t) { document.getElementById("folha").innerHTML = "<p>Termo não encontrado.</p>"; return; }
+      const quando = new Date(t.assinado_em).toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" });
+      document.title = t.nome_termo;
+      document.getElementById("folha").innerHTML = `
+        <div class="folha-topo"><div class="logo" data-marca="logo"></div>
+          <div><h1>${escapar(clinica.nome)}</h1><small>${[clinica.registro, clinica.whatsapp, clinica.email].filter(Boolean).map(escapar).join(" · ")}</small></div></div>
+        <h2>${escapar(t.nome_termo)}</h2>
+        ${t.revogado_em ? `<p class="alertas">REVOGADO em ${new Date(t.revogado_em).toLocaleString("pt-BR")}${t.revogado_motivo ? ": " + escapar(t.revogado_motivo) : ""}</p>` : ""}
+        <div class="texto-termo">${escapar(t.texto_final)}</div>
+        ${t.opcao_imagem ? `<p><strong>Opção escolhida:</strong> ${escapar(t.opcao_imagem)}</p>` : ""}
+        <div class="assinatura-final">
+          <img src="${t.assinatura}" alt="Assinatura">
+          <div class="linha"></div>
+          <strong>${escapar(t.assinante_nome)}</strong><small>${escapar(t.assinante_relacao)}</small>
+        </div>
+        <p class="selo">Assinado eletronicamente na tela em ${quando}, na presença de ${escapar(t.profissional_nome || clinica.responsavel || "")}.
+          Registro nº ${escapar(t.id)}.</p>`;
+      aplicarMarca(clinica);
+    }
+    iniciar();
+  </script>
+</body>
+</html>
