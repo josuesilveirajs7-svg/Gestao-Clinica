@@ -15,7 +15,7 @@ on conflict (id) do nothing;
 insert into usuarios (id, clinica_id, nome, perfil)
 select u.id, c.id, 'Patrícia Castro', 'dono'
   from auth.users u, clinicas c
- where u.email = 'fisiopatriciapcast@gmail.com' and c.apelido = 'patricia-castro'
+ where u.email = 'patriciapcast@gmail.com' and c.apelido = 'patricia-castro'
 on conflict (id) do nothing;
 
 -- Confere: deve mostrar 2 linhas
