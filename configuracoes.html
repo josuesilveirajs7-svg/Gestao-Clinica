@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=19">
+  <link rel="stylesheet" href="estilo.css?v=20">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=19"></script>
-  <script src="comum.js?v=19"></script>
+  <script src="config.js?v=20"></script>
+  <script src="comum.js?v=20"></script>
 </head>
 <body>
   <header class="topo">
@@ -130,6 +130,15 @@
         <label for="cidade">Cidade</label>
         <input id="cidade" data-campo="cidade" maxlength="60" placeholder="Fortaleza">
       </section>
+      <!-- ===== Exportar ===== -->
+      <section class="cartao so-dono-config">
+        <h2>Exportar dados</h2>
+        <p class="dica">Cópia dos dados da clínica para guardar, levar para outro sistema ou atender um pedido da LGPD.</p>
+        <div class="acoes-rapidas">
+          <button type="button" class="secundario" onclick="exportarPacientesCSV()">Pacientes (planilha)</button>
+          <button type="button" class="secundario" onclick="exportarTudo()">Tudo (arquivo JSON)</button>
+        </div>
+      </section>
       <div data-rodape></div>
     </div>
 
@@ -189,6 +198,7 @@
       }
       clinica = await carregarClinica();
       aplicarMarca(clinica);
+      if (usuario.perfil !== "dono") document.querySelectorAll(".so-dono-config").forEach((el) => el.classList.add("oculto"));
       montarCores();
       montarPaletas();
       montarFontes();
@@ -265,6 +275,27 @@
         document.querySelector(`[data-inicio="${d}"]`).disabled = document.querySelector(`[data-fim="${d}"]`).disabled = !h[d];
       });
       document.getElementById("intervalo_min").value = c.intervalo_min || 0;
+    }
+
+    // ---------- Exportar ----------
+    async function exportarPacientesCSV() {
+      try {
+        const lista = (await listar("pacientes")).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        const csv = paraCSV(lista, [["nome", "Nome"], ["telefone", "WhatsApp"], ["email", "E-mail"], ["data_nascimento", "Nascimento"],
+          ["cpf", "CPF"], ["sexo", "Sexo"], ["cep", "CEP"], ["rua", "Rua"], ["numero", "Número"], ["complemento", "Complemento"],
+          ["bairro", "Bairro"], ["cidade", "Cidade"], ["referencia", "Referência"], ["origem", "Como conheceu"], ["observacoes", "Observações"], ["ativo", "Ativo"]]);
+        registrarAuditoria("exportar_pacientes", null);
+        baixarArquivo(`pacientes-${dataISO()}.csv`, csv, "text/csv;charset=utf-8");
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao exportar.", "erro"); }
+    }
+    async function exportarTudo() {
+      const tabelas = ["servicos", "categorias", "pacientes", "agendamentos", "bloqueios", "modelos_ficha", "registros", "fotos",
+        "pagamentos", "pacotes", "pacotes_paciente", "modelos_termo", "termos_assinados"];
+      const dados = { exportado_em: new Date().toISOString(), clinica };
+      mostrarAviso("Preparando o arquivo...");
+      for (const t of tabelas) { try { dados[t] = await listar(t); } catch { dados[t] = "sem permissão"; } }
+      registrarAuditoria("exportar_tudo", null);
+      baixarArquivo(`backup-${nomeArquivo(clinica.nome)}-${dataISO()}.json`, JSON.stringify(dados, null, 2), "application/json");
     }
 
     async function copiarLink() {

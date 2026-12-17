@@ -58,7 +58,7 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 
 ## Publicar uma mudança
 1. Testar no ambiente de teste.
-2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=20`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
+2. Nos arquivos `.html`, aumentar o número em `?v=` (ex.: `?v=21`) e, em `sw.js`, aumentar a `VERSAO` (ex.: `clinica-v2`) para os celulares baixarem a versão nova.
 3. Subir os arquivos alterados no GitHub.
 4. Anotar em `MUDANCAS.md`: data, o que mudou e por quê.
 
@@ -79,3 +79,8 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 4. **Equipe** → convidar a dona (perfil Dona). Enviar o link pelo WhatsApp.
 5. **Painel do administrador** → marcar os módulos contratados.
 6. Para voltar à sua clínica: Painel → clínica → Entrar nesta clínica.
+
+## Exportar dados (LGPD)
+- Um paciente: Pacientes → paciente → "Exportar dados do paciente (LGPD)" (só a dona). Gera um arquivo JSON.
+- Clínica inteira: Configurações → Exportar dados → planilha de pacientes (CSV) ou tudo (JSON).
+- Os arquivos de foto ficam no Supabase Storage (pasta privada "fotos"); entregar à parte se pedirem.

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de pacientes de um sistema para clínicas: busca por nome ou telefone, lista em ordem alfabética, resumo com atalhos para WhatsApp e mapa, e cadastro com endereço preenchido pelo CEP.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=19">
+  <link rel="stylesheet" href="estilo.css?v=20">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=19"></script>
-  <script src="comum.js?v=19"></script>
+  <script src="config.js?v=20"></script>
+  <script src="comum.js?v=20"></script>
 </head>
 <body>
   <header class="topo">
@@ -242,6 +242,7 @@
           <a class="botao secundario-link" href="termos.html?paciente=${p.id}">Termos</a></div>` : ""}
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         <div id="pacotes-resumo"></div>
+        ${usuario.perfil === "dono" ? `<button type="button" class="link" onclick="exportar('${p.id}')">Exportar dados do paciente (LGPD)</button>` : ""}
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>
@@ -317,6 +318,11 @@
     function alternarAtivo() {
       salvarPaciente({ id: editando.id, ativo: editando.ativo === false },
         editando.ativo === false ? "Paciente reativado." : "Paciente desativado.");
+    }
+
+    async function exportar(id) {
+      try { await exportarPaciente(id); mostrarAviso("Arquivo baixado."); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao exportar.", "erro"); }
     }
 
     function fecharJanelas() {

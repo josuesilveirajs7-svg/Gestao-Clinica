@@ -425,6 +425,34 @@ function autorizacaoImagem(termos) {
   return validos[0]?.opcao_imagem || null;
 }
 
+// ---------------------------------------------------------------------
+// EXPORTAR DADOS (LGPD: o paciente e a clínica têm direito aos seus dados)
+// ---------------------------------------------------------------------
+function baixarArquivo(nome, conteudo, tipo) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: nome });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+// Planilha CSV que abre certo no Excel brasileiro (ponto e vírgula e acentos)
+function paraCSV(lista, colunas) {
+  const cel = (v) => { const s = v == null ? "" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return "\ufeff" + [colunas.map(([, t]) => t).join(";"), ...lista.map((r) => colunas.map(([c]) => cel(r[c])).join(";"))].join("\r\n");
+}
+const nomeArquivo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+
+// Tudo de um paciente, num arquivo JSON
+async function exportarPaciente(pacienteId) {
+  const tabelas = ["agendamentos", "registros", "fotos", "pagamentos", "pacotes_paciente", "termos_assinados"];
+  const [p] = await listarPor("pacientes", "id", pacienteId);
+  const dados = { exportado_em: new Date().toISOString(), paciente: p };
+  for (const t of tabelas) { try { dados[t] = await listarPor(t, "paciente_id", pacienteId); } catch { dados[t] = "sem permissão"; } }
+  dados.observacao = "As fotos estão listadas pelo caminho no armazenamento; os arquivos de imagem são entregues à parte, se solicitados.";
+  registrarAuditoria("exportar_paciente", pacienteId);
+  baixarArquivo(`dados-${nomeArquivo(p.nome)}-${dataISO()}.json`, JSON.stringify(dados, null, 2), "application/json");
+}
+
 // Perfis que podem ver dados clínicos (ficha, evolução, fotos)
 const PERFIS_CLINICOS = ["dono", "profissional"];
 
