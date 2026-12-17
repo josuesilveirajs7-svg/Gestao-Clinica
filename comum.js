@@ -8,7 +8,7 @@ const DESENVOLVEDOR = "JS Sistemas";
 
 // Endereço oficial do sistema (usado no link de agendamento online).
 // Vazio = usa o endereço em que o app foi aberto.
-const ENDERECO_PUBLICO = "https://clinica-jssistemas.vercel.app/";
+const ENDERECO_PUBLICO = "https://jpsistemas.vercel.app/";
 
 // Modo demonstração: liga sozinho quando o config.js está vazio.
 // Os dados ficam só no navegador, para testar sem banco.
