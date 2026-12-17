@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=40">
+  <link rel="stylesheet" href="estilo.css?v=41">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=40"></script>
-  <script src="comum.js?v=40"></script>
+  <script src="config.js?v=41"></script>
+  <script src="comum.js?v=41"></script>
 </head>
 <body>
   <header class="topo">
@@ -80,6 +80,23 @@
         <select id="fonte_titulo" data-campo="fonte_titulo"></select>
         <label for="fonte_texto">Textos</label>
         <select id="fonte_texto" data-campo="fonte_texto"></select>
+      </section>
+
+      <!-- ===== Apresentação na página de agendamento ===== -->
+      <section class="cartao so-servicos" id="secao-sobre">
+        <h2>Apresentação na página de agendamento</h2>
+        <p class="dica">Aparece para o cliente abaixo da lista de serviços. Instagram, WhatsApp e endereço vêm de "Contatos".</p>
+        <label>Sua foto (opcional)</label>
+        <div class="linha-form">
+          <img id="foto-sobre" class="foto-sobre oculto" alt="" style="width:72px;height:72px">
+          <button type="button" class="secundario" onclick="document.getElementById('arquivo-sobre').click()">Escolher foto</button>
+          <button type="button" class="link-perigo oculto" id="tirar-foto-sobre" onclick="fotoSobre=null;mostrarFotoSobre()">Remover</button>
+        </div>
+        <input id="arquivo-sobre" type="file" accept="image/*" class="oculto">
+        <label for="sobre-titulo">Título</label>
+        <input id="sobre-titulo" maxlength="60" placeholder="Quem sou eu">
+        <label for="sobre-texto">Texto</label>
+        <textarea id="sobre-texto" rows="5" maxlength="1200" placeholder="Conte sua formação, há quanto tempo atende, especialidades e como é o seu atendimento."></textarea>
       </section>
 
       <!-- ===== Loja online (só para tipo Loja) ===== -->
@@ -573,6 +590,23 @@
       catch { document.getElementById("link-loja").select(); }
     }
 
+    // ---------- Apresentação (quem sou eu) ----------
+    let fotoSobre = null;
+    function mostrarFotoSobre() {
+      const img = document.getElementById("foto-sobre");
+      img.classList.toggle("oculto", !fotoSobre); if (fotoSobre) img.src = fotoSobre;
+      document.getElementById("tirar-foto-sobre").classList.toggle("oculto", !fotoSobre);
+    }
+    document.getElementById("arquivo-sobre").addEventListener("change", async (e) => {
+      const arquivo = e.target.files[0]; e.target.value = "";
+      if (!arquivo) return;
+      try {
+        const leve = await comprimirImagem(arquivo, 600, 0.85);
+        fotoSobre = await enviarLogo(clinica.id, new File([leve], "sobre.jpg", { type: "image/jpeg" }));
+        mostrarFotoSobre(); mostrarAviso("Foto carregada. Toque em Salvar.");
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto.", "erro"); }
+    });
+
     function mostrarModelosProntos() {
       document.getElementById("botao-modelos-prontos").classList.toggle("oculto", document.getElementById("tipo-negocio").value !== "salao");
     }
@@ -611,6 +645,9 @@
       mostrarModelosProntos();
       mostrarSecoesTipo();
       preencherLoja(c);
+      document.getElementById("sobre-titulo").value = c.sobre?.titulo || "";
+      document.getElementById("sobre-texto").value = c.sobre?.texto || "";
+      fotoSobre = c.sobre?.foto_url || null; mostrarFotoSobre();
       const fiscal = c.fiscal || {};
       document.getElementById("f-emissor").value = fiscal.emissor || "";
       document.getElementById("f-regime").value = fiscal.regime || "";
@@ -704,6 +741,7 @@
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
       dados.online_dias = Number(document.getElementById("online_dias").value);
       dados.tipo = document.getElementById("tipo-negocio").value;
+      dados.sobre = { titulo: document.getElementById("sobre-titulo").value.trim(), texto: document.getElementById("sobre-texto").value.trim(), foto_url: fotoSobre };
       // Pix vale para todos; o resto da loja só para o tipo Loja
       const pix = { pix_tipo: document.getElementById("l-pix-tipo").value, pix_chave: document.getElementById("l-pix-chave").value.trim(),
         pix_nome: document.getElementById("l-pix-nome").value.trim(), pix_cidade: document.getElementById("l-pix-cidade").value.trim() };

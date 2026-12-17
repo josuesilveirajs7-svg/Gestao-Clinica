@@ -7,17 +7,18 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=40">
+  <link rel="stylesheet" href="estilo.css?v=41">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=40"></script>
-  <script src="comum.js?v=40"></script>
+  <script src="config.js?v=41"></script>
+  <script src="comum.js?v=41"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
     <div class="logo grande" data-marca="logo"></div>
     <h1 data-marca="nome"></h1>
     <p class="slogan" data-marca="slogan"></p>
-    <div class="capa-contatos"><a id="capa-whats" class="chip-capa oculto" target="_blank" rel="noopener">WhatsApp</a></div>
+    <div class="capa-icones" id="capa-icones"></div>
+    <div class="capa-destaques" id="capa-destaques"></div>
   </header>
 
   <main class="conteudo conteudo-publico">
@@ -33,7 +34,8 @@
 
       <!-- 1. Serviço -->
       <section id="passo-1">
-        <h2>Qual atendimento você quer?</h2>
+        <h2>Agende seu horário</h2>
+        <p class="intro-agendar">Escolha o atendimento e veja os horários livres. Depois é só informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
         <div id="lista-servicos"></div>
       </section>
 
@@ -41,6 +43,7 @@
       <section id="passo-2" class="oculto">
         <button type="button" class="link voltar" onclick="irPasso(1)">‹ Trocar serviço</button>
         <h2 id="titulo-servico"></h2>
+        <p class="intro-agendar">Escolha o dia e o horário que ficam melhor para você.</p>
         <div id="bloco-modalidade" class="oculto">
           <label>Onde?</label>
           <div class="opcoes" id="modalidades"></div>
@@ -82,6 +85,9 @@
         </div>
       </section>
     </div>
+      <!-- Apresentação e informações (aparecem na primeira etapa) -->
+    <section class="cartao sobre-publico oculto" id="sobre"></section>
+    <section class="cartao info-publica oculto" id="info-publica"></section>
     <div data-rodape></div>
   </main>
 
@@ -102,12 +108,7 @@
       }
       aplicarMarca(info);
       document.title = "Agendar – " + info.nome;
-      if (info.whatsapp) {
-        const w = document.getElementById("capa-whats");
-        w.href = "https://wa.me/55" + String(info.whatsapp).replace(/\D/g, "");
-        w.textContent = "WhatsApp " + info.whatsapp;
-        w.classList.remove("oculto");
-      }
+      montarApresentacao();
       desenharServicos();
       document.getElementById("passos").classList.remove("oculto");
     }
@@ -142,6 +143,45 @@
       return { data: { ok: true }, error: null };
     }
 
+    // ---------- Capa, quem sou eu, horários e contatos ----------
+    const linkWhats = () => { const t = String(info.whatsapp || "").replace(/\D/g, ""); return t ? "https://wa.me/55" + t : ""; };
+    const linkInsta = () => info.instagram ? "https://instagram.com/" + String(info.instagram).replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "") : "";
+    const linkMapa = () => info.endereco ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(info.endereco + (info.cidade ? ", " + info.cidade : "")) : "";
+    function montarApresentacao() {
+      const botoes = [
+        linkWhats() && `<a class="icone-contato whats" href="${linkWhats()}" target="_blank" rel="noopener" aria-label="WhatsApp">${icone("whatsapp")}<span>WhatsApp</span></a>`,
+        linkInsta() && `<a class="icone-contato insta" href="${linkInsta()}" target="_blank" rel="noopener" aria-label="Instagram">${icone("instagram")}<span>Instagram</span></a>`,
+        linkMapa() && `<a class="icone-contato mapa" href="${linkMapa()}" target="_blank" rel="noopener" aria-label="Como chegar">${icone("mapa")}<span>Como chegar</span></a>`
+      ].filter(Boolean);
+      document.getElementById("capa-icones").innerHTML = botoes.join("");
+      const mods = info.modalidades || [];
+      const destaques = [
+        mods.includes("domicilio") && [icone("casa"), "Atendimento a domicílio"],
+        mods.includes("clinica") && [icone("mapa"), "Atendimento na clínica"],
+        info.registro && [icone("selo"), info.registro]
+      ].filter(Boolean);
+      document.getElementById("capa-destaques").innerHTML = destaques.map(([ic, t]) => `<span class="destaque-capa">${ic}${escapar(t)}</span>`).join("");
+      // Quem sou eu
+      const sb = info.sobre || {};
+      if (sb.texto) {
+        document.getElementById("sobre").innerHTML = `
+          ${sb.foto_url ? `<img class="foto-sobre" src="${sb.foto_url}" alt="">` : ""}
+          <h2>${escapar(sb.titulo || "Quem sou eu")}</h2>
+          ${info.registro ? `<p class="registro-sobre">${escapar(info.responsavel || "")}${info.responsavel ? " · " : ""}${escapar(info.registro)}</p>` : ""}
+          ${String(sb.texto).split(/\n+/).map((par) => `<p>${escapar(par)}</p>`).join("")}`;
+        document.getElementById("sobre").classList.remove("oculto");
+      }
+      // Horários e contato
+      const nomesDia = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+      const h = info.horarios || {};
+      const linhas = [1, 2, 3, 4, 5, 6, 0].filter((d) => h[d]).map((d) => `<li><span>${nomesDia[d]}</span><strong>${h[d][0]} às ${h[d][1]}</strong></li>`);
+      document.getElementById("info-publica").innerHTML = `
+        ${linhas.length ? `<h2>${icone("relogio")} Horário de atendimento</h2><ul class="lista-horarios">${linhas.join("")}</ul>` : ""}
+        ${info.endereco ? `<p class="endereco-publico">${icone("mapa")} ${escapar(info.endereco)}</p>` : ""}
+        ${linkWhats() ? `<a class="botao largo botao-whats" href="${linkWhats()}" target="_blank" rel="noopener">${icone("whatsapp")} Tirar dúvidas no WhatsApp</a>` : ""}`;
+      if (linhas.length || linkWhats()) document.getElementById("info-publica").classList.remove("oculto");
+    }
+
     function indisponivel() {
       document.getElementById("indisponivel").classList.remove("oculto");
       if (MODO_DEMO) document.getElementById("msg-indisponivel").textContent = "Esta página funciona quando o sistema está ligado ao banco de dados.";
@@ -154,6 +194,9 @@
         li.classList.toggle("feita", i < n - 1);
       });
       document.getElementById("etapas").classList.toggle("oculto", n === 4);
+      // Apresentação só na primeira etapa, para não atrapalhar o agendamento
+      document.getElementById("sobre").classList.toggle("oculto", n !== 1 || !info?.sobre?.texto);
+      document.getElementById("info-publica").classList.toggle("oculto", n !== 1 || !document.getElementById("info-publica").innerHTML.trim());
       scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -173,8 +216,14 @@
         <h3 class="titulo-grupo">${escapar(cat)}</h3>
         ${lista.map((s) => {
           const preco = precoTexto(s, modsDoServico(s)[0]);
+          const ms = modsDoServico(s);
           return `<button type="button" class="opcao-servico" onclick="escolherServico('${s.id}')">
-            <span><strong>${escapar(s.nome)}</strong><small>${duracaoTexto(s.duracao_min)}${preco ? " · " + preco : ""}</small></span><span>›</span>
+            <span class="servico-texto"><strong>${escapar(s.nome)}</strong>
+              ${s.descricao ? `<span class="servico-desc">${escapar(s.descricao)}</span>` : ""}
+              <span class="servico-meta"><span>${icone("relogio")}${duracaoTexto(s.duracao_min)}</span>
+                ${ms.includes("domicilio") ? `<span>${icone("casa")}${ms.length > 1 ? "Em casa ou no local" : "Em casa"}</span>` : ""}
+                ${preco ? `<span class="servico-preco">${preco}</span>` : ""}</span></span>
+            <span class="servico-seta">›</span>
           </button>`;
         }).join("")}`).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
     }

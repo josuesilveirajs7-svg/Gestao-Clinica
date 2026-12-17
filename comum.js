@@ -57,7 +57,9 @@ const CLINICA_DEMO = {
   falta_desconta: false,
   aviso_falta_h: 24,
   online_ativo: true, online_mostrar_preco: true, online_dias: 30,
-  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Bem Viver", pix_cidade: "Fortaleza" }
+  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Bem Viver", pix_cidade: "Fortaleza" },
+  endereco: "Av. Exemplo, 500 – Aldeota, Fortaleza",
+  sobre: { titulo: "Quem sou eu", texto: "Sou fisioterapeuta há 8 anos e atendo com carinho e pontualidade, na clínica ou no conforto da sua casa.\nTrabalho com reabilitação, dores na coluna e pós-operatório, além de tratamentos estéticos como drenagem linfática." }
 };
 const SALAO_DEMO = {
   ...CLINICA_DEMO, tipo: "salao",
@@ -927,6 +929,12 @@ const ICONES = {
   admin: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   sair: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  whatsapp: '<path d="M4 20l1.3-3.9A8.5 8.5 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8c-1-.4-1.8-1.2-2.2-2.2l.8-1-1-2z"/>',
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>',
+  mapa: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  casa: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  selo: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
   sacola: '<path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   etiqueta: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   loja: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9v11h16V9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/>',
