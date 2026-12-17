@@ -1,4 +1,4 @@
-# Manual técnico — Gestão Clínica
+# Manual técnico — JP Sistemas (agenda e gestão)
 
 ## O que cada arquivo faz
 | Arquivo | Função |
@@ -14,7 +14,8 @@
 | `agendar.html` | Página PÚBLICA de agendamento online (`agendar.html?c=apelido-da-clinica`) |
 | `termos.html` | Termos do paciente: assinatura com o dedo, revogação da imagem, modelos de termo |
 | `termo.html` | Termo assinado para imprimir ou salvar em PDF |
-| `admin.html` | Painel do administrador: clínicas, módulos, pausar, entrar para suporte, nova clínica |
+| `admin.html` | Painel do administrador: empresas clientes, tipo de negócio, módulos, pausar, entrar para suporte |
+| `negocio.sql` | Tipo de negócio, palavras das telas e modelos prontos para salão |
 | `equipe.html` | Equipe da clínica: perfis, ativar/desativar, convites |
 | `cadastro.html` | Página em que o convidado cria a própria senha |
 | `relatorios.html` | Relatórios: faturamento, atendimentos, faltas, ticket médio, serviços, origem, pacientes para retorno |
@@ -76,13 +77,28 @@ Com o `config.js` vazio, o app funciona sem banco e guarda tudo só no navegador
 | Nome no rodapé "Desenvolvido por" | `comum.js`, constante `DESENVOLVEDOR` |
 | Nome e ícone do app instalado | `manifest.json` e `icone-*.png` |
 
-## Cliente novo (passo a passo)
-1. Painel do administrador → **+ Nova clínica** (nome, apelido, cor, copiar modelos de outra clínica).
-2. Na clínica criada → **Entrar nesta clínica**.
-3. **Configurações**: logo, cores, horários, contatos, dados do recibo, agendamento online.
-4. **Equipe** → convidar a dona (perfil Dona). Enviar o link pelo WhatsApp.
-5. **Painel do administrador** → marcar os módulos contratados.
-6. Para voltar à sua clínica: Painel → clínica → Entrar nesta clínica.
+## Cliente novo (passo a passo, sem programar)
+Serve para clínica, estética, salão, barbearia, esmalteria ou outro negócio de atendimento com hora marcada.
+
+**Uma vez só:** rode `negocio.sql` no SQL Editor do Supabase (ou `tudo.sql`, que já inclui).
+
+1. **Painel do administrador → + Nova empresa**
+   - Nome, apelido do link (ex.: `salao-bella`), WhatsApp, cor principal.
+   - **Tipo de negócio**: Clínica/saúde, Estética, Salão/barbearia/esmalteria ou Outro.
+   - Salão: deixe marcado **Instalar modelos prontos** (6 fichas: cliente, diagnóstico capilar, cronograma, cabelo, unhas, barbearia; termo de química; autorização de imagem; 10 serviços sem preço).
+   - Clínica ou estética: em **Copiar modelos de** escolha a Patrícia Castro (fichas e termos de fisio e estética).
+2. Na empresa criada → **Entrar nesta empresa**.
+3. **Configurações**:
+   - Identidade (nome, frase, logo), cores, fontes, horários, contatos, dados do recibo.
+   - **Tipo de negócio e palavras**: confira as palavras. Ex.: salão usa "cliente", "salão", "ficha", "histórico". Pode trocar qualquer uma (ex.: "barbearia", feminina). Ao salvar, as telas recarregam com as palavras novas.
+   - Agendamento online: ligue e copie o link.
+4. **Serviços**: ajuste nomes, tempos e preços.
+5. **Modelos de ficha** e **Termos**: revise com a dona; dá para editar tudo na tela.
+6. **Equipe** → convidar a dona (perfil Dona). Mande o link pelo WhatsApp; ela cria a própria senha.
+7. **Painel do administrador** → marque só os módulos contratados (ex.: salão sem Nota fiscal).
+8. Para voltar à sua: Painel → Patrícia Castro → Entrar nesta empresa.
+
+**O que muda com o tipo:** só as palavras das telas, recibos e documentos impressos, e os modelos instalados. Agenda, pacotes, financeiro, relatórios e lembretes funcionam igual para todos. O painel do administrador continua com as palavras originais.
 
 ## Exportar dados (LGPD)
 - Um paciente: Pacientes → paciente → "Exportar dados do paciente (LGPD)" (só a dona). Gera um arquivo JSON.

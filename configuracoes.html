@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=23">
+  <link rel="stylesheet" href="estilo.css?v=24">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=23"></script>
-  <script src="comum.js?v=23"></script>
+  <script src="config.js?v=24"></script>
+  <script src="comum.js?v=24"></script>
 </head>
 <body>
   <header class="topo">
@@ -39,6 +39,29 @@
           <input id="arquivo-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="oculto">
         </div>
         <small style="color:#6b7785">Dica: PNG quadrado com fundo transparente, até 1 MB.</small>
+      </section>
+
+      <!-- ===== Tipo de negócio ===== -->
+      <section class="cartao" data-sem-traducao>
+        <h2>Tipo de negócio e palavras</h2>
+        <p class="dica">Escolha o tipo e as telas passam a usar as palavras dele. Dá para trocar qualquer palavra abaixo. Escreva no singular e minúsculo; mantenha o mesmo gênero da palavra original (ex.: "ficha" é feminino, "prontuário" é masculino).</p>
+        <label for="tipo-negocio">Tipo de negócio</label>
+        <select id="tipo-negocio"></select>
+        <div class="grade-palavras">
+          <div><label for="v-cliente">Quem é atendido (em vez de "paciente")</label><input id="v-cliente" data-palavra="cliente" maxlength="30"></div>
+          <div><label for="v-clientes">No plural</label><input id="v-clientes" data-palavra="clientes" maxlength="30"></div>
+          <div><label for="v-negocio">O negócio (em vez de "clínica")</label><input id="v-negocio" data-palavra="negocio" maxlength="30"></div>
+          <div><label for="v-genero">Essa palavra é</label><select id="v-genero" data-palavra="genero"><option value="a">feminina (a, da, na)</option><option value="o">masculina (o, do, no)</option></select></div>
+          <div><label for="v-ficha">Em vez de "ficha clínica"</label><input id="v-ficha" data-palavra="ficha" maxlength="30"></div>
+          <div><label for="v-prontuario">Em vez de "prontuário"</label><input id="v-prontuario" data-palavra="prontuario" maxlength="30"></div>
+          <div><label for="v-anamnese">Em vez de "anamnese"</label><input id="v-anamnese" data-palavra="anamnese" maxlength="30"></div>
+          <div><label for="v-evolucao">Em vez de "evolução"</label><input id="v-evolucao" data-palavra="evolucao" maxlength="30"></div>
+          <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
+        </div>
+        <div class="so-dono-config" id="caixa-modelos-prontos">
+          <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem e serviços de exemplo sem preço. Não apaga nem duplica nada.</p>
+          <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
+        </div>
       </section>
 
       <!-- ===== Cores ===== -->
@@ -222,6 +245,7 @@
       montarFontes();
       montarModalidades();
       montarHorarios();
+      montarTipos();
       preencher(clinica);
     }
 
@@ -327,6 +351,39 @@
       document.getElementById("fonte_texto").innerHTML = opcoes;
     }
 
+    // ---------- Tipo de negócio ----------
+    function montarTipos() {
+      const sel = document.getElementById("tipo-negocio");
+      sel.innerHTML = Object.entries(TIPOS_NEGOCIO).map(([k, t]) => `<option value="${k}">${t.nome}</option>`).join("");
+      sel.addEventListener("change", () => {
+        preencherPalavras({ tipo: sel.value }); // palavras padrão do tipo escolhido
+        mostrarModelosProntos();
+      });
+    }
+    function preencherPalavras(c) {
+      const v = palavrasDoNegocio(c);
+      document.querySelectorAll("[data-palavra]").forEach((el) => (el.value = v[el.dataset.palavra] || ""));
+    }
+    function mostrarModelosProntos() {
+      document.getElementById("botao-modelos-prontos").classList.toggle("oculto", document.getElementById("tipo-negocio").value !== "salao");
+    }
+    function lerPalavras() {
+      const v = {};
+      document.querySelectorAll("[data-palavra]").forEach((el) => {
+        const val = el.value.trim().toLowerCase();
+        v[el.dataset.palavra] = val || PALAVRAS_PADRAO[el.dataset.palavra];
+      });
+      return v;
+    }
+    async function instalarProntos(botao) {
+      if (MODO_DEMO) { mostrarAviso("Disponível só com o banco ligado.", "erro"); return; }
+      botao.disabled = true;
+      const { data, error } = await banco.rpc("instalar_modelos", { p_clinica: clinica.id, p_tipo: document.getElementById("tipo-negocio").value, p_servicos: true });
+      botao.disabled = false;
+      if (error) { console.error(error); mostrarAviso("Erro: rode o arquivo negocio.sql no Supabase.", "erro"); return; }
+      mostrarAviso(data);
+    }
+
     // Coloca os valores da clínica nos campos
     function preencher(c) {
       rascunho = { ...c };
@@ -340,6 +397,9 @@
       preencherHorarios(c);
       document.getElementById("falta_desconta").checked = !!c.falta_desconta;
       document.getElementById("aviso_falta_h").value = c.aviso_falta_h ?? 24;
+      document.getElementById("tipo-negocio").value = TIPOS_NEGOCIO[c.tipo] ? c.tipo : "clinica";
+      preencherPalavras(c);
+      mostrarModelosProntos();
       const fiscal = c.fiscal || {};
       document.getElementById("f-emissor").value = fiscal.emissor || "";
       document.getElementById("f-regime").value = fiscal.regime || "";
@@ -431,11 +491,16 @@
       dados.online_mostrar_preco = document.getElementById("online_mostrar_preco").checked;
       dados.online_antecedencia_h = Number(document.getElementById("online_antecedencia_h").value);
       dados.online_dias = Number(document.getElementById("online_dias").value);
+      dados.tipo = document.getElementById("tipo-negocio").value;
+      dados.vocabulario = lerPalavras();
+      const palavrasMudaram = dados.tipo !== (clinica.tipo || "clinica") ||
+        JSON.stringify(palavrasDoNegocio(dados)) !== JSON.stringify(palavrasDoNegocio(clinica));
       try {
         await salvarClinica(clinica.id, dados);
         clinica = { ...clinica, ...dados };
         aplicarMarca(clinica);
         mostrarAviso("Configurações salvas!");
+        if (palavrasMudaram) setTimeout(() => location.reload(), 900); // recarrega para as telas usarem as palavras novas
       } catch (erro) {
         mostrarAviso("Erro ao salvar. Tente de novo.", "erro");
       }

@@ -232,6 +232,7 @@ function aplicarMarca(c, alvo = document.documentElement) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.cor_secundaria);
     // Guarda a marca para a tela de login já abrir com a cara da clínica
     localStorage.setItem("ultima_marca", JSON.stringify(c));
+    aplicarPalavras(c);
   }
 }
 
@@ -594,3 +595,117 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Registra o service worker (deixa o app instalável no celular)
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ---------------------------------------------------------------------
+// TIPO DE NEGÓCIO E PALAVRAS DAS TELAS
+// O sistema foi escrito com palavras de clínica. Para outros negócios,
+// as telas trocam as palavras sozinhas, conforme o que está salvo em
+// clinicas.tipo e clinicas.vocabulario (editável em Configurações).
+// ---------------------------------------------------------------------
+const PALAVRAS_PADRAO = {
+  cliente: "paciente", clientes: "pacientes",
+  ficha: "ficha clínica", prontuario: "prontuário", anamnese: "anamnese",
+  evolucao: "evolução", plano: "plano de tratamento",
+  negocio: "clínica", genero: "a"
+};
+const TIPOS_NEGOCIO = {
+  clinica:  { nome: "Clínica ou consultório de saúde", palavras: {} },
+  estetica: { nome: "Estética", palavras: { cliente: "cliente", clientes: "clientes", ficha: "ficha",
+              prontuario: "histórico", evolucao: "sessão", negocio: "clínica", genero: "a" } },
+  salao:    { nome: "Salão de beleza, barbearia ou esmalteria", palavras: { cliente: "cliente", clientes: "clientes",
+              ficha: "ficha", prontuario: "histórico", anamnese: "entrevista", evolucao: "anotação",
+              plano: "plano de cuidados", negocio: "salão", genero: "o" } },
+  outro:    { nome: "Outro tipo de negócio", palavras: { cliente: "cliente", clientes: "clientes",
+              ficha: "ficha de atendimento", prontuario: "histórico", anamnese: "entrevista", evolucao: "anotação",
+              plano: "plano de atendimento", negocio: "empresa", genero: "a" } }
+};
+// Palavras finais de um negócio: padrão < tipo < o que a dona editou
+function palavrasDoNegocio(c) {
+  return { ...PALAVRAS_PADRAO, ...(TIPOS_NEGOCIO[c?.tipo]?.palavras || {}), ...(c?.vocabulario || {}) };
+}
+
+function plural(palavra) {
+  // "ficha da cliente" -> "fichas da cliente": só a parte antes de "de/da/do"
+  const partes = palavra.split(/(\s+(?:de|da|do|das|dos)\s+.*)$/);
+  const antes = partes[0].split(" ").map((p) =>
+    /ão$/.test(p) ? p.replace(/ão$/, "ões") : /[rsz]$/.test(p) ? p + "es" : /l$/.test(p) ? p.replace(/l$/, "is") :
+    /m$/.test(p) ? p.replace(/m$/, "ns") : p + "s").join(" ");
+  return antes + (partes[1] || "");
+}
+function mesmaCaixa(modelo, texto) {
+  if (modelo.length > 1 && modelo === modelo.toUpperCase()) return texto.toUpperCase();
+  return modelo[0] === modelo[0].toUpperCase() ? texto[0].toUpperCase() + texto.slice(1) : texto;
+}
+
+let regrasPalavras = [];
+function montarRegrasPalavras(c) {
+  const v = palavrasDoNegocio(c), p = PALAVRAS_PADRAO, regras = [];
+  const L = "\\p{L}";
+  const regra = (de, para) => regras.push([new RegExp(`(?<![${L}])(${de})(?![${L}])`, "giu"), para]);
+  const troca = (singular, novo, pluralDe, pluralNovo) => {
+    if (novo === singular) return;
+    regra(pluralDe || plural(singular), (m) => mesmaCaixa(m, pluralNovo || plural(novo)));
+    regra(singular, (m) => mesmaCaixa(m, novo));
+  };
+  troca("ficha clínica", v.ficha, "fichas clínicas");
+  troca("plano de tratamento", v.plano, "planos de tratamento");
+  troca(p.cliente, v.cliente, p.clientes, v.clientes);
+  troca("prontuário", v.prontuario);
+  troca("anamnese", v.anamnese);
+  troca("evolução", v.evolucao);
+  if (v.negocio !== p.negocio || v.genero !== p.genero) {
+    regra("dados clínicos|registros clínicos|perfis clínicos", (m) => m.split(" ")[0] + " de atendimento");
+    if (v.genero === "o") {
+      const art = { a: "o", da: "do", na: "no", pela: "pelo", uma: "um", esta: "este", nesta: "neste", desta: "deste",
+        essa: "esse", nessa: "nesse", dessa: "desse", sua: "seu", outra: "outro", nossa: "nosso", "à": "ao", nova: "novo" };
+      regras.push([new RegExp(`(?<![${L}])(${Object.keys(art).join("|")})\\s+(clínica)(?![${L}])`, "giu"),
+        (m, a, cl) => mesmaCaixa(a, art[a.toLowerCase()]) + " " + mesmaCaixa(cl, v.negocio)]);
+      regras.push([new RegExp(`(?<![${L}])(as|das|nas|suas)\\s+(clínicas)(?![${L}])`, "giu"),
+        (m, a, cl) => mesmaCaixa(a, { as: "os", das: "dos", nas: "nos", suas: "seus" }[a.toLowerCase()]) + " " + mesmaCaixa(cl, plural(v.negocio))]);
+    }
+    regra("clínicas", (m) => mesmaCaixa(m, plural(v.negocio)));
+    regra("clínica", (m) => mesmaCaixa(m, v.negocio));
+  }
+  regrasPalavras = regras;
+}
+function trocarPalavras(texto) {
+  if (!texto || !regrasPalavras.length) return texto;
+  for (const [re, para] of regrasPalavras) texto = texto.replace(re, para);
+  return texto;
+}
+const NAO_TRADUZIR = "script,style,textarea,[data-sem-traducao],[data-marca]";
+function traduzirTela(raiz) {
+  if (!regrasPalavras.length || !raiz) return;
+  if (raiz.nodeType === 3) {
+    if (raiz.parentElement && !raiz.parentElement.closest(NAO_TRADUZIR)) {
+      const novo = trocarPalavras(raiz.nodeValue);
+      if (novo !== raiz.nodeValue) raiz.nodeValue = novo;
+    }
+    return;
+  }
+  if (raiz.nodeType !== 1 || raiz.closest?.(NAO_TRADUZIR)) return;
+  const andar = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+  let no;
+  while ((no = andar.nextNode())) traduzirTela(no);
+  [raiz, ...raiz.querySelectorAll("[placeholder],[title],[aria-label],input[type=button],input[type=submit]")].forEach((el) => {
+    if (el.closest(NAO_TRADUZIR)) return;
+    ["placeholder", "title", "aria-label"].forEach((a) => {
+      const val = el.getAttribute?.(a);
+      if (val) { const novo = trocarPalavras(val); if (novo !== val) el.setAttribute(a, novo); }
+    });
+    if (el.tagName === "INPUT" && /button|submit/.test(el.type)) el.value = trocarPalavras(el.value);
+  });
+}
+let observadorPalavras = null;
+function aplicarPalavras(c) {
+  if (/admin\.html$/.test(location.pathname)) return; // painel do administrador fica com as palavras originais
+  montarRegrasPalavras(c);
+  if (!regrasPalavras.length) return;
+  const rodar = (fn) => { observadorPalavras?.disconnect(); fn(); observadorPalavras?.observe(document.documentElement, { childList: true, subtree: true, characterData: true }); };
+  rodar(() => { traduzirTela(document.body); document.title = trocarPalavras(document.title); });
+  if (!observadorPalavras) {
+    observadorPalavras = new MutationObserver((mudancas) => rodar(() => mudancas.forEach((m) =>
+      m.type === "characterData" ? traduzirTela(m.target) : m.addedNodes.forEach(traduzirTela))));
+    observadorPalavras.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  }
+}

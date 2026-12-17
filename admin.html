@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=23">
+  <link rel="stylesheet" href="estilo.css?v=24">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=23"></script>
-  <script src="comum.js?v=23"></script>
+  <script src="config.js?v=24"></script>
+  <script src="comum.js?v=24"></script>
 </head>
 <body>
   <header class="topo">
@@ -31,8 +31,10 @@
 
   <div class="janela oculto" id="janela-nova">
     <form class="cartao janela-caixa" id="form-nova" autocomplete="off">
-      <h2>Nova clínica</h2>
-      <label for="n-nome">Nome da clínica *</label><input id="n-nome" required maxlength="80">
+      <h2>Nova empresa cliente</h2>
+      <label for="n-nome">Nome da empresa *</label><input id="n-nome" required maxlength="80">
+      <label for="n-tipo">Tipo de negócio</label>
+      <select id="n-tipo"></select>
       <label for="n-apelido">Apelido no link (sem espaço) *</label>
       <input id="n-apelido" required maxlength="40" pattern="[a-z0-9-]+" placeholder="ex.: clinica-bella">
       <div class="duas-colunas">
@@ -40,14 +42,15 @@
         <div><label for="n-cor">Cor principal</label><input id="n-cor" type="color" value="#004AAD"></div>
       </div>
       <label for="n-modalidade">Atende</label>
-      <select id="n-modalidade"><option value="clinica">Na clínica</option><option value="domicilio">A domicílio</option><option value="ambos">Clínica e domicílio</option></select>
-      <label for="n-copiar">Copiar modelos de ficha e termos de</label>
+      <select id="n-modalidade"><option value="clinica">No local</option><option value="domicilio">A domicílio</option><option value="ambos">No local e a domicílio</option></select>
+      <label class="interruptor" id="linha-prontos"><input type="checkbox" id="n-prontos" checked> Instalar modelos prontos do tipo (fichas, termos e serviços de exemplo)</label>
+      <label for="n-copiar">Copiar modelos de ficha e termos de outra empresa</label>
       <select id="n-copiar"></select>
       <label class="interruptor"><input type="checkbox" id="n-servicos"> Copiar também categorias e serviços (sem preços)</label>
-      <p class="dica">Depois: entre na clínica, ajuste logo e cores em Configurações e convide a dona em Equipe.</p>
+      <p class="dica">Depois: entre na empresa, ajuste logo, cores e palavras em Configurações e convide a dona em Equipe.</p>
       <div class="botoes-janela"><span style="flex:1"></span>
         <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
-        <button type="submit" id="botao-criar">Criar clínica</button></div>
+        <button type="submit" id="botao-criar">Criar empresa</button></div>
     </form>
   </div>
   <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
@@ -95,7 +98,7 @@
       document.getElementById("detalhe").innerHTML = `
         <h2>${escapar(c.nome)}</h2>
         <p class="dica">Apelido: ${escapar(c.apelido)} · cliente desde ${new Date(c.criado_em).toLocaleDateString("pt-BR")}</p>
-        ${c.id !== usuario.clinica_id ? `<button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta clínica</button>` : ""}
+        ${c.id !== usuario.clinica_id ? `<button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta empresa</button>` : ""}
         <h3 class="subtitulo-form">Módulos contratados</h3>
         <div id="modulos">${Object.entries(MODULOS).map(([k, v]) =>
           `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
@@ -137,6 +140,8 @@
 
     function abrirNova() {
       document.getElementById("form-nova").reset();
+      document.getElementById("n-tipo").innerHTML = Object.entries(TIPOS_NEGOCIO).map(([k, t]) => `<option value="${k}">${t.nome}</option>`).join("");
+      mostrarProntos();
       document.getElementById("n-copiar").innerHTML = `<option value="">Não copiar (começar vazio)</option>` +
         clinicas.map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("");
       document.getElementById("janela-nova").classList.remove("oculto");
@@ -154,19 +159,29 @@
         nome: document.getElementById("n-nome").value.trim(), apelido,
         whatsapp: document.getElementById("n-whats").value.trim() || null,
         cor_primaria: document.getElementById("n-cor").value.toUpperCase(),
-        modalidades: mod === "ambos" ? ["clinica", "domicilio"] : [mod], modulos: {}
+        modalidades: mod === "ambos" ? ["clinica", "domicilio"] : [mod], modulos: {},
+        tipo: document.getElementById("n-tipo").value, vocabulario: {}
       }).select().single();
       if (error) { botao.disabled = false; console.error(error); mostrarAviso("Erro ao criar: " + error.message, "erro"); return; }
       const origem = document.getElementById("n-copiar").value;
       if (origem) {
         const { data: msg } = await banco.rpc("copiar_modelos", { p_origem: origem, p_destino: data.id, p_servicos: document.getElementById("n-servicos").checked });
-        mostrarAviso(msg || "Clínica criada.");
-      } else mostrarAviso("Clínica criada.");
+        mostrarAviso(msg || "Empresa criada.");
+      } else mostrarAviso("Empresa criada.");
+      if (document.getElementById("n-tipo").value === "salao" && document.getElementById("n-prontos").checked) {
+        const { data: msg2, error: e2 } = await banco.rpc("instalar_modelos", { p_clinica: data.id, p_tipo: "salao", p_servicos: true });
+        mostrarAviso(e2 ? "Empresa criada, mas faltou rodar o negocio.sql." : "Empresa criada. " + msg2, e2 ? "erro" : "ok");
+      }
       botao.disabled = false;
       fecharJanelas();
       await recarregar();
       abrirClinica(data.id);
     });
+
+    function mostrarProntos() {
+      document.getElementById("linha-prontos").classList.toggle("oculto", document.getElementById("n-tipo").value !== "salao");
+    }
+    document.getElementById("n-tipo").addEventListener("change", mostrarProntos);
 
     function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
     document.querySelectorAll(".janela").forEach((j) => j.addEventListener("click", (e) => { if (e.target === j) fecharJanelas(); }));
