@@ -4,7 +4,7 @@
   "description": "Gestão de atendimentos para clínicas e profissionais de saúde e estética · JP Sistemas",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#F8F8F8",
+  "background_color": "#111317",
   "theme_color": "#042C60",
   "lang": "pt-BR",
   "icons": [
