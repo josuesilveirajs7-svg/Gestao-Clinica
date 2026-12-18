@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=59">
+  <link rel="stylesheet" href="estilo.css?v=60">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=59"></script>
-  <script src="comum.js?v=59"></script>
+  <script src="config.js?v=60"></script>
+  <script src="comum.js?v=60"></script>
 </head>
 <body>
   <header class="topo">
@@ -72,11 +72,17 @@
 
     async function recarregar() {
       if (MODO_DEMO) {
-        clinicas = [{ ...CLINICA_DEMO, ativo: true, online_ativo: true, modulos: {}, usuarios: 2, pacientes: 2, agendamentos_30d: 3, ultimo_acesso: new Date().toISOString(), criado_em: new Date().toISOString() }];
+        clinicas = [{ ...CLINICA_DEMO, tipo: localStorage.getItem("modo_demo") || "clinica", ativo: true, online_ativo: true, modulos: {}, usuarios: 2, pacientes: 2, agendamentos_30d: 3, ultimo_acesso: new Date().toISOString(), criado_em: new Date().toISOString() }];
       } else {
         const { data, error } = await banco.rpc("resumo_clinicas");
         if (error) { console.error(error); mostrarAviso("Erro ao carregar clínicas.", "erro"); return; }
         clinicas = data || [];
+        // Garante o tipo mesmo sem o painel_admin.sql rodado
+        if (clinicas.length && clinicas[0].tipo === undefined) {
+          const { data: tipos } = await banco.from("clinicas").select("id, tipo");
+          const mapa = Object.fromEntries((tipos || []).map((t) => [t.id, t.tipo]));
+          clinicas.forEach((c) => (c.tipo = mapa[c.id]));
+        }
       }
       const ativas = clinicas.filter((c) => c.ativo);
       document.getElementById("totais").innerHTML = `
@@ -100,12 +106,16 @@
     function abrirClinica(id) {
       const c = clinicas.find((x) => x.id === id);
       const mods = c.modulos || {};
+      // Só os módulos que existem para o tipo de negócio
+      const chavesDoTipo = { loja: ["pacientes", "online", "nota_fiscal"] }[c.tipo];
+      const rotulos = { ...MODULOS, ...(c.tipo === "loja" ? { pacientes: "Clientes", online: "Loja online" } : {}) };
+      const listaMods = Object.entries(rotulos).filter(([k]) => !chavesDoTipo || chavesDoTipo.includes(k));
       document.getElementById("detalhe").innerHTML = `
         <h2>${escapar(c.nome)}</h2>
         <p class="dica">Apelido: ${escapar(c.apelido)} · cliente desde ${new Date(c.criado_em).toLocaleDateString("pt-BR")}</p>
         <button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta empresa</button>
         <h3 class="subtitulo-form">Módulos contratados</h3>
-        <div id="modulos">${Object.entries(MODULOS).map(([k, v]) =>
+        <div id="modulos">${listaMods.map(([k, v]) =>
           `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
         ${c.apelido === "patricia-castro" ? "" : `
         <h3 class="subtitulo-form">Excluir empresa</h3>
@@ -128,7 +138,7 @@
       fecharJanelas(); mostrarAviso(msg); await recarregar();
     }
     function salvarModulos(id) {
-      const modulos = {};
+      const modulos = { ...((clinicas.find((x) => x.id === id) || {}).modulos || {}) };
       document.querySelectorAll("[data-mod]").forEach((c) => (modulos[c.dataset.mod] = c.checked));
       atualizarClinica(id, { modulos }, "Módulos salvos.");
     }

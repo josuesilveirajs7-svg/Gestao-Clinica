@@ -899,3 +899,4 @@ label.mini { font-size: .78rem; color: #6b7685; margin: 8px 0 2px; }
 .grupo-comissao .linha-mov { padding: 9px 14px; }
 .valor-comissao { font-size: 1.1rem; color: var(--cor-secundaria); }
 .secundario.perigo { color: #b42318; border-color: #b42318; margin-top: 8px; }
+#detalhe .botoes-janela { position: sticky; bottom: -1px; background: #fff; padding: 12px 0 4px; margin-top: 12px; }
