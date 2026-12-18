@@ -2841,6 +2841,7 @@ begin
 end $$;
 revoke all on function replicar_empresa(uuid, text, text) from public, anon;
 grant execute on function replicar_empresa(uuid, text, text) to authenticated;
+
 -- =====================================================================
 -- JP Sistemas · Cobrança dos clientes (só o administrador vê e mexe)
 --  - jp_config: sua chave Pix, nome, cidade e link de cartão
@@ -2874,23 +2875,38 @@ create policy jp_pagamentos_admin on jp_pagamentos for all to authenticated
   using (meu_perfil() = 'admin_sistema') with check (meu_perfil() = 'admin_sistema');
 revoke all on jp_config, jp_assinaturas, jp_pagamentos from anon;
 
+-- Novidades: implantação, gratuito e tipo do pagamento (roda sem problema se já existir)
+alter table jp_assinaturas add column if not exists implantacao numeric(10,2);
+alter table jp_assinaturas add column if not exists implantacao_paga_em date;
+alter table jp_assinaturas add column if not exists gratuito boolean not null default false;
+alter table jp_pagamentos add column if not exists tipo text not null default 'mensalidade';
+drop function if exists registrar_pagamento_jp(uuid, numeric, int, text, date, text);
+
 -- Registra um pagamento e empurra o "pago até" pelos meses pagos.
 -- Pagou em dia: soma a partir do vencimento. Pagou atrasado: soma a partir do dia do pagamento.
 create or replace function registrar_pagamento_jp(p_clinica uuid, p_valor numeric, p_meses int,
-  p_forma text default null, p_pago_em date default current_date, p_obs text default null) returns text
+  p_forma text default null, p_pago_em date default current_date, p_obs text default null, p_tipo text default 'mensalidade') returns text
 language plpgsql security definer set search_path = public as $$
-declare base date; novo date; dv int;
+declare base date; novo date;
 begin
   if meu_perfil() is distinct from 'admin_sistema' then return 'Só o administrador pode registrar pagamentos.'; end if;
   if p_valor is null or p_valor <= 0 then return 'Informe o valor pago.'; end if;
-  if coalesce(p_meses, 0) < 1 or p_meses > 36 then return 'Informe de 1 a 36 meses.'; end if;
+  if p_tipo not in ('mensalidade', 'implantacao') then return 'Tipo de pagamento inválido.'; end if;
   if not exists (select 1 from clinicas where id = p_clinica) then return 'Empresa não encontrada.'; end if;
   insert into jp_assinaturas (clinica_id) values (p_clinica) on conflict do nothing;
-  select greatest(coalesce(pago_ate, p_pago_em), p_pago_em), dia_venc into base, dv from jp_assinaturas where clinica_id = p_clinica;
+  if p_tipo = 'implantacao' then
+    -- Implantação paga: a primeira mensalidade só vence no mês seguinte
+    insert into jp_pagamentos (clinica_id, valor, pago_em, meses, forma, obs, tipo) values (p_clinica, p_valor, p_pago_em, 0, p_forma, p_obs, 'implantacao');
+    update jp_assinaturas set implantacao_paga_em = p_pago_em, implantacao = coalesce(implantacao, p_valor),
+      pago_ate = greatest(coalesce(pago_ate, p_pago_em), (p_pago_em + interval '1 month')::date), atualizado_em = now() where clinica_id = p_clinica;
+    return 'ok';
+  end if;
+  if coalesce(p_meses, 0) < 1 or p_meses > 36 then return 'Informe de 1 a 36 meses.'; end if;
+  select greatest(coalesce(pago_ate, p_pago_em), p_pago_em) into base from jp_assinaturas where clinica_id = p_clinica;
   novo := (base + (p_meses || ' months')::interval)::date;
-  insert into jp_pagamentos (clinica_id, valor, pago_em, meses, forma, obs) values (p_clinica, p_valor, p_pago_em, p_meses, p_forma, p_obs);
+  insert into jp_pagamentos (clinica_id, valor, pago_em, meses, forma, obs, tipo) values (p_clinica, p_valor, p_pago_em, p_meses, p_forma, p_obs, 'mensalidade');
   update jp_assinaturas set pago_ate = novo, atualizado_em = now() where clinica_id = p_clinica;
   return 'ok';
 end $$;
-revoke all on function registrar_pagamento_jp(uuid, numeric, int, text, date, text) from public, anon;
-grant execute on function registrar_pagamento_jp(uuid, numeric, int, text, date, text) to authenticated;
+revoke all on function registrar_pagamento_jp(uuid, numeric, int, text, date, text, text) from public, anon;
+grant execute on function registrar_pagamento_jp(uuid, numeric, int, text, date, text, text) to authenticated;
