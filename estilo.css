@@ -795,3 +795,8 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .pacote-publico .indicadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pacote-publico .indicadores > div { text-align: center; }
 .ic-pacote .ic { color: #fff; stroke: #fff; }
+.quer-pacote { display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, var(--cor-destaque) 14%, #fff); border: 1px solid color-mix(in srgb, var(--cor-destaque) 45%, #fff);
+  border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.quer-pacote strong { display: flex; align-items: center; gap: 8px; }
+.quer-pacote strong .ic { width: 20px; height: 20px; color: var(--cor-destaque); }
+.quer-pacote span { color: #5d6774; font-size: .9rem; }

@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=48">
+  <link rel="stylesheet" href="estilo.css?v=49">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=48"></script>
-  <script src="comum.js?v=48"></script>
+  <script src="config.js?v=49"></script>
+  <script src="comum.js?v=49"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -197,6 +197,7 @@
       await gravar("agendamentos", { paciente_id: pac.id, servico_id: p.p_servico, data: p.p_data, hora: p.p_hora,
         duracao_min: escolha.servico.duracao_min, modalidade: p.p_modalidade,
         observacoes: [p.p_endereco && "Endereço: " + p.p_endereco, p.p_obs].filter(Boolean).join(" · ") || null, status: "solicitado", origem: "online",
+        pacote_sessoes: p.p_pacote_sessoes || null,
         preco: escolha.servico["preco_" + p.p_modalidade] ?? null });
       return { data: { ok: true }, error: null };
     }
@@ -402,6 +403,7 @@
         p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
         p_obs: [pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
           document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
+      if (pacoteEscolhido()) pedido.p_pacote_sessoes = pacoteEscolhido().sessoes;
       let resposta;
       if (meuPacote) {
         const dadosPacote = { p_pacote: pacoteId, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,

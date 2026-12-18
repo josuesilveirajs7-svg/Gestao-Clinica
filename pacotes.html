@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=48">
+  <link rel="stylesheet" href="estilo.css?v=49">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=48"></script>
-  <script src="comum.js?v=48"></script>
+  <script src="config.js?v=49"></script>
+  <script src="comum.js?v=49"></script>
 </head>
 <body>
   <header class="topo">
@@ -146,7 +146,21 @@
       document.getElementById("v-servico").innerHTML = opcoesServico;
       document.getElementById("c-servico").innerHTML = opcoesServico;
       await recarregar();
-      if (params.get("paciente") && vende) abrirVenda(params.get("paciente"));
+      if (params.get("paciente") && vende) {
+        // Vindo da Agenda: cliente pediu pacote no agendamento online
+        const qtd = Number(params.get("sessoes")) || null, serv = params.get("servico") || "";
+        const doCatalogo = qtd ? catalogo.find((k) => k.ativo !== false && k.sessoes === qtd && (!k.servico_id || k.servico_id === serv)) : null;
+        abrirVenda(params.get("paciente"), doCatalogo?.id || (qtd ? "" : undefined));
+        if (qtd && !doCatalogo) {
+          document.getElementById("v-modelo").value = "";
+          document.getElementById("v-servico").value = serv;
+          document.getElementById("v-sessoes").value = qtd;
+          const sv = servicos.find((x) => x.id === serv);
+          document.getElementById("v-nome").value = `Pacote ${qtd} sessões${sv ? " – " + sv.nome : ""}`;
+          document.getElementById("v-preco").value = "";
+        }
+        if (params.get("agendamento")) document.getElementById("v-obs").value = "Pedido pelo agendamento online.";
+      }
     }
 
     async function recarregar() {
@@ -378,6 +392,13 @@
           data_compra: compra, validade: document.getElementById("v-validade").value || null,
           pagamento_id: pagamentoId, cancelado: false,
           observacoes: document.getElementById("v-obs").value.trim() || null });
+        // A sessão do pedido online entra no pacote
+        const agPedido = params.get("agendamento");
+        if (agPedido && params.get("paciente") === p.id) {
+          try { await gravar("agendamentos", { id: agPedido, pacote_paciente_id: vendido.id, preco: null }); } catch (e) { console.error(e); }
+          history.replaceState(null, "", "pacotes.html");
+          params.delete("agendamento");
+        }
         fecharJanelas();
         mostrarAviso("Pacote vendido!");
         filtro = "ativos";

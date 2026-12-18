@@ -634,7 +634,7 @@ async function carregarPacotesComUso(pacienteId, faltaDesconta) {
 function calcularUso(p, ags, faltaDesconta) {
   const conta = (a) => a.status === "atendido" || (faltaDesconta && a.status === "faltou");
   const usadas = ags.filter(conta).length;
-  const agendadas = ags.filter((a) => a.status === "agendado" || a.status === "confirmado").length;
+  const agendadas = ags.filter((a) => ["agendado", "confirmado", "solicitado"].includes(a.status)).length;
   const restantes = Math.max(0, p.sessoes_total - usadas);
   const livres = Math.max(0, restantes - agendadas);
   let situacao = "ativo";
