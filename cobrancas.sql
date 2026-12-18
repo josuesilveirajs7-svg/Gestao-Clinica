@@ -1,0 +1,53 @@
+-- =====================================================================
+-- JP Sistemas · Cobrança dos clientes (só o administrador vê e mexe)
+--  - jp_config: sua chave Pix, nome, cidade e link de cartão
+--  - jp_assinaturas: mensalidade, dia do vencimento e "pago até" de cada empresa
+--  - jp_pagamentos: histórico de pagamentos recebidos
+-- Pode rodar mais de uma vez.
+-- =====================================================================
+create table if not exists jp_config (chave text primary key, valor text);
+create table if not exists jp_assinaturas (
+  clinica_id uuid primary key references clinicas(id) on delete cascade,
+  mensalidade numeric(10,2), dia_venc int check (dia_venc between 1 and 31),
+  pago_ate date, obs text, atualizado_em timestamptz default now());
+create table if not exists jp_pagamentos (
+  id uuid primary key default gen_random_uuid(),
+  clinica_id uuid not null references clinicas(id) on delete cascade,
+  valor numeric(10,2) not null, pago_em date not null default current_date,
+  meses int not null default 1, forma text, obs text, criado_em timestamptz default now());
+create index if not exists jp_pagamentos_clinica on jp_pagamentos (clinica_id, pago_em desc);
+
+alter table jp_config enable row level security;
+alter table jp_assinaturas enable row level security;
+alter table jp_pagamentos enable row level security;
+drop policy if exists jp_config_admin on jp_config;
+create policy jp_config_admin on jp_config for all to authenticated
+  using (meu_perfil() = 'admin_sistema') with check (meu_perfil() = 'admin_sistema');
+drop policy if exists jp_assinaturas_admin on jp_assinaturas;
+create policy jp_assinaturas_admin on jp_assinaturas for all to authenticated
+  using (meu_perfil() = 'admin_sistema') with check (meu_perfil() = 'admin_sistema');
+drop policy if exists jp_pagamentos_admin on jp_pagamentos;
+create policy jp_pagamentos_admin on jp_pagamentos for all to authenticated
+  using (meu_perfil() = 'admin_sistema') with check (meu_perfil() = 'admin_sistema');
+revoke all on jp_config, jp_assinaturas, jp_pagamentos from anon;
+
+-- Registra um pagamento e empurra o "pago até" pelos meses pagos.
+-- Pagou em dia: soma a partir do vencimento. Pagou atrasado: soma a partir do dia do pagamento.
+create or replace function registrar_pagamento_jp(p_clinica uuid, p_valor numeric, p_meses int,
+  p_forma text default null, p_pago_em date default current_date, p_obs text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare base date; novo date; dv int;
+begin
+  if meu_perfil() is distinct from 'admin_sistema' then return 'Só o administrador pode registrar pagamentos.'; end if;
+  if p_valor is null or p_valor <= 0 then return 'Informe o valor pago.'; end if;
+  if coalesce(p_meses, 0) < 1 or p_meses > 36 then return 'Informe de 1 a 36 meses.'; end if;
+  if not exists (select 1 from clinicas where id = p_clinica) then return 'Empresa não encontrada.'; end if;
+  insert into jp_assinaturas (clinica_id) values (p_clinica) on conflict do nothing;
+  select greatest(coalesce(pago_ate, p_pago_em), p_pago_em), dia_venc into base, dv from jp_assinaturas where clinica_id = p_clinica;
+  novo := (base + (p_meses || ' months')::interval)::date;
+  insert into jp_pagamentos (clinica_id, valor, pago_em, meses, forma, obs) values (p_clinica, p_valor, p_pago_em, p_meses, p_forma, p_obs);
+  update jp_assinaturas set pago_ate = novo, atualizado_em = now() where clinica_id = p_clinica;
+  return 'ok';
+end $$;
+revoke all on function registrar_pagamento_jp(uuid, numeric, int, text, date, text) from public, anon;
+grant execute on function registrar_pagamento_jp(uuid, numeric, int, text, date, text) to authenticated;

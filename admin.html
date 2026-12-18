@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=65">
+  <link rel="stylesheet" href="estilo.css?v=66">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=65"></script>
-  <script src="comum.js?v=65"></script>
+  <script src="config.js?v=66"></script>
+  <script src="comum.js?v=66"></script>
 </head>
 <body>
   <header class="topo">
@@ -26,6 +26,7 @@
   </main>
 
   <div class="barra-salvar">
+    <button type="button" class="secundario" onclick="abrirDadosCobranca()">Dados de cobrança</button>
     <button type="button" onclick="abrirNova()">+ Nova clínica</button>
   </div>
 
@@ -56,6 +57,24 @@
         <button type="submit" id="botao-criar">Criar empresa</button></div>
     </form>
   </div>
+  <div class="janela oculto" id="janela-cobranca">
+    <form class="cartao janela-caixa" id="form-cobranca" autocomplete="off">
+      <h2>Meus dados de cobrança</h2>
+      <p class="dica">Aparecem na mensagem de cobrança que você manda ao cliente. A chave Pix é pública, não é senha.</p>
+      <label for="cb-tipo">Tipo da chave Pix</label>
+      <select id="cb-tipo"><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="telefone">Celular</option><option value="email">E-mail</option><option value="aleatoria">Chave aleatória</option></select>
+      <label for="cb-chave">Chave Pix</label><input id="cb-chave" maxlength="80" autocapitalize="off">
+      <label for="cb-nome">Nome que aparece no Pix (até 25 letras)</label><input id="cb-nome" maxlength="25" placeholder="Josué Silveira">
+      <label for="cb-cidade">Cidade (até 15 letras)</label><input id="cb-cidade" maxlength="15" placeholder="Fortaleza">
+      <label for="cb-cartao">Link de pagamento no cartão (opcional)</label>
+      <input id="cb-cartao" maxlength="300" inputmode="url" placeholder="https://..." autocapitalize="off">
+      <p class="dica">Para cartão: crie um link de pagamento no seu Mercado Pago, InfinitePay, PagBank ou similar e cole aqui. O sistema só envia o link.</p>
+      <label for="cb-mensal">Mensalidade padrão (R$)</label><input id="cb-mensal" inputmode="decimal" placeholder="59,00">
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit">Salvar</button></div>
+    </form>
+  </div>
   <div class="janela oculto" id="janela-detalhe"><div class="cartao janela-caixa" id="detalhe"></div></div>
 
   <script>
@@ -84,22 +103,30 @@
           clinicas.forEach((c) => (c.tipo = mapa[c.id]));
         }
       }
+      await carregarCobranca();
+      desenharLista();
+    }
+    function desenharLista() {
       const ativas = clinicas.filter((c) => c.ativo);
+      const vencidas = clinicas.filter((c) => c.ativo && estadoCobranca(c.id).ordem === 0).length;
+      const receita = ativas.reduce((s, c) => s + Number((cob.assin[c.id] || {}).mensalidade || 0), 0);
       document.getElementById("totais").innerHTML = `
         <div class="cartao-numero"><small>Empresas cadastradas</small><strong>${clinicas.length}</strong></div>
         <div class="cartao-numero"><small>Ativas</small><strong>${ativas.length}</strong></div>
         <div class="cartao-numero"><small>Pacientes</small><strong>${clinicas.reduce((s, c) => s + Number(c.pacientes || 0), 0)}</strong></div>
+        <div class="cartao-numero"><small>Mensalidades vencidas</small><strong class="${vencidas ? "negativo" : ""}">${vencidas}</strong></div>
+        <div class="cartao-numero"><small>Receita mensal</small><strong>${brl(receita)}</strong></div>
         <div class="cartao-numero"><small>Atend. 30 dias</small><strong>${clinicas.reduce((s, c) => s + Number(c.agendamentos_30d || 0), 0)}</strong></div>`;
       const atual = clinicas.find((c) => c.id === usuario.clinica_id);
       document.getElementById("clinica-atual").textContent = atual ? `Último acesso seu: ${atual.nome}` : "";
-      document.getElementById("lista").innerHTML = clinicas.map((c) => `
+      document.getElementById("lista").innerHTML = [...clinicas].sort((x, y) => estadoCobranca(x.id).ordem - estadoCobranca(y.id).ordem).map((c) => { const est = estadoCobranca(c.id); return `
         <div class="item-servico ${c.ativo ? "" : "inativo"}" onclick="abrirClinica('${c.id}')">
           <div class="info"><strong>${escapar(c.nome)}</strong>
             <small>${(TIPOS_NEGOCIO[c.tipo] || {}).nome ? TIPOS_NEGOCIO[c.tipo].nome + " · " : ""}${c.usuarios} usuário(s) · ${c.pacientes} ${c.tipo === 'loja' ? 'cliente(s)' : 'paciente(s)'} · ${c.agendamentos_30d} atend. em 30 dias
               · último acesso ${c.ultimo_acesso ? new Date(c.ultimo_acesso).toLocaleDateString("pt-BR") : "nunca"}
-              ${c.ativo ? "" : ' · <span class="etiqueta">pausada</span>'}</small></div>
+              ${c.ativo ? "" : ' · <span class="etiqueta">pausada</span>'}<br><b class="${est.classe}">Mensalidade: ${est.texto}</b></small></div>
           <span class="seta">›</span>
-        </div>`).join("");
+        </div>`; }).join("");
     }
 
     // ---------- Detalhe da clínica ----------
@@ -114,6 +141,8 @@
         <h2>${escapar(c.nome)}</h2>
         <p class="dica">Apelido: ${escapar(c.apelido)} · cliente desde ${new Date(c.criado_em).toLocaleDateString("pt-BR")}</p>
         <button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta empresa</button>
+        <h3 class="subtitulo-form">Cobrança</h3>
+        <div id="area-cobranca"></div>
         <h3 class="subtitulo-form">Módulos contratados</h3>
         <div id="modulos">${listaMods.map(([k, v]) =>
           `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
@@ -135,6 +164,7 @@
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="salvarModulos('${c.id}')">Salvar módulos</button>
         </div>`;
+      desenharCobranca(id);
       document.getElementById("janela-detalhe").classList.remove("oculto");
     }
 
@@ -153,6 +183,135 @@
       if (!ativar && !botao.dataset.ok) { botao.dataset.ok = 1; botao.textContent = "Toque de novo: ninguém da clínica entra"; return; }
       atualizarClinica(id, { ativo: ativar }, ativar ? "Clínica reativada." : "Clínica pausada.");
     }
+    // ---------- Cobrança ----------
+    let cob = { assin: {}, pags: [], cfg: {}, fones: {} };
+    const num2 = (t) => { const n = parseFloat(String(t ?? "").replace(/\./g, "").replace(",", ".")); return isNaN(n) ? null : n; };
+    const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const dataBR = (iso) => iso ? iso.split("-").reverse().join("/") : "—";
+    const hojeISO = () => dataISO(new Date());
+    const diasAte = (iso) => Math.round((new Date(iso + "T00:00:00") - new Date(hojeISO() + "T00:00:00")) / 86400000);
+    function estadoCobranca(id) {
+      const s = cob.assin[id];
+      if (!s || !s.pago_ate) return { classe: "", texto: "sem cobrança", ordem: 3 };
+      const d = diasAte(s.pago_ate);
+      if (d < 0) return { classe: "negativo", texto: `vencida há ${-d} dia${d === -1 ? "" : "s"}`, ordem: 0 };
+      if (d <= 5) return { classe: "aviso", texto: d === 0 ? "vence hoje" : `vence em ${d} dia${d === 1 ? "" : "s"}`, ordem: 1 };
+      return { classe: "", texto: "em dia até " + dataBR(s.pago_ate), ordem: 2 };
+    }
+    function demoJP() { try { return JSON.parse(localStorage.getItem("demo_jp")) || { assin: {}, pags: [], cfg: {} }; } catch { return { assin: {}, pags: [], cfg: {} }; } }
+    async function carregarCobranca() {
+      if (MODO_DEMO) { const d = demoJP(); cob = { assin: d.assin, pags: d.pags, cfg: d.cfg, fones: Object.fromEntries(clinicas.map((c) => [c.id, c.whatsapp || ""])) }; return true; }
+      try {
+        const [a1, p1, c1, f1] = await Promise.all([banco.from("jp_assinaturas").select("*"), banco.from("jp_pagamentos").select("*").order("pago_em", { ascending: false }),
+          banco.from("jp_config").select("*"), banco.from("clinicas").select("id, whatsapp")]);
+        if (a1.error || p1.error || c1.error) throw (a1.error || p1.error || c1.error);
+        cob = { assin: Object.fromEntries((a1.data || []).map((x) => [x.clinica_id, x])), pags: p1.data || [], cfg: Object.fromEntries((c1.data || []).map((x) => [x.chave, x.valor])),
+          fones: Object.fromEntries((f1.data || []).map((x) => [x.id, x.whatsapp || ""])) };
+        return true;
+      } catch (e) { console.error(e); cob = { assin: {}, pags: [], cfg: {}, fones: {} }; return false; }
+    }
+    function crc16(texto) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < texto.length; i++) { crc ^= texto.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF; }
+      return crc.toString(16).toUpperCase().padStart(4, "0");
+    }
+    function pixCopiaECola(valor) {
+      const cfg = cob.cfg; let chave = String(cfg.pix_chave || "").trim();
+      if (!chave) return "";
+      const tipo = cfg.pix_tipo || "aleatoria";
+      if (tipo === "cpf" || tipo === "cnpj") chave = chave.replace(/\D/g, "");
+      else if (tipo === "telefone") { const d = chave.replace(/\D/g, ""); chave = "+" + (d.startsWith("55") && d.length > 11 ? d : "55" + d); }
+      const limpo = (t, n) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").toUpperCase().slice(0, n);
+      const f = (id, v) => id + String(v.length).padStart(2, "0") + v;
+      const corpo = f("00", "01") + f("01", "11") + f("26", f("00", "br.gov.bcb.pix") + f("01", chave)) + f("52", "0000") + f("53", "986")
+        + (valor > 0 ? f("54", Number(valor).toFixed(2)) : "") + f("58", "BR") + f("59", limpo(cfg.pix_nome, 25) || "JP SISTEMAS") + f("60", limpo(cfg.pix_cidade, 15) || "FORTALEZA")
+        + f("62", f("05", "***")) + "6304";
+      return corpo + crc16(corpo);
+    }
+    function mensagemCobranca(c) {
+      const s = cob.assin[c.id] || {}, valor = Number(s.mensalidade || cob.cfg.mensalidade_padrao || 0);
+      const quando = s.pago_ate ? (diasAte(s.pago_ate) < 0 ? `venceu em ${dataBR(s.pago_ate)}` : `vence em ${dataBR(s.pago_ate)}`) : "está em aberto";
+      const partes = [`Olá! Aqui é o Josué, da JP Sistemas. A mensalidade do sistema de ${c.nome}${valor ? " (" + brl(valor) + ")" : ""} ${quando}.`];
+      const pix = pixCopiaECola(valor);
+      if (pix) partes.push(`Pix copia e cola:\n${pix}`);
+      if (cob.cfg.pix_chave) partes.push(`Ou pela chave Pix: ${cob.cfg.pix_chave}${cob.cfg.pix_nome ? " (" + cob.cfg.pix_nome + ")" : ""}`);
+      if (cob.cfg.link_cartao) partes.push(`Pagar no cartão: ${cob.cfg.link_cartao}`);
+      partes.push("Quando pagar, me manda o comprovante, por favor. Obrigado!");
+      return partes.join("\n\n");
+    }
+    function desenharCobranca(id) {
+      const c = clinicas.find((x) => x.id === id), s = cob.assin[id] || {}, est = estadoCobranca(id);
+      const hist = cob.pags.filter((p) => p.clinica_id === id).slice(0, 8);
+      document.getElementById("area-cobranca").innerHTML = `
+        <p class="dica"><strong class="${est.classe}">Situação: ${est.texto}</strong>${hist[0] ? " · último pagamento em " + dataBR(hist[0].pago_em) : ""}</p>
+        <div class="duas-colunas">
+          <div><label for="cb-valor">Mensalidade (R$)</label><input id="cb-valor" inputmode="decimal" value="${s.mensalidade != null ? Number(s.mensalidade).toFixed(2).replace(".", ",") : ""}" placeholder="${cob.cfg.mensalidade_padrao || "59,00"}"></div>
+          <div><label for="cb-ate">Pago até</label><input id="cb-ate" type="date" value="${s.pago_ate || ""}"></div>
+        </div>
+        <button type="button" class="secundario" onclick="salvarAssinatura('${id}', this)">Salvar valor e data</button>
+        <div class="duas-colunas">
+          <div><label for="pg-meses">Meses pagos</label><input id="pg-meses" type="number" min="1" max="36" value="1"></div>
+          <div><label for="pg-forma">Forma</label><select id="pg-forma"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select></div>
+        </div>
+        <button type="button" class="largo" onclick="registrarPagamento('${id}', this)">Registrar pagamento recebido</button>
+        <button type="button" class="secundario largo" onclick="cobrarWhats('${id}')">Cobrar pelo WhatsApp</button>
+        ${hist.length ? `<div class="cartao">${hist.map((p) => `<div class="linha-mov"><span>${dataBR(p.pago_em)} · ${p.meses} mês(es) · ${escapar(p.forma || "")}</span><b>${brl(p.valor)}</b></div>`).join("")}</div>` : '<p class="dica">Nenhum pagamento registrado ainda.</p>'}`;
+    }
+    async function salvarAssinatura(id, botao) {
+      const mensalidade = num2(document.getElementById("cb-valor").value), pago_ate = document.getElementById("cb-ate").value || null;
+      botao.disabled = true;
+      try {
+        if (MODO_DEMO) { const d = demoJP(); d.assin[id] = { ...(d.assin[id] || {}), clinica_id: id, mensalidade, pago_ate }; localStorage.setItem("demo_jp", JSON.stringify(d)); }
+        else { const { error } = await banco.from("jp_assinaturas").upsert({ clinica_id: id, mensalidade, pago_ate, atualizado_em: new Date().toISOString() }); if (error) throw error; }
+        await carregarCobranca(); desenharCobranca(id); desenharLista(); mostrarAviso("Salvo.");
+      } catch (e) { console.error(e); mostrarAviso("Rode o arquivo cobrancas.sql no Supabase.", "erro"); }
+      botao.disabled = false;
+    }
+    async function registrarPagamento(id, botao) {
+      const meses = parseInt(document.getElementById("pg-meses").value, 10) || 1, forma = document.getElementById("pg-forma").value;
+      const valor = (num2(document.getElementById("cb-valor").value) ?? Number(cob.cfg.mensalidade_padrao || 0)) * meses;
+      if (!(valor > 0)) { mostrarAviso("Informe a mensalidade antes.", "erro"); return; }
+      botao.disabled = true;
+      try {
+        if (MODO_DEMO) {
+          const d = demoJP(), s = d.assin[id] || { clinica_id: id }, hoje = hojeISO(), base = new Date((s.pago_ate && s.pago_ate > hoje ? s.pago_ate : hoje) + "T12:00:00");
+          base.setMonth(base.getMonth() + meses); s.pago_ate = dataISO(base); s.mensalidade = num2(document.getElementById("cb-valor").value); d.assin[id] = s;
+          d.pags.unshift({ clinica_id: id, valor, pago_em: hoje, meses, forma }); localStorage.setItem("demo_jp", JSON.stringify(d));
+        } else {
+          const mens = num2(document.getElementById("cb-valor").value);
+          if (mens != null) await banco.from("jp_assinaturas").upsert({ clinica_id: id, mensalidade: mens });
+          const { data, error } = await banco.rpc("registrar_pagamento_jp", { p_clinica: id, p_valor: valor, p_meses: meses, p_forma: forma });
+          if (error) throw error; if (data !== "ok") { mostrarAviso(data, "erro"); botao.disabled = false; return; }
+        }
+        await carregarCobranca(); desenharCobranca(id); desenharLista(); mostrarAviso("Pagamento registrado. Acesso pago até " + dataBR(cob.assin[id]?.pago_ate));
+      } catch (e) { console.error(e); mostrarAviso("Rode o arquivo cobrancas.sql no Supabase.", "erro"); }
+      botao.disabled = false;
+    }
+    function cobrarWhats(id) {
+      const c = clinicas.find((x) => x.id === id);
+      if (!cob.cfg.pix_chave && !cob.cfg.link_cartao) { mostrarAviso("Preencha antes seus Dados de cobrança.", "erro"); return; }
+      let fone = String(cob.fones[id] || c.whatsapp || "").replace(/\D/g, "");
+      if (fone && fone.length <= 11) fone = "55" + fone;
+      window.open(`https://wa.me/${fone}?text=${encodeURIComponent(mensagemCobranca(c))}`, "_blank", "noopener");
+    }
+    function abrirDadosCobranca() {
+      const g = cob.cfg;
+      document.getElementById("cb-tipo").value = g.pix_tipo || "cpf"; document.getElementById("cb-chave").value = g.pix_chave || "";
+      document.getElementById("cb-nome").value = g.pix_nome || ""; document.getElementById("cb-cidade").value = g.pix_cidade || "";
+      document.getElementById("cb-cartao").value = g.link_cartao || ""; document.getElementById("cb-mensal").value = g.mensalidade_padrao ? String(g.mensalidade_padrao).replace(".", ",") : "";
+      document.getElementById("janela-cobranca").classList.remove("oculto");
+    }
+    document.getElementById("form-cobranca").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = { pix_tipo: document.getElementById("cb-tipo").value, pix_chave: document.getElementById("cb-chave").value.trim(), pix_nome: document.getElementById("cb-nome").value.trim(),
+        pix_cidade: document.getElementById("cb-cidade").value.trim(), link_cartao: document.getElementById("cb-cartao").value.trim(), mensalidade_padrao: String(num2(document.getElementById("cb-mensal").value) ?? "") };
+      if (v.link_cartao && !/^https:\/\//i.test(v.link_cartao)) { mostrarAviso("O link do cartão precisa começar com https://", "erro"); return; }
+      try {
+        if (MODO_DEMO) { const d = demoJP(); d.cfg = v; localStorage.setItem("demo_jp", JSON.stringify(d)); }
+        else { const { error } = await banco.from("jp_config").upsert(Object.entries(v).map(([chave, valor]) => ({ chave, valor }))); if (error) throw error; }
+        await carregarCobranca(); fecharJanelas(); mostrarAviso("Dados de cobrança salvos.");
+      } catch (e2) { console.error(e2); mostrarAviso("Rode o arquivo cobrancas.sql no Supabase.", "erro"); }
+    });
     function apelidoDe(texto) {
       return String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 38);
     }
