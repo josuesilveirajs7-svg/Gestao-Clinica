@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Produtos</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=60">
+  <link rel="stylesheet" href="estilo.css?v=61">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=60"></script>
-  <script src="comum.js?v=60"></script>
+  <script src="config.js?v=61"></script>
+  <script src="comum.js?v=61"></script>
 </head>
 <body>
   <header class="topo">
@@ -40,6 +40,7 @@
       <label>Fotos (até 5; a primeira aparece na vitrine)</label>
       <div class="fotos-form" id="fotos-form"></div>
       <input type="file" id="arquivo-foto" accept="image/*" multiple class="oculto">
+      <input type="file" id="camera-foto" accept="image/*" capture="environment" class="oculto">
       <label for="f-nome">Nome *</label><input id="f-nome" required maxlength="120" placeholder="Ex.: Whey Protein 900 g">
       <div class="duas-colunas">
         <div><label for="f-marca">Marca</label><input id="f-marca" maxlength="60"></div>
@@ -184,18 +185,20 @@
     function desenharFotos() {
       document.getElementById("fotos-form").innerHTML = fotos.map((f, i) =>
         `<div class="foto-form"><img src="${escapar(f)}" alt=""><button type="button" onclick="tirarFoto(${i})" aria-label="Remover">×</button>${i ? `<button type="button" class="capa" onclick="fotoCapa(${i})">capa</button>` : ""}</div>`).join("") +
-        (fotos.length < 5 ? `<button type="button" class="foto-mais" onclick="document.getElementById('arquivo-foto').click()">+ Foto</button>` : "");
+        (fotos.length < 5 ? `<button type="button" class="foto-mais" onclick="document.getElementById('camera-foto').click()">Tirar foto</button><button type="button" class="foto-mais" onclick="document.getElementById('arquivo-foto').click()">Galeria</button>` : "");
     }
     function tirarFoto(i) { fotos.splice(i, 1); desenharFotos(); }
     function fotoCapa(i) { fotos.unshift(...fotos.splice(i, 1)); desenharFotos(); }
-    document.getElementById("arquivo-foto").addEventListener("change", async (e) => {
+    document.getElementById("camera-foto").addEventListener("change", (e) => processarFotos(e));
+    document.getElementById("arquivo-foto").addEventListener("change", (e) => processarFotos(e));
+    async function processarFotos(e) {
       const arquivos = [...e.target.files].slice(0, 5 - fotos.length);
       e.target.value = "";
       for (const a of arquivos) {
         try { mostrarAviso("Enviando foto..."); fotos.push(await enviarFotoProduto(a)); desenharFotos(); }
         catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); }
       }
-    });
+    }
     function desenharVariantes() {
       const ativas = linhasVar.filter((v) => v.ativo !== false);
       document.getElementById("variantes").innerHTML = linhasVar.map((v, i) => v.ativo === false ? "" : `

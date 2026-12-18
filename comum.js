@@ -1528,3 +1528,67 @@ async function copiarTexto(texto, aviso) {
   try { await navigator.clipboard.writeText(texto); mostrarAviso(aviso || "Copiado!"); }
   catch { mostrarAviso("Não foi possível copiar. Selecione e copie.", "erro"); }
 }
+
+
+// ---------- CEP (ViaCEP, gratuito) ----------
+async function consultarCep(cep) {
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${String(cep).replace(/\D/g, "")}/json/`);
+    const d = await r.json();
+    if (d.erro) return null;
+    return { rua: d.logradouro || "", bairro: d.bairro || "", cidade: d.localidade || "", uf: d.uf || "" };
+  } catch { return null; }
+}
+// Liga um campo de CEP: coloca a máscara e, com 8 números, chama aoAchar({rua, bairro, cidade, uf})
+function ligarCep(input, aoAchar) {
+  if (!input) return;
+  input.addEventListener("input", async () => {
+    const n = input.value.replace(/\D/g, "").slice(0, 8);
+    input.value = n.length > 5 ? n.slice(0, 5) + "-" + n.slice(5) : n;
+    if (n.length < 8) return;
+    const d = await consultarCep(n);
+    if (d) aoAchar(d); else mostrarAviso("CEP não encontrado.", "erro");
+  });
+}
+
+// ---------- Cores a partir da logo ----------
+function hslParaHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return "#" + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+// Lê a logo (arquivo ou endereço) e devolve as 7 cores do app, na ordem de CORES: principal, topo, clara, fundo, texto, destaque, detalhe
+async function coresDaLogo(fonte) {
+  let img;
+  if (typeof fonte === "string") {
+    img = await new Promise((ok, falha) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = falha; i.src = fonte; });
+  } else img = await createImageBitmap(fonte);
+  const T = 64, c = document.createElement("canvas"); c.width = T; c.height = T;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, T, T);
+  const px = x.getImageData(0, 0, T, T).data, baldes = {};
+  let escuros = 0, total = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b, al] = [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, px[i + 3]];
+    if (al < 200) continue;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (l > 0.93) continue;                       // fundo branco
+    total++; if (l < 0.25) escuros++;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (s < 0.25) continue;                       // cinzas não definem a marca
+    let h = d === 0 ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    const k = Math.round(h / 15) % 24;
+    baldes[k] = baldes[k] || { n: 0, h: 0, s: 0, l: 0 };
+    baldes[k].n += s; baldes[k].h += h * s; baldes[k].s += s * s; baldes[k].l += l * s;
+  }
+  let melhor = null;
+  for (const b of Object.values(baldes)) if (!melhor || b.n > melhor.n) melhor = b;
+  let h, s;
+  if (melhor && melhor.n > 8) { h = melhor.h / melhor.n; s = Math.min(0.85, Math.max(0.45, melhor.s / melhor.n)); }
+  else { h = 215; s = 0.2; }                      // logo preta, branca ou cinza: azul-acinzentado discreto
+  const principal = hslParaHex(h, s, 0.36);
+  const topo = hslParaHex(h, Math.min(s, 0.6), 0.16);
+  return [principal, topo, hslParaHex(h, Math.min(s, 0.7), 0.92), hslParaHex(h, 0.2, 0.975),
+    hslParaHex(h, 0.25, 0.14), hslParaHex(h + 180, 0.6, 0.5), hslParaHex(h + 35, 0.5, 0.6)];
+}

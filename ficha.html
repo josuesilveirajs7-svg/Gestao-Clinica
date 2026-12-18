@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=60">
+  <link rel="stylesheet" href="estilo.css?v=61">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=60"></script>
-  <script src="comum.js?v=60"></script>
+  <script src="config.js?v=61"></script>
+  <script src="comum.js?v=61"></script>
 </head>
 <body>
   <header class="topo">
@@ -56,7 +56,12 @@
       <div id="campos"></div>
       <h3 class="subtitulo-form">Fotos</h3>
       <p class="dica" id="aviso-imagem">Só com autorização de imagem assinada pelo paciente.</p>
-      <input id="f-fotos" type="file" accept="image/*" multiple>
+      <div class="botoes-foto">
+        <button type="button" class="secundario" onclick="document.getElementById('f-camera').click()">Tirar foto</button>
+        <button type="button" class="secundario" onclick="document.getElementById('f-fotos').click()">Galeria</button>
+      </div>
+      <input id="f-fotos" type="file" accept="image/*" multiple class="oculto">
+      <input id="f-camera" type="file" accept="image/*" capture="environment" class="oculto">
       <div class="miniaturas" id="previa-fotos"></div>
       <div class="botoes-janela"><span style="flex:1"></span>
         <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
@@ -332,7 +337,7 @@
       formAtual = { modelo, corrige: base };
       fotosNovas = [];
       document.getElementById("previa-fotos").innerHTML = "";
-      document.getElementById("f-fotos").value = "";
+      document.getElementById("f-fotos").value = ""; document.getElementById("f-camera").value = "";
       document.getElementById("titulo-form").textContent = (base ? "Corrigir: " : "") + modelo.nome;
       document.getElementById("aviso-correcao").classList.toggle("oculto", !base);
       document.getElementById("f-motivo").value = "";
@@ -348,11 +353,18 @@
       iniciarAssinaturas(document.getElementById("campos"), base?.respostas);
     }
 
-    document.getElementById("f-fotos").addEventListener("change", (e) => {
-      fotosNovas = [...e.target.files].filter((f) => f.size <= 25 * 1024 * 1024);
-      if (fotosNovas.length < e.target.files.length) mostrarAviso("Fotos acima de 25 MB foram ignoradas.", "erro");
-      document.getElementById("previa-fotos").innerHTML = fotosNovas.map((f) => `<img src="${URL.createObjectURL(f)}" alt="Prévia">`).join("");
-    });
+    // Fotos da galeria ou da câmera: cada uma escolhida se soma às anteriores
+    function juntarFotos(e) {
+      const lidas = [...e.target.files];
+      e.target.value = "";
+      const boas = lidas.filter((f) => f.size <= 25 * 1024 * 1024);
+      if (boas.length < lidas.length) mostrarAviso("Fotos acima de 25 MB foram ignoradas.", "erro");
+      fotosNovas = fotosNovas.concat(boas);
+      document.getElementById("previa-fotos").innerHTML = fotosNovas.map((f, i) =>
+        `<span class="mini-foto"><img src="${URL.createObjectURL(f)}" alt="Prévia"><button type="button" onclick="fotosNovas.splice(${i},1);juntarFotos({target:{files:[],value:''}})" aria-label="Remover">×</button></span>`).join("");
+    }
+    document.getElementById("f-fotos").addEventListener("change", juntarFotos);
+    document.getElementById("f-camera").addEventListener("change", juntarFotos);
 
     document.getElementById("form-registro").addEventListener("submit", async (e) => {
       e.preventDefault();

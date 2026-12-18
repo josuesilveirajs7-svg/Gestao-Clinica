@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=60">
+  <link rel="stylesheet" href="estilo.css?v=61">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=60"></script>
-  <script src="comum.js?v=60"></script>
+  <script src="config.js?v=61"></script>
+  <script src="comum.js?v=61"></script>
 </head>
 <body>
   <header class="topo">
@@ -35,6 +35,7 @@
           <div class="botoes">
             <button type="button" class="secundario" onclick="document.getElementById('arquivo-logo').click()">Trocar logo</button>
             <button type="button" class="secundario" onclick="ajustarLogo(this)">Tirar bordas brancas</button>
+            <button type="button" class="secundario" onclick="coresDaLogoAtual(this)">Cores da logo</button>
             <button type="button" class="secundario" onclick="removerLogo()">Usar iniciais</button>
           </div>
           <input id="arquivo-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="oculto">
@@ -49,10 +50,12 @@
         <label>Sua foto (opcional)</label>
         <div class="linha-form">
           <img id="foto-sobre" class="foto-sobre oculto" alt="" style="width:72px;height:72px">
-          <button type="button" class="secundario" onclick="document.getElementById('arquivo-sobre').click()">Escolher foto</button>
+          <button type="button" class="secundario" onclick="document.getElementById('arquivo-sobre').click()">Galeria</button>
+          <button type="button" class="secundario" onclick="document.getElementById('camera-sobre').click()">Tirar foto</button>
           <button type="button" class="link-perigo oculto" id="tirar-foto-sobre" onclick="fotoSobre=null;mostrarFotoSobre()">Remover</button>
         </div>
         <input id="arquivo-sobre" type="file" accept="image/*" class="oculto">
+        <input id="camera-sobre" type="file" accept="image/*" capture="user" class="oculto">
         <label for="sobre-titulo">Título</label>
         <input id="sobre-titulo" maxlength="60" placeholder="Quem sou eu">
         <label for="sobre-texto">Texto</label>
@@ -79,7 +82,7 @@
           <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
         </div>
         <p class="dica so-servicos"><a href="modelos.html">Editar os modelos de ficha ›</a></p>
-        <div class="so-dono-config" id="caixa-modelos-prontos">
+        <div id="caixa-modelos-prontos">
           <p class="dica">Kit inicial do tipo: salão recebe fichas, termos, serviços e pacotes de exemplo; loja recebe categorias e ajustes de venda; estética recebe serviços de exemplo. Tudo sem preço, e só é criado o que ainda não existe. É instalado sozinho ao criar a empresa pelo painel do administrador.</p>
           <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
         </div>
@@ -128,11 +131,13 @@
         </div>
         <h3 class="subtitulo-form">Retirada</h3>
         <label class="interruptor"><input type="checkbox" id="l-retirada"> Cliente pode retirar na loja</label>
+        <label for="cep-retirada">CEP (preenche a rua sozinho)</label><input id="cep-retirada" inputmode="numeric" placeholder="00000-000" maxlength="9">
         <label for="l-end-retirada">Endereço e horário de retirada</label><input id="l-end-retirada" maxlength="150">
 
         <h3 class="subtitulo-form">Pagamento na entrega ou retirada</h3>
         <label class="interruptor"><input type="checkbox" id="l-cartao"> Cartão (maquininha)</label>
         <label class="interruptor"><input type="checkbox" id="l-dinheiro"> Dinheiro</label>
+        <label class="interruptor"><input type="checkbox" id="l-pix-ativo"> Pix (QR Code e copia e cola; a chave fica em "Recebimento por Pix")</label>
         <div class="duas-colunas">
           <div><label for="l-minimo">Pedido mínimo</label><input id="l-minimo" inputmode="decimal" placeholder="vazio = sem mínimo"></div>
           <div><label for="l-mensagem">Aviso no topo da loja</label><input id="l-mensagem" maxlength="120" placeholder="Ex.: Cupom BEMVINDO 10% off"></div>
@@ -188,7 +193,7 @@
       </section>
 
       <!-- ===== Recebimento por Pix (todos os tipos) ===== -->
-      <section class="cartao so-dono-config" id="secao-pix">
+      <section class="cartao" id="secao-pix">
         <h2>Recebimento por Pix</h2>
         <p class="dica">Com a chave preenchida, o sistema gera QR Code e Pix copia e cola com o valor certo: na loja online e no botão "Cobrar" do Financeiro.</p>
         
@@ -226,6 +231,8 @@
         <input id="instagram" data-campo="instagram" placeholder="@seuperfil">
         <label for="email">E-mail</label>
         <input id="email" data-campo="email" type="email">
+        <label for="cep-empresa">CEP (preenche a rua sozinho)</label>
+        <input id="cep-empresa" inputmode="numeric" placeholder="00000-000" maxlength="9">
         <label for="endereco" id="rotulo-endereco">Endereço (deixe vazio se atende só a domicílio)</label>
         <input id="endereco" data-campo="endereco">
         <label for="registro" class="so-servicos">Registro profissional</label>
@@ -283,7 +290,7 @@
           <div class="logo" data-marca="logo"></div>
           <div class="nome" data-marca="nome"></div>
         </div>
-        <div class="corpo">
+        <div class="corpo" id="previa-corpo">
           <h3>Hoje</h3>
           <div class="mini-cartao"><strong>09:00 · Maria S.</strong><br><span class="chip">Fisioterapia</span></div>
           <div class="mini-cartao alerta"><strong>14:00 · João P.</strong><br><span class="chip">Última sessão do pacote</span></div>
@@ -510,7 +517,24 @@
     let bairros = [], cupons = [];
     const numCampo = (id) => { const t = String(document.getElementById(id).value || "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
     // Loja não usa nada de atendimento (agenda, ficha, registro profissional, recibo, NFS-e)
+    const PREVIAS = {
+      loja: `<h3>Vendas de hoje</h3>
+          <div class="mini-cartao"><strong>Pedido 12 · Maria S.</strong><br><span class="chip">Entrega · Pix pago</span></div>
+          <div class="mini-cartao alerta"><strong>Estoque baixo</strong><br><span class="chip">Whey Protein 900 g · 2 un.</span></div>
+          <button type="button" style="width:100%">Nova venda no caixa</button>`,
+      salao: `<h3>Hoje</h3>
+          <div class="mini-cartao"><strong>09:00 · Maria S.</strong><br><span class="chip">Corte e escova</span></div>
+          <div class="mini-cartao alerta"><strong>14:00 · João P.</strong><br><span class="chip">Barba</span></div>
+          <button type="button" style="width:100%">Novo agendamento</button>`
+    };
+    function ajustarPreviaTipo(tipo) {
+      const html = PREVIAS[tipo] || PREVIAS[tipo === "estetica" ? "salao" : ""];
+      const corpo = document.getElementById("previa-corpo");
+      if (!corpo.dataset.padrao) corpo.dataset.padrao = corpo.innerHTML;
+      corpo.innerHTML = html || corpo.dataset.padrao;
+    }
     function mostrarSecoesTipo() {
+      ajustarPreviaTipo(document.getElementById("tipo-negocio").value);
       const loja = document.getElementById("tipo-negocio").value === "loja";
       const secao = document.getElementById("secao-loja");
       secao.classList.toggle("oculto", !loja);
@@ -537,6 +561,7 @@
       document.getElementById("l-entrega").checked = !!l.entrega;
       document.getElementById("l-retirada").checked = !!l.retirada;
       document.getElementById("l-end-retirada").value = l.endereco_retirada || "";
+      document.getElementById("l-pix-ativo").checked = l.aceita_pix !== false;
       document.getElementById("l-frete-padrao").value = l.frete_padrao ?? "";
       document.getElementById("l-gratis").value = l.frete_gratis_acima || "";
       document.getElementById("l-prazo").value = l.prazo_entrega || "";
@@ -564,7 +589,7 @@
         endereco_retirada: document.getElementById("l-end-retirada").value.trim(),
         bairros: bairros.filter((b) => String(b.nome).trim()).map((b) => ({ nome: String(b.nome).trim(), valor: parseFloat(String(b.valor).replace(",", ".")) || 0 })),
         frete_padrao: numCampo("l-frete-padrao"), frete_gratis_acima: numCampo("l-gratis"), prazo_entrega: document.getElementById("l-prazo").value.trim(),
-        aceita_cartao: document.getElementById("l-cartao").checked, aceita_dinheiro: document.getElementById("l-dinheiro").checked,
+        aceita_pix: document.getElementById("l-pix-ativo").checked, aceita_cartao: document.getElementById("l-cartao").checked, aceita_dinheiro: document.getElementById("l-dinheiro").checked,
         pedido_minimo: numCampo("l-minimo"), mensagem: document.getElementById("l-mensagem").value.trim()
       };
     }
@@ -603,6 +628,12 @@
       img.classList.toggle("oculto", !fotoSobre); if (fotoSobre) img.src = fotoSobre;
       document.getElementById("tirar-foto-sobre").classList.toggle("oculto", !fotoSobre);
     }
+    document.getElementById("camera-sobre").addEventListener("change", (e) => {
+      const arq = e.target.files[0]; e.target.value = "";
+      if (!arq) return;
+      const dt = new DataTransfer(); dt.items.add(arq);
+      const alvo = document.getElementById("arquivo-sobre"); alvo.files = dt.files; alvo.dispatchEvent(new Event("change"));
+    });
     document.getElementById("arquivo-sobre").addEventListener("change", async (e) => {
       const arquivo = e.target.files[0]; e.target.value = "";
       if (!arquivo) return;
@@ -724,8 +755,10 @@
       if (!arquivo) return;
       if (arquivo.size > 1024 * 1024) { mostrarAviso("A logo deve ter até 1 MB.", "erro"); return; }
       try {
-        mudar("logo_url", await enviarLogo(clinica.id, await recortarLogo(arquivo)));
-        mostrarAviso("Logo carregada. Toque em Salvar para confirmar.");
+        const recortada = await recortarLogo(arquivo);
+        mudar("logo_url", await enviarLogo(clinica.id, recortada));
+        try { aplicarCores(await coresDaLogo(recortada)); mostrarAviso("Logo carregada e cores ajustadas a ela. Toque em Salvar para confirmar."); }
+        catch { mostrarAviso("Logo carregada. Toque em Salvar para confirmar."); }
       } catch (erro) {
         mostrarAviso("Não foi possível enviar a logo.", "erro");
       }
@@ -733,6 +766,34 @@
     });
 
     function removerLogo() { mudar("logo_url", ""); }
+
+    // CEP: preenche rua, bairro e cidade
+    ligarCep(document.getElementById("cep-empresa"), (d) => {
+      const el = document.getElementById("endereco");
+      el.value = [d.rua, d.bairro, d.cidade && d.uf ? d.cidade + " - " + d.uf : d.cidade].filter(Boolean).join(", ") + ", nº ";
+      mudar("endereco", el.value.trim()); el.focus();
+    });
+    ligarCep(document.getElementById("cep-retirada"), (d) => {
+      const el = document.getElementById("l-end-retirada");
+      el.value = [d.rua, d.bairro, d.cidade].filter(Boolean).join(", ") + ", nº ";
+      el.focus();
+    });
+
+    // Cores sugeridas pela logo (a pessoa ainda pode trocar nas paletas)
+    function aplicarCores(lista) {
+      lista.forEach((cor, i) => {
+        const campo = CORES[i][0];
+        rascunho[campo] = cor;
+        document.getElementById(campo).value = cor;
+        document.getElementById(campo + "_hex").value = cor;
+      });
+      atualizarPrevia();
+    }
+    async function coresDaLogoAtual(botao) {
+      if (!rascunho.logo_url) { mostrarAviso("Coloque uma logo primeiro.", "erro"); return; }
+      try { aplicarCores(await coresDaLogo(logoMostrada(rascunho.logo_url))); mostrarAviso("Cores ajustadas à logo. Toque em Salvar para confirmar."); }
+      catch (e) { console.error(e); mostrarAviso("Não consegui ler as cores desta logo. Escolha uma paleta.", "erro"); }
+    }
 
     function desfazer() {
       preencher(clinica);

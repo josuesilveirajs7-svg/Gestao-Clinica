@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Loja online</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=60">
+  <link rel="stylesheet" href="estilo.css?v=61">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=60"></script>
-  <script src="comum.js?v=60"></script>
+  <script src="config.js?v=61"></script>
+  <script src="comum.js?v=61"></script>
 </head>
 <body class="pagina-publica pagina-loja">
   <header class="capa-loja">
@@ -55,6 +55,7 @@
         <div id="bloco-endereco" class="oculto">
           <label for="c-bairro">Bairro *</label><select id="c-bairro"></select>
           <input id="c-bairro-outro" class="oculto" placeholder="Digite o bairro" maxlength="80">
+          <label for="c-cep">CEP (preenche a rua sozinho)</label><input id="c-cep" inputmode="numeric" placeholder="00000-000" maxlength="9">
           <label for="c-end">Endereço completo *</label><textarea id="c-end" rows="2" maxlength="300" placeholder="Rua, número, complemento e ponto de referência"></textarea>
         </div>
         <p class="dica oculto" id="texto-retirada"></p>
@@ -311,7 +312,7 @@
       c("c-bairro").innerHTML = `<option value="">Escolha o bairro</option>` + bairros.map((b) => `<option>${escapar(b.nome)}</option>`).join("") +
         (cfg().frete_padrao !== null && cfg().frete_padrao !== undefined && cfg().frete_padrao !== "" ? `<option value="__outro">Outro bairro</option>` : "");
       if (salvo.bairro && [...c("c-bairro").options].some((o) => o.value === salvo.bairro)) c("c-bairro").value = salvo.bairro;
-      const pags = [cfg().pix_chave && ["pix", "Pix"], cfg().aceita_cartao && ["cartao", "Cartão na " + (escolhaFinal.entrega === "retirada" ? "retirada" : "entrega")],
+      const pags = [cfg().pix_chave && cfg().aceita_pix !== false && ["pix", "Pix"], cfg().aceita_cartao && ["cartao", "Cartão na " + (escolhaFinal.entrega === "retirada" ? "retirada" : "entrega")],
         cfg().aceita_dinheiro && ["dinheiro", "Dinheiro"]].filter(Boolean);
       if (!pags.some(([k]) => k === escolhaFinal.pagamento)) escolhaFinal.pagamento = pags[0]?.[0];
       c("op-pagamento").innerHTML = pags.map(([k, n]) => `<button type="button" class="opcao ${k === escolhaFinal.pagamento ? "marcada" : ""}" onclick="escolherPagamento('${k}')">${n}</button>`).join("");
@@ -322,6 +323,13 @@
     function escolherPagamento(k) { escolhaFinal.pagamento = k; irFinalizar(); }
     function voltarCarrinho() { abrirCarrinho(); }
     c("c-bairro").addEventListener("change", atualizarFinal);
+    ligarCep(c("c-cep"), (d) => {
+      c("c-end").value = d.rua ? d.rua + ", nº " : c("c-end").value;
+      const achou = [...c("c-bairro").options].find((o) => o.value && o.value !== "__outro" && o.value.trim().toLowerCase() === d.bairro.trim().toLowerCase());
+      if (achou) c("c-bairro").value = achou.value;
+      else if (d.bairro && [...c("c-bairro").options].some((o) => o.value === "__outro")) { c("c-bairro").value = "__outro"; c("c-bairro-outro").value = d.bairro; }
+      atualizarFinal(); c("c-end").focus();
+    });
     function bairroEscolhido() { return c("c-bairro").value === "__outro" ? c("c-bairro-outro").value.trim() : c("c-bairro").value; }
     function atualizarFinal() {
       const ent = escolhaFinal.entrega === "entrega";
