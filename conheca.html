@@ -13,9 +13,9 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=73">
-  <script src="config.js?v=73"></script>
-  <script src="comum.js?v=73"></script>
+  <link rel="stylesheet" href="estilo.css?v=74">
+  <script src="config.js?v=74"></script>
+  <script src="comum.js?v=74"></script>
   <style>
     /* ===== Página de vendas: preços e textos ficam aqui e no topo do script ===== */
     body { background: #F4F5F7; }
@@ -184,8 +184,10 @@
     aplicarMarca(MARCA_JP); // fontes e cores da JP Sistemas
     // ===== Preços: mude aqui =====
     const PRECOS = [
-      { nome: "Mensalidade", valor: "R$ 59", periodo: "/mês", nota: "1 profissional", itens: ["Agenda, clientes e fichas", "Pacotes e financeiro", "Agendamento online", "Termos assinados na tela", "Relatórios e lembretes"], destaque: true },
-      { nome: "Implantação", valor: "R$ 150", periodo: " uma vez", nota: "a partir de", itens: ["Sua logo e suas cores", "Serviços, preços e horários", "Fichas e termos prontos", "Treinamento da equipe"] }
+      { nome: "Mensalidade", valor: "R$ 59", periodo: "/mês", nota: "até 3 profissionais", itens: ["Agenda, clientes e fichas", "Pacotes e financeiro", "Agendamento online", "Termos assinados na tela", "Relatórios e lembretes"], destaque: true },
+      { nome: "Mensalidade Equipe", valor: "R$ 89,90", periodo: "/mês", nota: "de 4 a 6 profissionais", itens: ["Todas as funções do plano básico", "Acesso separado para cada pessoa da equipe"] },
+      { nome: "Mensalidade Grande", valor: "R$ 119,90", periodo: "/mês", nota: "a partir de 7 profissionais", itens: ["Todas as funções do plano básico", "Acesso separado para cada pessoa da equipe", "Para negócios com várias cadeiras ou salas"] },
+      { nome: "Implantação", valor: "R$ 150", periodo: " uma vez", nota: "pagamento único", itens: ["Sua logo e suas cores", "Serviços, preços e horários", "Fichas e termos prontos", "Treinamento da equipe"] }
     ];
     const RECURSOS = [
       ["agenda", "Agenda inteligente", "Dia e semana, bloqueios, aviso de conflito e tempo de deslocamento para atendimento a domicílio."],
