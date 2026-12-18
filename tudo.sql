@@ -2177,13 +2177,15 @@ begin
   if not exists (select 1 from pacientes where id = p_id and clinica_id = v_clinica) then
     raise exception 'Paciente não encontrado.';
   end if;
-  select coalesce(array_agg(caminho), '{}') into caminhos from fotos where paciente_id = p_id and clinica_id = v_clinica;
+  select coalesce(array_agg(caminho), '{}') into caminhos from fotos
+    where clinica_id = v_clinica and (paciente_id = p_id or registro_id in (select id from registros where paciente_id = p_id and clinica_id = v_clinica));
   delete from lembretes_enviados where paciente_id = p_id and clinica_id = v_clinica;
   update pedidos set paciente_id = null where paciente_id = p_id and clinica_id = v_clinica;
   update pacotes_paciente set pagamento_id = null where paciente_id = p_id and clinica_id = v_clinica;
   delete from pagamentos where paciente_id = p_id and clinica_id = v_clinica;
+  delete from fotos where clinica_id = v_clinica and (paciente_id = p_id or registro_id in (select id from registros where paciente_id = p_id and clinica_id = v_clinica));
+  update registros set corrige_id = null where paciente_id = p_id and clinica_id = v_clinica and corrige_id is not null;
   delete from registros where paciente_id = p_id and clinica_id = v_clinica;
-  delete from fotos where paciente_id = p_id and clinica_id = v_clinica;
   delete from agendamentos where paciente_id = p_id and clinica_id = v_clinica;
   delete from termos_assinados where paciente_id = p_id and clinica_id = v_clinica;
   delete from pacotes_paciente where paciente_id = p_id and clinica_id = v_clinica;
