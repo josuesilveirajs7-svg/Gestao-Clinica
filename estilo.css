@@ -800,3 +800,5 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .quer-pacote strong { display: flex; align-items: center; gap: 8px; }
 .quer-pacote strong .ic { width: 20px; height: 20px; color: var(--cor-destaque); }
 .quer-pacote span { color: #5d6774; font-size: .9rem; }
+.opcao-modelo small { display: block; font-size: .78rem; color: #1c6b3a; font-weight: 400; margin-top: 2px; }
+.opcao-modelo.feito { background: #f3faf5 !important; }

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Termos do paciente em um sistema para clínicas: termo de consentimento e autorização de uso de imagem assinados com o dedo na tela, lista de termos assinados, revogação e edição dos modelos de termo.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=50">
+  <link rel="stylesheet" href="estilo.css?v=51">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=50"></script>
-  <script src="comum.js?v=50"></script>
+  <script src="config.js?v=51"></script>
+  <script src="comum.js?v=51"></script>
 </head>
 <body>
   <header class="topo">
@@ -64,11 +64,12 @@
       <button type="button" class="link" onclick="prepararQuadro('assinatura')">Limpar assinatura</button>
       <div id="bloco-prof" class="oculto">
         <label>Assinatura da contratada (profissional)</label>
+        <small class="dica oculto" id="aviso-assinatura-salva">Sua assinatura já veio preenchida (guardada neste aparelho). Para assinar de novo, toque em Limpar.</small>
         <div class="quadro-assinatura">
           <canvas id="assinatura-prof"></canvas>
           <span class="linha-assinatura">Profissional assina aqui</span>
         </div>
-        <button type="button" class="link" onclick="prepararQuadro('assinatura-prof')">Limpar assinatura</button>
+        <button type="button" class="link" onclick="prepararQuadro('assinatura-prof');document.getElementById('aviso-assinatura-salva').classList.add('oculto')">Limpar assinatura</button>
       </div>
       <div class="botoes-janela"><span style="flex:1"></span>
         <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
@@ -84,7 +85,7 @@
     const params = new URLSearchParams(location.search);
     const pacienteId = params.get("paciente");
     const TIPOS_TERMO = { consentimento: "Consentimento", imagem: "Uso de imagem", contrato: "Contrato", outro: "Outro" };
-    const pacoteId = params.get("pacote");
+    let pacoteId = params.get("pacote");
     const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
     let usuario, clinica, paciente, modelos = [], termos = [];
     let modeloAtual = null, opcaoImagem = null;
@@ -112,9 +113,25 @@
       await recarregar();
       const novo = params.get("novo");
       if (novo) {
-        const m = modelos.find((x) => x.tipo === novo && x.ativo !== false);
-        if (m) abrirAssinatura(m.id); else if (novo === "contrato") mostrarAviso("Nenhum modelo de contrato ativo. A dona pode criar em Editar modelos.", "erro");
+        // Já assinado? Mostra o que existe em vez de pedir de novo
+        const feito = jaAssinado(novo, pacoteId);
+        if (feito) { verTermo(feito.id); mostrarAviso(novo === "contrato" ? "O contrato deste pacote já está assinado." : "Este termo já está assinado."); }
+        else {
+          const m = modelos.find((x) => x.tipo === novo && x.ativo !== false);
+          if (m) abrirAssinatura(m.id); else if (novo === "contrato") mostrarAviso("Nenhum modelo de contrato ativo. A dona pode criar em Editar modelos.", "erro");
+        }
+        limparNovo();
       }
+    }
+
+    // Termo válido (não revogado) já assinado: contrato vale por pacote; os outros, pelo modelo
+    function jaAssinado(tipoOuModelo, pacote) {
+      return termos.find((t) => !t.revogado_em && (t.tipo === tipoOuModelo || t.modelo_id === tipoOuModelo) &&
+        (t.tipo !== "contrato" || (pacote && t.pacote_paciente_id === pacote)));
+    }
+    // Tira o "novo=" do endereço para a tela não pedir a assinatura de novo ao voltar ou atualizar
+    function limparNovo() {
+      const u = new URL(location.href); u.searchParams.delete("novo"); history.replaceState(null, "", u);
     }
 
     // Dados do pacote vendido que entram no contrato
@@ -186,11 +203,34 @@
     function abrirEscolha() {
       const ativos = modelos.filter((m) => m.ativo !== false);
       document.getElementById("escolha").innerHTML = `<h2>Qual termo?</h2>` +
-        (ativos.length ? ativos.map((m) => `<button type="button" class="opcao-modelo" onclick="abrirAssinatura('${m.id}')">${escapar(m.nome)}<span>›</span></button>`).join("")
+        (ativos.length ? ativos.map((m) => {
+          const feito = m.tipo !== "contrato" && jaAssinado(m.id);
+          return feito ? `<button type="button" class="opcao-modelo feito" onclick="verTermo('${feito.id}')">${escapar(m.nome)}<small>✓ assinado em ${new Date(feito.assinado_em).toLocaleDateString("pt-BR")}</small><span>›</span></button>`
+            : `<button type="button" class="opcao-modelo" onclick="escolherModelo('${m.id}')">${escapar(m.nome)}<span>›</span></button>`;
+        }).join("")
           : `<p class="vazio">Nenhum modelo de termo ativo.</p>`) +
         `<div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button></div>`;
       document.getElementById("janela-escolha").classList.remove("oculto");
     }
+
+    // Contrato sem pacote escolhido: liga ao pacote do paciente que ainda não tem contrato
+    async function escolherModelo(id) {
+      const m = modelos.find((x) => x.id === id);
+      if (m.tipo === "contrato" && !pacoteId) {
+        let pacs = [];
+        try { pacs = (await listarPor("pacotes_paciente", "paciente_id", pacienteId)).filter((v) => !v.cancelado && !jaAssinado("contrato", v.id)); } catch {}
+        if (pacs.length === 1) { pacoteId = pacs[0].id; await carregarPacote(); }
+        else if (pacs.length > 1) {
+          document.getElementById("escolha").innerHTML = `<h2>Contrato de qual pacote?</h2>` + pacs.map((v) =>
+            `<button type="button" class="opcao-modelo" onclick="contratoDoPacote('${v.id}','${id}')">${escapar(v.nome)}<small>comprado em ${dataBRtermo(v.data_compra)}</small><span>›</span></button>`).join("") +
+            `<div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button></div>`;
+          return;
+        }
+      }
+      abrirAssinatura(id);
+    }
+    async function contratoDoPacote(pid, modeloId) { pacoteId = pid; await carregarPacote(); abrirAssinatura(modeloId); }
+    const dataBRtermo = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
 
     // ---------- Assinar ----------
     function abrirAssinatura(id) {
@@ -211,7 +251,17 @@
       document.getElementById("rotulo-assinatura").textContent = ehContrato ? "Assinatura do(a) contratante (com o dedo)" : "Assinatura (com o dedo)";
       document.getElementById("janela-assinar").classList.remove("oculto");
       prepararQuadro("assinatura");
-      if (ehContrato) prepararQuadro("assinatura-prof");
+      if (ehContrato) {
+        prepararQuadro("assinatura-prof");
+        // Assinatura da profissional guardada neste aparelho: já vem preenchida
+        const salva = localStorage.getItem("assinatura_prof_" + (usuario.id || usuario.email));
+        document.getElementById("aviso-assinatura-salva").classList.toggle("oculto", !salva);
+        if (salva) {
+          const img = new Image();
+          img.onload = () => { const c = document.getElementById("assinatura-prof"); c.getContext("2d").drawImage(img, 0, 0, c.clientWidth, c.clientHeight); assinou["assinatura-prof"] = true; };
+          img.src = salva;
+        }
+      }
     }
     function escolherImagem(i) {
       opcaoImagem = OPCOES_IMAGEM[i];
@@ -256,6 +306,8 @@
           assinado_em: MODO_DEMO ? new Date().toISOString() : undefined
         });
         registrarAuditoria("assinar_termo", pacienteId, null);
+        if (ehContrato) try { localStorage.setItem("assinatura_prof_" + (usuario.id || usuario.email), document.getElementById("assinatura-prof").toDataURL("image/png")); } catch {}
+        limparNovo();
         fecharJanelas();
         mostrarAviso("Termo assinado!");
         await recarregar();
