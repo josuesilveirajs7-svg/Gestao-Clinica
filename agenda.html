@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=55">
+  <link rel="stylesheet" href="estilo.css?v=56">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=55"></script>
-  <script src="comum.js?v=55"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
 </head>
 <body>
   <header class="topo">
@@ -37,6 +37,7 @@
         <button type="button" class="filtro" id="ver-semana" onclick="trocarVisao('semana')">Semana</button>
       </div>
     </div>
+    <div class="filtros oculto" id="filtro-prof"></div>
     <p class="resumo-dia" id="resumo-dia"></p>
     <div id="agenda"></div>
   </main>
@@ -61,6 +62,7 @@
 
       <label for="f-servico">Serviço *</label>
       <select id="f-servico" required></select>
+      <div id="bloco-prof" class="oculto"><label for="f-prof">Profissional</label><select id="f-prof"></select></div>
 
       <div id="bloco-pacote" class="oculto">
         <label for="f-pacote">Usar sessão de pacote</label>
@@ -127,6 +129,10 @@
     let pagamentosAg = [];
     let pacotesPac = [];     // pacotes vendidos, com sessões usadas/restantes   // recebimentos ligados aos atendimentos do período
     let usuario, clinica, pacientes = [], servicos = [], agendamentos = [], bloqueios = [];
+    let profs = [], filtroProf = "";   // profissionais (salão e estética)
+    const usaProf = () => profs.some((p) => p.ativo !== false);
+    const profissional = (id) => profs.find((p) => p.id === id);
+    const visiveis = () => filtroProf ? agendamentos.filter((a) => a.profissional_id === filtroProf) : agendamentos;
     let dataAtual = new URLSearchParams(location.search).get("data") || dataISO();
     let visao = localStorage.getItem("agenda_visao") || "dia";
     let editando = null;     // agendamento aberto no formulário
@@ -143,6 +149,7 @@
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar dados.", "erro"); return; }
       pacientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       servicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      profs = (await listar("profissionais").catch(() => [])).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       await carregarPacotes();
       document.getElementById("f-duracao").innerHTML = DURACOES.map((m) => `<option value="${m}">${duracaoTexto(m)}</option>`).join("");
       await carregarPeriodo();
@@ -205,7 +212,11 @@
         ? (dataAtual === dataISO() ? "Hoje · " : "") + dataTexto(dataAtual)
         : `${dataTexto(de, true)} a ${dataTexto(ate, true)}`;
 
-      const validos = agendamentos.filter(ativo);
+      const caixaProf = document.getElementById("filtro-prof");
+      caixaProf.classList.toggle("oculto", !usaProf());
+      if (usaProf()) caixaProf.innerHTML = [["", "Todos"], ...profs.filter((p) => p.ativo !== false).map((p) => [p.id, p.nome.split(" ")[0]])].map(([id, n]) =>
+        `<button type="button" class="filtro ${id === filtroProf ? "ativo" : ""}" onclick="filtroProf='${id}';desenhar('${de}','${ate}')">${escapar(n)}</button>`).join("");
+      const validos = visiveis().filter(ativo);
       const previsto = validos.reduce((s, a) => s + (Number(a.preco) || 0), 0);
       const partes = [`${validos.length} atendimento(s)`];
       if (previsto) partes.push("previsão " + dinheiro(previsto));
@@ -233,7 +244,7 @@
     // Cartões do dia: atendimentos e bloqueios em ordem de horário
     function itensDoDia(dia, compacto) {
       const itens = [
-        ...agendamentos.filter((a) => a.data === dia).map((a) => ({ tipo: "a", ordem: a.hora.slice(0, 5), a })),
+        ...visiveis().filter((a) => a.data === dia).map((a) => ({ tipo: "a", ordem: a.hora.slice(0, 5), a })),
         ...bloqueios.filter((b) => b.data === dia).map((b) => ({ tipo: "b", ordem: b.hora_inicio ? b.hora_inicio.slice(0, 5) : "00:00", b }))
       ].sort((x, y) => x.ordem.localeCompare(y.ordem));
 
@@ -250,7 +261,7 @@
             <div class="hora">${a.hora.slice(0, 5)}${compacto ? "" : "<br><small>" + fim + "</small>"}</div>
             <div class="corpo">
               <strong>${escapar(p.nome)}</strong>
-              <small>${escapar(s.nome)}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
+              <small>${escapar(s.nome)}${a.profissional_id && profissional(a.profissional_id) ? " · " + escapar(profissional(a.profissional_id).nome.split(" ")[0]) : ""}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
             </div>
             ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : ""}
             ${pagamentosAg.some((pg) => pg.agendamento_id === a.id && pg.status === "pago") ? '<span class="chip-pago" title="Pago">R$ ✓</span>' : ""}
@@ -271,6 +282,7 @@
       const linhas = [
         ["Quando", `${dataTexto(a.data)}, ${a.hora.slice(0, 5)}–${hora(minutos(a.hora) + a.duracao_min)}`],
         ["Serviço", `${s.nome} (${duracaoTexto(a.duracao_min)})`],
+        ["Profissional", profissional(a.profissional_id)?.nome],
         ["Onde", MODALIDADES[a.modalidade] || ""],
         ["Endereço", a.modalidade === "domicilio" ? endereco : ""],
         ["Referência", a.modalidade === "domicilio" ? p.referencia : ""],
@@ -359,6 +371,13 @@ ${(() => {
       document.getElementById("f-servico").innerHTML = `<option value="">Escolha...</option>` +
         lista.map((s) => `<option value="${s.id}">${escapar(s.nome)}</option>`).join("");
 
+      const blocoProf = document.getElementById("bloco-prof");
+      blocoProf.classList.toggle("oculto", !usaProf());
+      if (usaProf()) {
+        document.getElementById("f-prof").innerHTML = `<option value="">Sem profissional definido</option>` +
+          profs.filter((p) => p.ativo !== false || p.id === editando.profissional_id).map((p) => `<option value="${p.id}">${escapar(p.nome)}</option>`).join("");
+        document.getElementById("f-prof").value = editando.profissional_id || filtroProf || (profs.filter((p) => p.ativo !== false).length === 1 ? profs.find((p) => p.ativo !== false).id : "");
+      }
       document.getElementById("f-paciente").value = editando.paciente_id ? rotuloPaciente(paciente(editando.paciente_id)) : "";
       document.getElementById("f-servico").value = editando.servico_id || "";
       document.getElementById("f-data").value = editando.data;
@@ -458,7 +477,7 @@ ${(() => {
       const [doDia, bloqDia] = await Promise.all([
         listar("agendamentos", { campo: "data", de: r.data, ate: r.data }),
         listar("bloqueios", { campo: "data", de: r.data, ate: r.data })]);
-      doDia.filter((a) => a.id !== r.id && ativo(a)).forEach((a) => {
+      doDia.filter((a) => a.id !== r.id && ativo(a) && (!usaProf() || (a.profissional_id || null) === (r.profissional_id || null))).forEach((a) => {
         const aIni = minutos(a.hora), aFim = aIni + a.duracao_min;
         // Choque considerando a folga de deslocamento nos dois sentidos
         if (ini < aFim + folga && aIni < fim + folga) {
@@ -493,6 +512,7 @@ ${(() => {
         status: editando.status || "agendado",
         pacote_paciente_id: document.getElementById("f-pacote").value || null
       };
+      if (usaProf()) registro.profissional_id = document.getElementById("f-prof").value || null;
       if (registro.pacote_paciente_id) registro.preco = null;
       // Remarcou para outro dia/hora: volta para "agendado"
       if (editando.id && (registro.data !== editando.data || registro.hora !== editando.hora.slice(0, 5)) && registro.status !== "cancelado")

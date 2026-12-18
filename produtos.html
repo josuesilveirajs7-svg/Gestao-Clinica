@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Produtos</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=55">
+  <link rel="stylesheet" href="estilo.css?v=56">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=55"></script>
-  <script src="comum.js?v=55"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
 </head>
 <body>
   <header class="topo">
@@ -21,7 +21,7 @@
   <main class="conteudo">
     <div class="resumo-dia" id="resumo-estoque"></div>
     <div class="filtros-produtos">
-      <input id="busca" type="search" placeholder="Buscar por nome ou marca">
+      <input id="busca" type="search" placeholder="Buscar por nome, marca ou código">
       <select id="filtro"><option value="ativos">Ativos</option><option value="baixo">Estoque baixo</option><option value="esgotados">Esgotados</option><option value="inativos">Desativados</option><option value="todos">Todos</option></select>
     </div>
     <div id="lista"></div>
@@ -50,6 +50,11 @@
         <div><label for="f-preco">Preço *</label><input id="f-preco" inputmode="decimal" required placeholder="0,00"></div>
         <div><label for="f-promo">Preço promocional</label><input id="f-promo" inputmode="decimal" placeholder="vazio = sem promoção"></div>
       </div>
+      <div class="duas-colunas">
+        <div><label for="f-custo">Preço de custo</label><input id="f-custo" inputmode="decimal" placeholder="quanto você paga"></div>
+        <div><label for="f-codigo">Código / SKU</label><input id="f-codigo" maxlength="40" placeholder="opcional"></div>
+      </div>
+      <div class="caixa-margem" id="caixa-margem"></div>
       <label class="interruptor"><input type="checkbox" id="f-destaque"> Mostrar em Destaques</label>
       <label class="interruptor"><input type="checkbox" id="f-controla" checked> Controlar estoque</label>
 
@@ -111,14 +116,14 @@
       const busca = document.getElementById("busca").value.trim().toLowerCase(), f = document.getElementById("filtro").value;
       const lista = produtos.filter((p) => (f === "todos" || (f === "inativos" ? p.ativo === false : p.ativo !== false &&
           (f === "ativos" || (f === "baixo" ? baixo(p) && !esgotado(p) : esgotado(p))))) &&
-        (!busca || (p.nome + " " + (p.marca || "")).toLowerCase().includes(busca)))
+        (!busca || (p.nome + " " + (p.marca || "") + " " + (p.codigo || "")).toLowerCase().includes(busca)))
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
         const est = estoqueTotal(p), vs = varsDe(p);
         return `<button type="button" class="linha-produto ${p.ativo === false ? "inativo" : ""}" onclick="abrirProduto('${p.id}')">
           <span class="mini-foto">${p.fotos?.[0] ? `<img src="${escapar(p.fotos[0])}" alt="">` : escapar(iniciais(p.nome))}</span>
           <span class="item-info"><strong>${escapar(p.nome)}</strong>
-            <small>${escapar(categorias.find((k) => k.id === p.categoria_id)?.nome || "Sem categoria")}${vs.length ? " · " + vs.length + " variações" : ""}</small></span>
+            <small>${escapar(categorias.find((k) => k.id === p.categoria_id)?.nome || "Sem categoria")}${vs.length ? " · " + vs.length + " variações" : ""}${p.custo > 0 ? " · margem " + Math.round((precoDoProduto(p) - p.custo) / precoDoProduto(p) * 100) + "%" : ""}</small></span>
           <span class="lado-produto">
             <strong>${p.preco_promocional != null ? `<s>${dinheiro(p.preco)}</s> ` + dinheiro(p.preco_promocional) : dinheiro(p.preco)}</strong>
             ${est === null ? '<small class="chip-estoque">sem controle</small>' : `<small class="chip-estoque ${esgotado(p) ? "zerado" : baixo(p) ? "baixo" : ""}">${esgotado(p) ? "esgotado" : est + " em estoque"}</small>`}
@@ -128,6 +133,29 @@
     function filtroPara(f) { document.getElementById("filtro").value = f; desenhar(); }
     document.getElementById("busca").addEventListener("input", desenhar);
     document.getElementById("filtro").addEventListener("change", desenhar);
+
+    // Precificação: lucro e margem a partir do custo; sugere o preço para uma margem desejada
+    let margemDesejada = 40;
+    function desenharMargem() {
+      const caixa = document.getElementById("caixa-margem");
+      const custo = numSimples(document.getElementById("f-custo").value);
+      const preco = numSimples(document.getElementById("f-promo").value) ?? numSimples(document.getElementById("f-preco").value);
+      if (custo === null || custo <= 0) { caixa.innerHTML = '<small class="dica">Informe o custo para ver o lucro e a margem.</small>'; return; }
+      const sugerido = custo / (1 - Math.min(margemDesejada, 95) / 100);
+      let linha1 = "";
+      if (preco !== null && preco > 0) {
+        const lucro = preco - custo, margem = lucro / preco * 100, marca = lucro / custo * 100;
+        linha1 = `<div class="margem-linha ${lucro < 0 ? "prejuizo" : ""}"><span>Lucro por unidade <strong>${dinheiro(lucro)}</strong></span>
+          <span>Margem <strong>${margem.toFixed(0)}%</strong></span><span>Sobre o custo <strong>${marca.toFixed(0)}%</strong></span></div>`;
+      }
+      caixa.innerHTML = linha1 + `<div class="margem-sugestao"><label for="f-margem">Margem desejada (%)</label>
+        <input id="f-margem" type="number" min="1" max="95" step="1" value="${margemDesejada}">
+        <button type="button" class="secundario" id="usar-sugerido">Cobrar ${dinheiro(sugerido)}</button></div>`;
+      document.getElementById("f-margem").oninput = (e) => { margemDesejada = parseFloat(e.target.value) || 0; document.getElementById("usar-sugerido").textContent = "Cobrar " + dinheiro(custo / (1 - Math.min(margemDesejada, 95) / 100)); };
+      document.getElementById("usar-sugerido").onclick = () => {
+        document.getElementById("f-preco").value = (Math.ceil(custo / (1 - Math.min(margemDesejada, 95) / 100) * 10) / 10).toFixed(2).replace(".", ","); desenharMargem(); };
+    }
+    ["f-custo", "f-preco", "f-promo"].forEach((id) => document.getElementById(id).addEventListener("input", desenharMargem));
 
     // ---------- Formulário ----------
     function abrirProduto(id) {
@@ -141,6 +169,8 @@
       document.getElementById("f-descricao").value = p.descricao || "";
       document.getElementById("f-preco").value = p.preco != null ? Number(p.preco).toFixed(2).replace(".", ",") : "";
       document.getElementById("f-promo").value = p.preco_promocional != null ? Number(p.preco_promocional).toFixed(2).replace(".", ",") : "";
+      document.getElementById("f-custo").value = p.custo != null ? Number(p.custo).toFixed(2).replace(".", ",") : "";
+      document.getElementById("f-codigo").value = p.codigo || "";
       document.getElementById("f-destaque").checked = !!p.destaque;
       document.getElementById("f-controla").checked = p.controla_estoque !== false;
       document.getElementById("f-ativo").checked = p.ativo !== false;
@@ -148,7 +178,7 @@
       document.getElementById("f-minimo").value = p.estoque_minimo ?? 3;
       fotos = [...(p.fotos || [])];
       linhasVar = editando ? variantes.filter((v) => v.produto_id === p.id).map((v) => ({ ...v })) : [];
-      desenharFotos(); desenharVariantes();
+      desenharFotos(); desenharVariantes(); desenharMargem();
       document.getElementById("janela-produto").classList.remove("oculto");
     }
     function desenharFotos() {
@@ -163,7 +193,7 @@
       e.target.value = "";
       for (const a of arquivos) {
         try { mostrarAviso("Enviando foto..."); fotos.push(await enviarFotoProduto(a)); desenharFotos(); }
-        catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto. Rode o loja.sql no Supabase.", "erro"); }
+        catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); }
       }
     });
     function desenharVariantes() {
@@ -193,7 +223,8 @@
           ...(editando ? { id: editando.id } : {}),
           nome: document.getElementById("f-nome").value.trim(), marca: document.getElementById("f-marca").value.trim() || null,
           categoria_id: document.getElementById("f-categoria").value || null, descricao: document.getElementById("f-descricao").value.trim() || null,
-          preco, preco_promocional: promo, fotos, destaque: document.getElementById("f-destaque").checked,
+          preco, preco_promocional: promo, custo: numSimples(document.getElementById("f-custo").value),
+          codigo: document.getElementById("f-codigo").value.trim() || null, fotos, destaque: document.getElementById("f-destaque").checked,
           controla_estoque: document.getElementById("f-controla").checked, ativo: document.getElementById("f-ativo").checked,
           estoque: parseInt(document.getElementById("f-estoque").value, 10) || 0,
           estoque_minimo: parseInt(document.getElementById("f-minimo").value, 10) || 0 });
@@ -204,7 +235,7 @@
             preco: numSimples(v.preco), estoque: parseInt(v.estoque, 10) || 0, ativo: v.ativo !== false, ordem: ordem++ });
         }
         fecharJanelas(); mostrarAviso("Produto salvo."); await recarregar();
-      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Rode o loja.sql no Supabase.", "erro"); }
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); }
       botao.disabled = false;
     });
 

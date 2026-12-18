@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Profissionais</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=56">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Profissionais</div>
+  </header>
+
+  <main class="conteudo">
+    <p class="dica">Cadastre quem atende. Cada agendamento pode ser ligado a um profissional, a agenda ganha um filtro por pessoa e a comissão é calculada sozinha. Quem atende não precisa ter login no sistema.</p>
+    <label class="interruptor"><input type="checkbox" id="ver-inativos"> Mostrar desativados</label>
+    <div id="lista"></div>
+    <div data-rodape></div>
+  </main>
+
+  <div class="barra-salvar"><button type="button" onclick="abrir()">+ Novo profissional</button></div>
+
+  <div class="janela oculto" id="janela-prof">
+    <form class="cartao janela-caixa" id="form-prof" autocomplete="off">
+      <h2 id="titulo-form">Novo profissional</h2>
+      <label for="f-nome">Nome *</label><input id="f-nome" required maxlength="80" placeholder="Ex.: Camila">
+      <label for="f-comissao">Comissão padrão (%)</label>
+      <input id="f-comissao" type="number" min="0" max="100" step="0.5" inputmode="decimal" value="0">
+      <p class="dica">Vale para todos os serviços dessa pessoa. Para um serviço ter comissão diferente, defina em Serviços.</p>
+      <label class="interruptor"><input type="checkbox" id="f-ativo" checked> Ativo (aparece na agenda)</label>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-salvar">Salvar</button></div>
+    </form>
+  </div>
+
+  <script>
+    let usuario, clinica, profs = [], agendamentos = [], editando = null;
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+    }
+    async function recarregar() {
+      try { [profs, agendamentos] = await Promise.all([listar("profissionais"), listar("agendamentos")]); }
+      catch (erro) { console.error(erro); mostrarAviso("Não foi possível carregar. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); return; }
+      profs.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      desenhar();
+    }
+    function desenhar() {
+      const ver = document.getElementById("ver-inativos").checked;
+      const lista = profs.filter((p) => ver || p.ativo !== false);
+      document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
+        const n = agendamentos.filter((a) => a.profissional_id === p.id && a.status !== "cancelado").length;
+        return `<button type="button" class="linha-produto ${p.ativo === false ? "inativo" : ""}" onclick="abrir('${p.id}')">
+          <span class="mini-foto">${escapar(iniciais(p.nome))}</span>
+          <span class="item-info"><strong>${escapar(p.nome)}</strong><small>${n} atendimento(s) na agenda${p.ativo === false ? " · desativado" : ""}</small></span>
+          <span class="lado-produto"><strong>${Number(p.comissao_pct || 0).toString().replace(".", ",")}%</strong><small>comissão</small></span></button>`;
+      }).join("") : `<p class="vazio">Nenhum profissional ainda. Toque em "+ Novo profissional".</p>`;
+    }
+    document.getElementById("ver-inativos").addEventListener("change", desenhar);
+    function abrir(id) {
+      editando = id ? profs.find((p) => p.id === id) : null;
+      document.getElementById("titulo-form").textContent = editando ? "Editar profissional" : "Novo profissional";
+      document.getElementById("f-nome").value = editando?.nome || "";
+      document.getElementById("f-comissao").value = editando?.comissao_pct ?? 0;
+      document.getElementById("f-ativo").checked = editando ? editando.ativo !== false : true;
+      document.getElementById("janela-prof").classList.remove("oculto");
+      setTimeout(() => document.getElementById("f-nome").focus(), 50);
+    }
+    document.getElementById("form-prof").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pct = parseFloat(document.getElementById("f-comissao").value);
+      if (isNaN(pct) || pct < 0 || pct > 100) { mostrarAviso("A comissão vai de 0 a 100%.", "erro"); return; }
+      const botao = document.getElementById("botao-salvar"); botao.disabled = true;
+      try {
+        await gravar("profissionais", { ...(editando ? { id: editando.id } : {}), nome: document.getElementById("f-nome").value.trim(),
+          comissao_pct: pct, ativo: document.getElementById("f-ativo").checked });
+        fecharJanelas(); mostrarAviso("Profissional salvo."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); }
+      botao.disabled = false;
+    });
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    iniciar();
+  </script>
+</body>
+</html>

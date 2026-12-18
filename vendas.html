@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Vendas e lucro</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=56">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Vendas e lucro</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="filtros" id="periodos"></div>
+    <div class="duas-colunas">
+      <div><label for="de">De</label><input type="date" id="de"></div>
+      <div><label for="ate">Até</label><input type="date" id="ate"></div>
+    </div>
+    <div class="grade-resumo" id="resumo"></div>
+    <div id="aviso-custo"></div>
+
+    <h3 class="subtitulo-form">Por forma de pagamento</h3>
+    <div id="por-pagamento" class="cartao"></div>
+    <h3 class="subtitulo-form">Por canal</h3>
+    <div id="por-canal" class="cartao"></div>
+    <h3 class="subtitulo-form">Mais vendidos</h3>
+    <div id="mais-vendidos" class="cartao"></div>
+    <h3 class="subtitulo-form">A receber</h3>
+    <div id="a-receber"></div>
+    <div data-rodape></div>
+  </main>
+
+  <script>
+    let usuario, clinica, pedidos = [], itens = [], aReceber = [], periodo = "mes";
+    const NOMES_PAG = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão" };
+    const PERIODOS = { hoje: "Hoje", semana: "7 dias", mes: "Este mês", passado: "Mês passado", livre: "Escolher datas" };
+
+    function intervalo(p) {
+      const h = new Date(), iso = (d) => dataISO(d);
+      if (p === "hoje") return [iso(h), iso(h)];
+      if (p === "semana") { const a = new Date(h); a.setDate(a.getDate() - 6); return [iso(a), iso(h)]; }
+      if (p === "mes") return [iso(new Date(h.getFullYear(), h.getMonth(), 1)), iso(h)];
+      if (p === "passado") return [iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)), iso(new Date(h.getFullYear(), h.getMonth(), 0))];
+      return [document.getElementById("de").value || iso(h), document.getElementById("ate").value || iso(h)];
+    }
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      document.getElementById("de").addEventListener("change", () => { periodo = "livre"; carregar(); });
+      document.getElementById("ate").addEventListener("change", () => { periodo = "livre"; carregar(); });
+      await carregar();
+    }
+    async function itensDosPedidos(ids) {
+      if (MODO_DEMO) { const todos = await listar("pedido_itens"); const s = new Set(ids); return todos.filter((i) => s.has(i.pedido_id)); }
+      const saida = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await banco.from("pedido_itens").select("*").in("pedido_id", ids.slice(i, i + 100));
+        if (error) throw error; saida.push(...data);
+      }
+      return saida;
+    }
+    async function carregar() {
+      const [de, ate] = intervalo(periodo);
+      if (periodo !== "livre") { document.getElementById("de").value = de; document.getElementById("ate").value = ate; }
+      document.getElementById("periodos").innerHTML = Object.entries(PERIODOS).filter(([k]) => k !== "livre").map(([k, v]) =>
+        `<button type="button" class="filtro ${k === periodo ? "ativo" : ""}" onclick="periodo='${k}';carregar()">${v}</button>`).join("");
+      try {
+        const ini = new Date(de + "T00:00:00").toISOString(), fim = new Date(ate + "T23:59:59.999").toISOString();
+        const todos = await listar("pedidos", { campo: "criado_em", de: ini, ate: fim });
+        pedidos = todos.filter((p) => p.status !== "cancelado");
+        itens = await itensDosPedidos(pedidos.map((p) => p.id));
+        aReceber = (await listar("pedidos")).filter((p) => p.status !== "cancelado" && !p.pago);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar as vendas.", "erro"); return; }
+      desenhar();
+    }
+
+    const linhasDe = (ped) => itens.filter((i) => i.pedido_id === ped.id);
+    // Produtos vendidos (sem frete) e o lucro deles; o desconto do pedido sai do lucro
+    function conta() {
+      let vendido = 0, custo = 0, semCusto = 0, unidades = 0;
+      for (const p of pedidos) {
+        vendido += Number(p.subtotal || 0) - Number(p.desconto || 0);
+        for (const i of linhasDe(p)) {
+          unidades += i.quantidade;
+          if (i.custo_unit == null) semCusto++; else custo += Number(i.custo_unit) * i.quantidade;
+        }
+      }
+      return { vendido, custo, semCusto, unidades };
+    }
+    function desenhar() {
+      const c = conta(), lucro = c.vendido - c.custo, n = pedidos.length;
+      const receberTotal = aReceber.reduce((s, p) => s + Number(p.total || 0), 0);
+      document.getElementById("resumo").innerHTML = `
+        <div class="resumo-item"><strong>${dinheiro(c.vendido)}</strong><small>vendido</small></div>
+        <div class="resumo-item"><strong class="${lucro < 0 ? "negativo" : ""}">${dinheiro(lucro)}</strong><small>lucro${c.vendido ? " · " + Math.round(lucro / c.vendido * 100) + "%" : ""}</small></div>
+        <div class="resumo-item"><strong>${n}</strong><small>${n === 1 ? "venda" : "vendas"} · ${c.unidades} un.</small></div>
+        <div class="resumo-item"><strong>${n ? dinheiro(c.vendido / n) : "—"}</strong><small>ticket médio</small></div>
+        <div class="resumo-item"><strong>${dinheiro(receberTotal)}</strong><small>a receber</small></div>`;
+      document.getElementById("aviso-custo").innerHTML = c.semCusto ? `<p class="alertas">${c.semCusto} ${c.semCusto === 1 ? "item vendido está" : "itens vendidos estão"} sem preço de custo, então o lucro está maior que o real. Informe o custo em Produtos.</p>` : "";
+
+      const soma = (chave, nomes) => {
+        const m = {}; pedidos.forEach((p) => { const k = chave(p); m[k] = (m[k] || 0) + Number(p.subtotal || 0) - Number(p.desconto || 0); });
+        const ent = Object.entries(m).sort((a, b) => b[1] - a[1]);
+        return ent.length ? ent.map(([k, v]) => `<div class="linha-mov"><span>${nomes[k] || k}</span><b>${dinheiro(v)}</b></div>`).join("") : '<p class="dica">Sem vendas no período.</p>';
+      };
+      document.getElementById("por-pagamento").innerHTML = soma((p) => p.pagamento, NOMES_PAG);
+      document.getElementById("por-canal").innerHTML = soma((p) => p.origem === "balcao" ? "balcao" : "online", { balcao: "Balcão (caixa)", online: "Loja online" });
+
+      const mapa = {};
+      for (const p of pedidos) for (const i of linhasDe(p)) {
+        const k = i.produto_id + "|" + (i.variante || "");
+        const x = mapa[k] || (mapa[k] = { nome: i.nome + (i.variante ? " · " + i.variante : ""), qtd: 0, valor: 0, lucro: 0 });
+        x.qtd += i.quantidade; x.valor += Number(i.total); x.lucro += Number(i.total) - (Number(i.custo_unit) || 0) * i.quantidade;
+      }
+      const top = Object.values(mapa).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
+      document.getElementById("mais-vendidos").innerHTML = top.length ? top.map((x, i) => `<div class="linha-mov"><span><strong>${i + 1}. ${escapar(x.nome)}</strong><small>${x.qtd} un. · lucro ${dinheiro(x.lucro)}</small></span><b>${dinheiro(x.valor)}</b></div>`).join("") : '<p class="dica">Sem vendas no período.</p>';
+
+      document.getElementById("a-receber").innerHTML = aReceber.length ? aReceber.sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em))).map((p) => `
+        <div class="linha-pedido cartao-receber"><span class="item-info"><strong>${escapar(p.cliente_nome)}</strong><small>Pedido ${p.numero} · ${new Date(p.criado_em).toLocaleDateString("pt-BR")} · ${NOMES_PAG[p.pagamento] || ""}</small></span>
+          <span class="lado-produto"><strong>${dinheiro(p.total)}</strong><button type="button" class="secundario" onclick="marcarPago('${p.id}')">Marcar pago</button></span></div>`).join("")
+        : '<p class="vazio">Nada a receber.</p>';
+    }
+    async function marcarPago(id) {
+      try { await gravar("pedidos", { id, pago: true, ...(MODO_DEMO ? { pago_em: new Date().toISOString() } : {}) }); mostrarAviso("Marcado como pago."); await carregar(); }
+      catch (e) { console.error(e); mostrarAviso("Não foi possível salvar.", "erro"); }
+    }
+    iniciar();
+  </script>
+</body>
+</html>

@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=55">
+  <link rel="stylesheet" href="estilo.css?v=56">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=55"></script>
-  <script src="comum.js?v=55"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
 </head>
 <body>
   <header class="topo">
@@ -51,6 +51,11 @@
       <label>Onde é feito e preço</label>
       <div id="f-precos"></div>
       <small class="dica">Deixe o preço vazio se ainda não definiu.</small>
+
+      <div id="bloco-comissao" class="oculto">
+        <label for="f-comissao">Comissão deste serviço (%)</label>
+        <input id="f-comissao" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="vazio = usa a comissão do profissional">
+      </div>
 
       <div id="bloco-pacotes-servico">
         <label>Preço dos pacotes deste serviço</label>
@@ -207,6 +212,10 @@
                    value="${editando["preco_" + m] ?? ""}" aria-label="Preço ${MODALIDADES[m]}"></div>
         </div>`).join("");
 
+      const comissaoAtiva = ["salao", "estetica"].includes(clinica.tipo);
+      document.getElementById("bloco-comissao").classList.toggle("oculto", !comissaoAtiva);
+      document.getElementById("f-comissao").value = editando.comissao_pct ?? "";
+
       // Pacotes de 5 e 10 sessões deste serviço (catálogo de pacotes)
       document.getElementById("bloco-pacotes-servico").classList.toggle("oculto", !moduloAtivo(clinica, "pacotes"));
       [5, 10].forEach((n) => {
@@ -241,6 +250,9 @@
         const v = document.querySelector(`[data-preco="${m}"]`).value;
         registro["preco_" + m] = v === "" ? null : Number(v);
       });
+
+      const cm = document.getElementById("f-comissao").value;
+      if (["salao", "estetica"].includes(clinica.tipo) && (cm !== "" || "comissao_pct" in editando)) registro.comissao_pct = cm === "" ? null : Math.min(Math.max(Number(cm), 0), 100);
 
       precosPacote = { 5: document.getElementById("f-pac5").value, 10: document.getElementById("f-pac10").value };
       await salvarServico(registro, "Serviço salvo!");

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Estoque</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=56">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Estoque</div>
+  </header>
+
+  <main class="conteudo">
+    <div class="resumo-dia" id="resumo"></div>
+    <div class="filtros-produtos">
+      <input id="busca" type="search" placeholder="Buscar produto ou código">
+      <select id="filtro"><option value="todos">Todos</option><option value="baixo">Estoque baixo</option><option value="zerado">Esgotados</option></select>
+    </div>
+    <div id="lista"></div>
+    <div data-rodape></div>
+  </main>
+
+  <div class="barra-salvar">
+    <button type="button" class="secundario" onclick="abrirHistorico()">Histórico de movimentos</button>
+    <a class="botao" href="produtos.html?novo=1">+ Novo produto</a>
+  </div>
+
+  <!-- Movimentar um item -->
+  <div class="janela oculto" id="janela-mover">
+    <form class="cartao janela-caixa" id="form-mover" autocomplete="off">
+      <h2 id="mover-titulo">Movimentar</h2>
+      <p class="dica" id="mover-atual"></p>
+      <label>O que aconteceu?</label>
+      <div class="opcoes" id="mover-tipos"></div>
+      <label for="m-qtd" id="m-qtd-rotulo">Quantidade</label>
+      <input id="m-qtd" type="number" min="0" step="1" inputmode="numeric" required>
+      <div id="bloco-custo"><label for="m-custo">Custo de cada unidade (opcional)</label><input id="m-custo" inputmode="decimal" placeholder="0,00"></div>
+      <label for="m-motivo">Observação (opcional)</label><input id="m-motivo" maxlength="120" placeholder="Ex.: compra do fornecedor, quebrou no transporte">
+      <p class="dica" id="mover-previa"></p>
+      <h3 class="subtitulo-form">Últimos movimentos deste item</h3>
+      <div id="mover-historico"></div>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
+        <button type="submit" id="botao-mover">Salvar</button></div>
+    </form>
+  </div>
+
+  <!-- Histórico geral -->
+  <div class="janela oculto" id="janela-historico">
+    <div class="cartao janela-caixa">
+      <h2>Histórico de movimentos</h2>
+      <div id="historico-geral"></div>
+      <div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button></div>
+    </div>
+  </div>
+
+  <script>
+    let usuario, clinica, produtos = [], variantes = [], movimentos = [], atual = null, tipoMov = "entrada";
+    const TIPOS_MOV = { entrada: "Entrada", saida: "Saída", perda: "Perda", ajuste: "Contagem", venda: "Venda", devolucao: "Devolução" };
+    const num = (v) => { const t = String(v ?? "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+    }
+    async function recarregar() {
+      [produtos, variantes, movimentos] = await Promise.all([listar("produtos"), listar("produto_variantes"), listar("movimentos_estoque").catch(() => [])]);
+      movimentos.sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)));
+      desenhar();
+    }
+
+    // Um item por produto; produtos com variações viram um item por variação
+    function itens() {
+      const lista = [];
+      for (const p of produtos.filter((x) => x.ativo !== false && x.controla_estoque !== false)) {
+        const vs = variantes.filter((v) => v.produto_id === p.id && v.ativo !== false);
+        if (vs.length) vs.forEach((v) => lista.push({ p, v, nome: p.nome + " · " + v.nome, estoque: v.estoque, custo: v.custo ?? p.custo }));
+        else lista.push({ p, v: null, nome: p.nome, estoque: p.estoque, custo: p.custo });
+      }
+      return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    }
+    const minimo = (i) => i.p.estoque_minimo ?? 3;
+    const situacao = (i) => i.estoque <= 0 ? "zerado" : i.estoque <= minimo(i) ? "baixo" : "";
+
+    function desenhar() {
+      const todos = itens();
+      const unidades = todos.reduce((s, i) => s + Math.max(i.estoque, 0), 0);
+      const valor = todos.reduce((s, i) => s + Math.max(i.estoque, 0) * (i.custo || 0), 0);
+      const semCusto = todos.some((i) => !i.custo && i.estoque > 0);
+      document.getElementById("resumo").innerHTML = `
+        <div class="resumo-item"><strong>${unidades}</strong><small>unidades</small></div>
+        <div class="resumo-item"><strong>${dinheiro(valor)}</strong><small>valor a custo${semCusto ? " *" : ""}</small></div>
+        <button type="button" class="resumo-item" onclick="filtroPara('baixo')"><strong>${todos.filter((i) => situacao(i) === "baixo").length}</strong><small>estoque baixo</small></button>
+        <button type="button" class="resumo-item" onclick="filtroPara('zerado')"><strong>${todos.filter((i) => situacao(i) === "zerado").length}</strong><small>esgotados</small></button>`;
+      const busca = document.getElementById("busca").value.trim().toLowerCase(), f = document.getElementById("filtro").value;
+      const lista = todos.filter((i) => (f === "todos" || situacao(i) === f) && (!busca || (i.nome + " " + (i.p.codigo || "")).toLowerCase().includes(busca)));
+      document.getElementById("lista").innerHTML = (semCusto ? '<p class="dica">* Alguns produtos estão sem preço de custo, então o valor está maior ou menor do que o real. Informe o custo em Produtos ou ao dar entrada.</p>' : "") +
+        (lista.length ? lista.map((i) => `
+        <button type="button" class="linha-produto" onclick="abrirMover('${i.p.id}','${i.v?.id || ""}')">
+          <span class="mini-foto">${i.p.fotos?.[0] ? `<img src="${escapar(i.p.fotos[0])}" alt="">` : escapar(iniciais(i.p.nome))}</span>
+          <span class="item-info"><strong>${escapar(i.nome)}</strong><small>${i.p.codigo ? "Cód. " + escapar(i.p.codigo) + " · " : ""}mínimo ${minimo(i)}${i.custo ? " · custo " + dinheiro(i.custo) : ""}</small></span>
+          <span class="lado-produto"><strong>${i.estoque}</strong><small class="chip-estoque ${situacao(i)}">${situacao(i) === "zerado" ? "esgotado" : situacao(i) === "baixo" ? "baixo" : "ok"}</small></span>
+        </button>`).join("") : `<p class="vazio">Nenhum item aqui. Cadastre produtos que controlam estoque em Produtos.</p>`);
+    }
+    function filtroPara(f) { document.getElementById("filtro").value = f; desenhar(); }
+    document.getElementById("busca").addEventListener("input", desenhar);
+    document.getElementById("filtro").addEventListener("change", desenhar);
+
+    // ---------- Movimentar ----------
+    function abrirMover(pid, vid) {
+      atual = itens().find((i) => i.p.id === pid && (i.v?.id || "") === vid);
+      if (!atual) return;
+      document.getElementById("mover-titulo").textContent = atual.nome;
+      escolherTipo("entrada");
+      document.getElementById("m-motivo").value = ""; document.getElementById("m-custo").value = "";
+      desenharHistoricoItem();
+      document.getElementById("janela-mover").classList.remove("oculto");
+      setTimeout(() => document.getElementById("m-qtd").focus(), 50);
+    }
+    function escolherTipo(t) {
+      tipoMov = t;
+      document.getElementById("mover-tipos").innerHTML = ["entrada", "saida", "perda", "ajuste"].map((k) =>
+        `<button type="button" class="opcao ${k === t ? "marcada" : ""}" onclick="escolherTipo('${k}')">${TIPOS_MOV[k]}</button>`).join("");
+      document.getElementById("m-qtd-rotulo").textContent = t === "ajuste" ? "Quantos tem agora (contagem)" : "Quantidade";
+      document.getElementById("m-qtd").value = t === "ajuste" ? atual.estoque : "";
+      document.getElementById("m-qtd").min = t === "ajuste" ? 0 : 1;
+      document.getElementById("bloco-custo").classList.toggle("oculto", t !== "entrada");
+      atualizarPrevia();
+    }
+    function atualizarPrevia() {
+      const q = parseInt(document.getElementById("m-qtd").value, 10);
+      document.getElementById("mover-atual").textContent = "Em estoque agora: " + atual.estoque;
+      let depois = null;
+      if (!isNaN(q)) depois = tipoMov === "ajuste" ? q : tipoMov === "entrada" ? atual.estoque + q : atual.estoque - q;
+      document.getElementById("mover-previa").textContent = depois === null ? "" : depois < 0 ? "Não dá: o estoque ficaria negativo." : "Ficará com " + depois + ".";
+    }
+    document.getElementById("m-qtd").addEventListener("input", atualizarPrevia);
+    function linhaMov(m, comNome) {
+      const p = produtos.find((x) => x.id === m.produto_id), v = variantes.find((x) => x.id === m.variante_id);
+      const nome = comNome ? `<strong>${escapar((p?.nome || "Produto") + (v ? " · " + v.nome : ""))}</strong> ` : "";
+      const d = new Date(m.criado_em);
+      return `<div class="linha-mov"><span>${nome}${TIPOS_MOV[m.tipo] || m.tipo}${m.motivo ? " · " + escapar(m.motivo) : ""}<small>${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}${m.saldo != null ? " · ficou " + m.saldo : ""}</small></span>
+        <b class="${m.quantidade < 0 ? "saiu" : "entrou"}">${m.quantidade > 0 ? "+" : ""}${m.quantidade}</b></div>`;
+    }
+    function desenharHistoricoItem() {
+      const ms = movimentos.filter((m) => m.produto_id === atual.p.id && (m.variante_id || "") === (atual.v?.id || "")).slice(0, 8);
+      document.getElementById("mover-historico").innerHTML = ms.length ? ms.map((m) => linhaMov(m, false)).join("") : '<p class="dica">Nenhum movimento registrado ainda.</p>';
+    }
+    function abrirHistorico() {
+      document.getElementById("historico-geral").innerHTML = movimentos.length ? movimentos.slice(0, 150).map((m) => linhaMov(m, true)).join("") : '<p class="vazio">Ainda não há movimentos.</p>';
+      document.getElementById("janela-historico").classList.remove("oculto");
+    }
+    document.getElementById("form-mover").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = parseInt(document.getElementById("m-qtd").value, 10);
+      if (isNaN(q) || (tipoMov !== "ajuste" && q < 1)) { mostrarAviso("Informe a quantidade.", "erro"); return; }
+      const botao = document.getElementById("botao-mover"); botao.disabled = true;
+      try {
+        await moverEstoque(atual.p.id, atual.v?.id || null, tipoMov, q, tipoMov === "entrada" ? num(document.getElementById("m-custo").value) : null, document.getElementById("m-motivo").value.trim());
+        fecharJanelas(); mostrarAviso("Estoque atualizado."); await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso(erro.message?.includes("negativo") || erro.message?.includes("Só") ? erro.message : "Não foi possível salvar. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro"); }
+      botao.disabled = false;
+    });
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    iniciar();
+  </script>
+</body>
+</html>

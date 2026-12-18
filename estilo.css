@@ -860,3 +860,41 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .tab-leitura td:only-child, .tab-leitura td { min-width: 28px; }
 .dados dd .tab-rolagen, .dados dd .tab-rolagem { margin-top: 2px; }
 label.mini { font-size: .78rem; color: #6b7685; margin: 8px 0 2px; }
+
+/* ---------- Precificação (produtos) ---------- */
+.caixa-margem { background: #f1f4f9; border-radius: 14px; padding: 12px 14px; margin: 6px 0 12px; }
+.margem-linha { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .92rem; }
+.margem-linha span { display: flex; gap: 6px; } .margem-linha.prejuizo strong { color: #b3261e; }
+.margem-sugestao { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.margem-sugestao label { margin: 0; font-size: .85rem; } .margem-sugestao input { width: 72px; margin: 0; }
+
+/* ---------- Histórico de estoque ---------- */
+.linha-mov { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e6eaf0; font-size: .92rem; }
+.linha-mov small { display: block; color: #6b7480; font-size: .78rem; }
+.linha-mov b { font-size: 1.05rem; } .linha-mov b.entrou { color: #1c6b3a; } .linha-mov b.saiu { color: #b3261e; }
+
+/* ---------- Caixa (venda no balcão) ---------- */
+.item-venda { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e6eaf0; }
+.item-venda .item-info { flex: 1; min-width: 0; }
+.qtd-venda { display: flex; align-items: center; gap: 8px; }
+.qtd-venda button { width: 36px; height: 36px; padding: 0; font-size: 1.2rem; line-height: 1; }
+.qtd-venda b { min-width: 20px; text-align: center; }
+.valor-item { min-width: 72px; text-align: right; }
+.total-venda { font-size: 1.5rem; font-weight: 700; padding: 8px 0; color: var(--cor-secundaria); }
+.venda-ok { font-size: 1.1rem; text-align: center; padding: 8px 0; }
+
+/* ---------- Vendas e lucro ---------- */
+.grade-resumo { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+.grade-resumo .resumo-item { background: #fff; border-radius: var(--raio); padding: 12px 14px; box-shadow: var(--sombra); display: block; text-align: left; }
+.grade-resumo .resumo-item strong { display: block; font-size: 1.25rem; } .grade-resumo .resumo-item strong.negativo { color: #b3261e; }
+.grade-resumo .resumo-item small { color: #6b7480; }
+.cartao-receber { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: var(--raio); padding: 12px; margin-bottom: 8px; box-shadow: var(--sombra); }
+@media (min-width: 760px) { .grade-resumo { grid-template-columns: repeat(5, 1fr); } }
+
+/* ---------- Comissões ---------- */
+.grupo-comissao { padding: 0; margin-bottom: 10px; }
+.grupo-comissao summary { display: flex; align-items: center; gap: 10px; padding: 14px; cursor: pointer; list-style: none; }
+.grupo-comissao summary::-webkit-details-marker { display: none; }
+.grupo-comissao summary .item-info { flex: 1; }
+.grupo-comissao .linha-mov { padding: 9px 14px; }
+.valor-comissao { font-size: 1.1rem; color: var(--cor-secundaria); }

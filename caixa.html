@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24272D">
+  <title>Caixa</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=56">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=56"></script>
+  <script src="comum.js?v=56"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="index.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Caixa</div>
+  </header>
+
+  <main class="conteudo">
+    <input id="busca" type="search" placeholder="Buscar produto, marca ou código" autocomplete="off">
+    <div id="lista"></div>
+    <div data-rodape></div>
+  </main>
+
+  <div class="barra-salvar" id="barra-carrinho">
+    <button type="button" id="botao-carrinho" onclick="abrirCarrinho()" disabled>Carrinho vazio</button>
+  </div>
+
+  <!-- Escolher variação -->
+  <div class="janela oculto" id="janela-variacao">
+    <div class="cartao janela-caixa">
+      <h2 id="var-titulo">Escolha a opção</h2>
+      <div id="var-lista"></div>
+      <div class="botoes-janela"><span style="flex:1"></span><button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button></div>
+    </div>
+  </div>
+
+  <!-- Carrinho e pagamento -->
+  <div class="janela oculto" id="janela-carrinho">
+    <form class="cartao janela-caixa" id="form-venda" autocomplete="off">
+      <h2>Venda</h2>
+      <div id="itens-carrinho"></div>
+      <label for="v-cliente">Cliente (opcional)</label>
+      <input id="v-cliente" list="lista-clientes" maxlength="120" placeholder="Digite o nome ou deixe em branco">
+      <datalist id="lista-clientes"></datalist>
+      <div class="duas-colunas">
+        <div><label for="v-desconto">Desconto (R$)</label><input id="v-desconto" inputmode="decimal" placeholder="0,00"></div>
+        <div><label>Total</label><div class="total-venda" id="v-total">R$ 0,00</div></div>
+      </div>
+      <label>Forma de pagamento</label>
+      <div class="opcoes" id="v-pagamento"></div>
+      <div id="bloco-troco"><label for="v-recebido">Valor recebido (para o troco)</label><input id="v-recebido" inputmode="decimal" placeholder="0,00"><p class="dica" id="v-troco"></p></div>
+      <label class="interruptor"><input type="checkbox" id="v-pago" checked> Já foi pago (desmarque para deixar a receber)</label>
+      <div class="botoes-janela"><span style="flex:1"></span>
+        <button type="button" class="secundario" onclick="fecharJanelas()">Voltar</button>
+        <button type="submit" id="botao-venda">Concluir venda</button></div>
+    </form>
+  </div>
+
+  <!-- Venda concluída -->
+  <div class="janela oculto" id="janela-ok">
+    <div class="cartao janela-caixa">
+      <h2>Venda concluída</h2>
+      <p id="ok-texto" class="venda-ok"></p>
+      <div class="botoes-janela"><span style="flex:1"></span><button type="button" onclick="novaVenda()">Nova venda</button></div>
+    </div>
+  </div>
+
+  <script>
+    let usuario, clinica, produtos = [], variantes = [], clientes = [], carrinho = [], pagamento = "dinheiro";
+    const num = (v) => { const t = String(v ?? "").trim(); if (!t) return null; const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return isNaN(n) ? null : n; };
+    const NOMES_PAG = { dinheiro: "Dinheiro", pix: "Pix", cartao: "Cartão" };
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await recarregar();
+    }
+    async function recarregar() {
+      [produtos, variantes, clientes] = await Promise.all([listar("produtos"), listar("produto_variantes"), listar("pacientes")]);
+      document.getElementById("lista-clientes").innerHTML = clientes.filter((c) => c.ativo !== false).map((c) => `<option value="${escapar(c.nome)}">`).join("");
+      desenhar();
+    }
+    const varsDe = (p) => variantes.filter((v) => v.produto_id === p.id && v.ativo !== false);
+    const estoqueDe = (p, v) => p.controla_estoque === false ? Infinity : v ? v.estoque : p.estoque;
+    const noCarrinho = (p, v) => carrinho.filter((c) => c.p.id === p.id && (c.v?.id || null) === (v?.id || null)).reduce((s, c) => s + c.qtd, 0);
+
+    function desenhar() {
+      const busca = document.getElementById("busca").value.trim().toLowerCase();
+      const lista = produtos.filter((p) => p.ativo !== false && (!busca || (p.nome + " " + (p.marca || "") + " " + (p.codigo || "")).toLowerCase().includes(busca)))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      document.getElementById("lista").innerHTML = lista.length ? lista.map((p) => {
+        const vs = varsDe(p), est = vs.length ? vs.reduce((s, v) => s + v.estoque, 0) : p.estoque, sem = p.controla_estoque !== false && est <= 0;
+        return `<button type="button" class="linha-produto ${sem ? "inativo" : ""}" onclick="tocar('${p.id}')" ${sem ? "disabled" : ""}>
+          <span class="mini-foto">${p.fotos?.[0] ? `<img src="${escapar(p.fotos[0])}" alt="">` : escapar(iniciais(p.nome))}</span>
+          <span class="item-info"><strong>${escapar(p.nome)}</strong><small>${p.codigo ? "Cód. " + escapar(p.codigo) + " · " : ""}${vs.length ? vs.length + " opções" : p.controla_estoque === false ? "sem controle de estoque" : est + " em estoque"}</small></span>
+          <span class="lado-produto"><strong>${dinheiro(precoDoProduto(p))}</strong>${sem ? '<small class="chip-estoque zerado">esgotado</small>' : ""}</span></button>`;
+      }).join("") : `<p class="vazio">Nenhum produto encontrado. Cadastre em Produtos.</p>`;
+      const n = carrinho.reduce((s, c) => s + c.qtd, 0), total = carrinho.reduce((s, c) => s + c.qtd * precoDoProduto(c.p, c.v), 0);
+      const b = document.getElementById("botao-carrinho");
+      b.disabled = !n; b.textContent = n ? `Ver carrinho · ${n} ${n === 1 ? "item" : "itens"} · ${dinheiro(total)}` : "Carrinho vazio";
+    }
+    document.getElementById("busca").addEventListener("input", desenhar);
+
+    function tocar(id) {
+      const p = produtos.find((x) => x.id === id), vs = varsDe(p);
+      if (!vs.length) { adicionar(p, null); return; }
+      document.getElementById("var-titulo").textContent = p.nome;
+      document.getElementById("var-lista").innerHTML = vs.map((v) => `<button type="button" class="linha-produto ${v.estoque <= 0 && p.controla_estoque !== false ? "inativo" : ""}" ${v.estoque <= 0 && p.controla_estoque !== false ? "disabled" : ""}
+        onclick="escolherVar('${p.id}','${v.id}')"><span class="item-info"><strong>${escapar(v.nome)}</strong><small>${p.controla_estoque === false ? "" : v.estoque + " em estoque"}</small></span>
+        <span class="lado-produto"><strong>${dinheiro(precoDoProduto(p, v))}</strong></span></button>`).join("");
+      document.getElementById("janela-variacao").classList.remove("oculto");
+    }
+    function escolherVar(pid, vid) {
+      const p = produtos.find((x) => x.id === pid);
+      fecharJanelas(); adicionar(p, variantes.find((v) => v.id === vid));
+    }
+    function adicionar(p, v) {
+      if (noCarrinho(p, v) + 1 > estoqueDe(p, v)) { mostrarAviso("Não há mais estoque de " + p.nome + (v ? " (" + v.nome + ")" : "") + ".", "erro"); return; }
+      const achou = carrinho.find((c) => c.p.id === p.id && (c.v?.id || null) === (v?.id || null));
+      if (achou) achou.qtd++; else carrinho.push({ p, v, qtd: 1 });
+      mostrarAviso(p.nome + " adicionado."); desenhar();
+    }
+
+    // ---------- Carrinho ----------
+    function abrirCarrinho() { desenharCarrinho(); document.getElementById("janela-carrinho").classList.remove("oculto"); }
+    function mudarQtd(i, d) {
+      const c = carrinho[i], q = c.qtd + d;
+      if (q < 1) carrinho.splice(i, 1);
+      else if (q > estoqueDe(c.p, c.v)) { mostrarAviso("Não há mais estoque.", "erro"); return; }
+      else c.qtd = q;
+      if (!carrinho.length) { fecharJanelas(); desenhar(); return; }
+      desenharCarrinho(); desenhar();
+    }
+    const subtotal = () => carrinho.reduce((s, c) => s + c.qtd * precoDoProduto(c.p, c.v), 0);
+    const descontoVenda = () => Math.min(Math.max(num(document.getElementById("v-desconto").value) || 0, 0), subtotal());
+    function desenharCarrinho() {
+      document.getElementById("itens-carrinho").innerHTML = carrinho.map((c, i) => `
+        <div class="item-venda"><span class="item-info"><strong>${escapar(c.p.nome)}${c.v ? " · " + escapar(c.v.nome) : ""}</strong><small>${dinheiro(precoDoProduto(c.p, c.v))} cada</small></span>
+          <span class="qtd-venda"><button type="button" class="secundario" onclick="mudarQtd(${i},-1)" aria-label="Menos">−</button><b>${c.qtd}</b><button type="button" class="secundario" onclick="mudarQtd(${i},1)" aria-label="Mais">+</button></span>
+          <strong class="valor-item">${dinheiro(c.qtd * precoDoProduto(c.p, c.v))}</strong></div>`).join("");
+      document.getElementById("v-pagamento").innerHTML = Object.entries(NOMES_PAG).map(([k, n]) =>
+        `<button type="button" class="opcao ${k === pagamento ? "marcada" : ""}" onclick="pagamento='${k}';desenharCarrinho()">${n}</button>`).join("");
+      document.getElementById("bloco-troco").classList.toggle("oculto", pagamento !== "dinheiro");
+      atualizarTotal();
+    }
+    function atualizarTotal() {
+      const total = subtotal() - descontoVenda();
+      document.getElementById("v-total").textContent = dinheiro(total);
+      const rec = num(document.getElementById("v-recebido").value);
+      document.getElementById("v-troco").textContent = pagamento === "dinheiro" && rec !== null ? (rec >= total ? "Troco: " + dinheiro(rec - total) : "Faltam " + dinheiro(total - rec)) : "";
+    }
+    ["v-desconto", "v-recebido"].forEach((id) => document.getElementById(id).addEventListener("input", atualizarTotal));
+
+    document.getElementById("form-venda").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!carrinho.length) return;
+      const botao = document.getElementById("botao-venda"); botao.disabled = true;
+      const nome = document.getElementById("v-cliente").value.trim();
+      const cli = clientes.find((c) => c.nome.toLowerCase() === nome.toLowerCase());
+      try {
+        const r = await venderBalcao(carrinho.map((c) => ({ produto: c.p.id, variante: c.v?.id || null, qtd: c.qtd })),
+          { paciente: cli?.id || null, nome: cli ? "" : nome, pagamento, desconto: descontoVenda(), pago: document.getElementById("v-pago").checked });
+        fecharJanelas();
+        document.getElementById("ok-texto").innerHTML = `Venda nº <strong>${r.numero}</strong> · <strong>${dinheiro(r.total)}</strong><br><small>${NOMES_PAG[pagamento]}${document.getElementById("v-pago").checked ? "" : " · a receber"}. O estoque já foi atualizado.</small>`;
+        document.getElementById("janela-ok").classList.remove("oculto");
+        carrinho = []; await recarregar();
+      } catch (erro) {
+        console.error(erro);
+        mostrarAviso(erro.message && !/function|schema|relation|permission/i.test(erro.message) ? erro.message : "Não foi possível concluir. Se for a primeira vez, rode o negocios.sql no Supabase.", "erro");
+        await recarregar();
+      }
+      botao.disabled = false;
+    });
+    function novaVenda() {
+      fecharJanelas(); carrinho = [];
+      ["v-cliente", "v-desconto", "v-recebido"].forEach((id) => (document.getElementById(id).value = ""));
+      document.getElementById("v-pago").checked = true; pagamento = "dinheiro"; desenhar();
+      document.getElementById("busca").focus();
+    }
+    function fecharJanelas() { document.querySelectorAll(".janela").forEach((j) => j.classList.add("oculto")); }
+    iniciar();
+  </script>
+</body>
+</html>

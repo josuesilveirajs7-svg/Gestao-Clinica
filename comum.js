@@ -453,9 +453,20 @@ const DEMO_SALAO = {
     { id: "p2", nome: "Rafael Lima Exemplo", telefone: "(85) 90000-0012", data_nascimento: "1988-11-21", bairro: "Aldeota", cidade: "Fortaleza", origem: "Indicação", ativo: true }
   ],
   agendamentos: [
-    { id: "a1", paciente_id: "p1", servico_id: "s3", data: HOJE_DEMO, hora: "14:00", duracao_min: 120, modalidade: "clinica", preco: 180, status: "confirmado" },
-    { id: "a2", paciente_id: "p2", servico_id: "s5", data: HOJE_DEMO, hora: "17:00", duracao_min: 30, modalidade: "clinica", preco: 45, status: "agendado" },
+    { id: "a1", paciente_id: "p1", servico_id: "s3", profissional_id: "pr1", data: HOJE_DEMO, hora: "14:00", duracao_min: 120, modalidade: "clinica", preco: 180, status: "confirmado" },
+    { id: "a2", paciente_id: "p2", servico_id: "s5", profissional_id: "pr2", data: HOJE_DEMO, hora: "17:00", duracao_min: 30, modalidade: "clinica", preco: 45, status: "agendado" },
+    { id: "a4", paciente_id: "p2", servico_id: "s6", profissional_id: "pr2", data: HOJE_DEMO, hora: "09:00", duracao_min: 30, modalidade: "clinica", preco: 35, status: "atendido" },
+    { id: "a5", paciente_id: "p1", servico_id: "s2", profissional_id: "pr1", data: HOJE_DEMO, hora: "10:00", duracao_min: 45, modalidade: "clinica", preco: 60, status: "atendido" },
     { id: "a3", paciente_id: "p1", servico_id: "s4", data: somarDiasDemo(1), hora: "10:00", duracao_min: 80, modalidade: "clinica", preco: 70, status: "solicitado", origem: "online" }
+  ],
+  profissionais: [
+    { id: "pr1", nome: "Camila Exemplo", comissao_pct: 40, ativo: true },
+    { id: "pr2", nome: "Diego Exemplo", comissao_pct: 35, ativo: true }
+  ],
+  produtos: [
+    { id: "x1", nome: "Shampoo hidratante 300 ml", marca: "Marca Exemplo", codigo: "SH01", preco: 59.9, custo: 28, fotos: [], controla_estoque: true, estoque: 8, estoque_minimo: 3, ativo: true },
+    { id: "x2", nome: "Máscara capilar 250 g", marca: "Marca Exemplo", codigo: "MC01", preco: 79.9, custo: 36, fotos: [], controla_estoque: true, estoque: 2, estoque_minimo: 3, ativo: true },
+    { id: "x3", nome: "Esmalte cremoso", marca: "Marca Exemplo", codigo: "ES01", preco: 12, custo: 5, fotos: [], controla_estoque: true, estoque: 20, estoque_minimo: 6, ativo: true }
   ],
   pacotes: [
     { id: "pc1", nome: "Pacote 4 escovas", servico_id: "s2", sessoes: 4, preco: 200, validade_dias: 60, ativo: true },
@@ -505,6 +516,12 @@ function fotoDemo(rotulo, cor, forma = "pote") {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 // Dados fictícios da loja (calculados na hora para as fotos)
+// Na demonstração, dá custo (55% do preço) e código aos produtos da loja
+function comCustoDemo(o) {
+  const produtos = o.produtos.map((p, i) => ({ custo: +(p.preco * 0.55).toFixed(2), codigo: "P" + String(i + 1).padStart(3, "0"), ...p }));
+  const custoDe = (id) => produtos.find((p) => p.id === id)?.custo ?? null;
+  return { ...o, produtos, pedido_itens: (o.pedido_itens || []).map((i) => ({ custo_unit: custoDe(i.produto_id), ...i })) };
+}
 function DEMO_LOJA() {
   return {
     categorias_produto: [{ id: "k1", nome: "Proteínas", ordem: 1 }, { id: "k2", nome: "Creatina", ordem: 2 }, { id: "k3", nome: "Pré-treino", ordem: 3 },
@@ -559,7 +576,7 @@ function DEMO_LOJA() {
 async function listar(tabela, periodo) {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_" + tabela);
-    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_LINK === "loja" ? { ...DEMO_DADOS, ...DEMO_LOJA() } : DEMO_DADOS;
+    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_LINK === "loja" ? { ...DEMO_DADOS, ...comCustoDemo(DEMO_LOJA()) } : DEMO_DADOS;
     let lista = salvo ? JSON.parse(salvo) : structuredClone(base[tabela] || []);
     if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
     return lista;
@@ -966,6 +983,72 @@ async function excluirPaciente(id) {
   if (error) throw error;
   if (data?.length) await banco.storage.from("fotos").remove(data).catch((e) => console.error(e));
 }
+// ---------------------------------------------------------------------
+// ESTOQUE E VENDA NO BALCÃO (loja, salão e estética)
+// ---------------------------------------------------------------------
+// Preço que vale hoje: da variação, senão o promocional, senão o normal
+const precoDoProduto = (p, v) => Number(v?.preco ?? p.preco_promocional ?? p.preco ?? 0);
+const custoDoProduto = (p, v) => (v?.custo ?? p.custo) == null ? null : Number(v?.custo ?? p.custo);
+
+// tipo: entrada | saida | perda | ajuste (ajuste = contagem: a quantidade é o novo estoque)
+async function moverEstoque(produtoId, varianteId, tipo, qtd, custo, motivo) {
+  if (MODO_DEMO) {
+    const p = (await listar("produtos")).find((x) => x.id === produtoId);
+    const v = varianteId ? (await listar("produto_variantes")).find((x) => x.id === varianteId) : null;
+    if (!p) throw new Error("Produto não encontrado.");
+    const atual = v ? v.estoque : p.estoque;
+    if (tipo !== "ajuste" && qtd <= 0) throw new Error("Informe uma quantidade maior que zero.");
+    const delta = tipo === "ajuste" ? qtd - atual : tipo === "entrada" ? qtd : -qtd;
+    const novo = atual + delta;
+    if (novo < 0) throw new Error("O estoque não pode ficar negativo (hoje: " + atual + ").");
+    const extra = tipo === "entrada" && custo != null ? { custo } : {};
+    if (v) await gravar("produto_variantes", { id: v.id, estoque: novo, ...extra }); else await gravar("produtos", { id: p.id, estoque: novo, ...extra });
+    await gravar("movimentos_estoque", { produto_id: p.id, variante_id: varianteId || null, tipo, quantidade: delta, saldo: novo,
+      custo_unit: custo ?? null, motivo: motivo || null, criado_em: new Date().toISOString() });
+    return novo;
+  }
+  const { data, error } = await banco.rpc("mover_estoque", { p_produto: produtoId, p_variante: varianteId || null, p_tipo: tipo,
+    p_qtd: qtd, p_custo: custo ?? null, p_motivo: motivo || null });
+  if (error) throw error;
+  return data;
+}
+
+// itens: [{ produto, variante, qtd }]; o preço sempre vem do cadastro
+async function venderBalcao(itens, { paciente = null, nome = "", pagamento = "dinheiro", desconto = 0, pago = true } = {}) {
+  if (!MODO_DEMO) {
+    const { data, error } = await banco.rpc("venda_balcao", { p_itens: itens, p_paciente: paciente, p_nome: nome || null,
+      p_pagamento: pagamento, p_desconto: desconto || 0, p_pago: pago });
+    if (error) throw error;
+    return data;
+  }
+  const prods = await listar("produtos"), vars = await listar("produto_variantes"), pedidos = await listar("pedidos");
+  let sub = 0; const linhas = [];
+  for (const it of itens) {
+    const p = prods.find((x) => x.id === it.produto), v = it.variante ? vars.find((x) => x.id === it.variante) : null;
+    if (!p) throw new Error("Um produto não está mais disponível.");
+    if (p.controla_estoque !== false && (v ? v.estoque : p.estoque) < it.qtd) throw new Error(`Só há ${v ? v.estoque : p.estoque} de ${p.nome}.`);
+    const preco = precoDoProduto(p, v); sub += preco * it.qtd;
+    linhas.push({ p, v, qtd: it.qtd, preco });
+  }
+  const des = Math.min(Math.max(desconto || 0, 0), sub);
+  const pac = paciente ? (await listar("pacientes")).find((x) => x.id === paciente) : null;
+  const numero = pedidos.reduce((m, x) => Math.max(m, x.numero || 0), 0) + 1;
+  const ped = await gravar("pedidos", { numero, paciente_id: paciente, cliente_nome: nome || pac?.nome || "Cliente do balcão",
+    cliente_telefone: pac?.telefone || "", entrega: "retirada", subtotal: sub, desconto: des, total: sub - des, pagamento, pago, status: "entregue",
+    origem: "balcao", criado_em: new Date().toISOString(), pago_em: pago ? new Date().toISOString() : null });
+  for (const l of linhas) {
+    await gravar("pedido_itens", { pedido_id: ped.id, produto_id: l.p.id, variante_id: l.v?.id || null, nome: l.p.nome, variante: l.v?.nome || null,
+      quantidade: l.qtd, preco_unit: l.preco, total: l.preco * l.qtd, custo_unit: custoDoProduto(l.p, l.v) });
+    if (l.p.controla_estoque !== false) {
+      const novo = (l.v ? l.v.estoque : l.p.estoque) - l.qtd;
+      if (l.v) await gravar("produto_variantes", { id: l.v.id, estoque: novo }); else await gravar("produtos", { id: l.p.id, estoque: novo });
+      await gravar("movimentos_estoque", { produto_id: l.p.id, variante_id: l.v?.id || null, tipo: "venda", quantidade: -l.qtd, saldo: novo,
+        custo_unit: custoDoProduto(l.p, l.v), motivo: "Pedido " + numero, criado_em: new Date().toISOString() });
+    }
+  }
+  return { ok: true, id: ped.id, numero, total: sub - des };
+}
+
 // Pacote vendido + a cobrança dele no financeiro
 async function excluirPacotePaciente(id) {
   if (MODO_DEMO) {
@@ -1227,12 +1310,17 @@ const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke=
 const MENU = [
   { href: "index.html", nome: "Início", icone: "inicio" },
   { href: "pedidos.html", nome: "Pedidos", icone: "sacola", tipos: ["loja"], dica: "Pedidos da loja online" },
-  { href: "produtos.html", nome: "Produtos", icone: "etiqueta", tipos: ["loja"], dica: "Catálogo, preços e estoque" },
+  { href: "caixa.html", nome: "Caixa", icone: "financeiro", tipos: ["loja", "salao", "estetica"], dica: "Venda no balcão" },
+  { href: "produtos.html", nome: "Produtos", icone: "etiqueta", tipos: ["loja", "salao", "estetica"], dica: "Cadastro, preço de custo e margem" },
+  { href: "estoque.html", nome: "Estoque", icone: "pacotes", tipos: ["loja", "salao", "estetica"], perfis: ["dono", "recepcao", "admin_sistema"], dica: "Entradas, saídas e alertas" },
+  { href: "vendas.html", nome: "Vendas e lucro", icone: "relatorios", tipos: ["loja"], perfis: ["dono", "admin_sistema"], dica: "Faturamento, lucro e mais vendidos" },
   { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", semLoja: true, dica: "Atendimentos do dia e da semana" },
   { href: "proximos.html", nome: "Próximos", icone: "lembretes", modulo: "agenda", semLoja: true, dica: "Lista dos próximos agendamentos" },
   { href: "pacientes.html", nome: "Pacientes", icone: "pacientes", modulo: "pacientes", dica: "Cadastro, ficha e termos" },
   { href: "servicos.html", nome: "Serviços", icone: "servicos", modulo: "servicos", semLoja: true, dica: "Preços, duração e categorias" },
   { href: "pacotes.html", nome: "Pacotes", icone: "pacotes", modulo: "pacotes", semLoja: true, dica: "Sessões usadas e restantes" },
+  { href: "profissionais.html", nome: "Profissionais", icone: "equipe", tipos: ["salao", "estetica"], perfis: ["dono", "recepcao", "admin_sistema"], dica: "Quem atende e a comissão de cada um" },
+  { href: "comissoes.html", nome: "Comissões", icone: "financeiro", tipos: ["salao", "estetica"], perfis: ["dono", "admin_sistema"], dica: "Quanto cada profissional ganhou no período" },
   { href: "financeiro.html", nome: "Financeiro", icone: "financeiro", modulo: "financeiro", semLoja: true, perfis: ["dono", "recepcao", "admin_sistema"], dica: "Recebimentos, a receber e recibos" },
   { href: "relatorios.html", nome: "Relatórios", icone: "relatorios", modulo: "relatorios", semLoja: true, perfis: ["dono", "admin_sistema"], dica: "Faturamento, faltas e pacientes" },
   { href: "lembretes.html", nome: "Lembretes", icone: "lembretes", modulo: "lembretes", semLoja: true, dica: "WhatsApp de amanhã, aniversários e retornos" },
