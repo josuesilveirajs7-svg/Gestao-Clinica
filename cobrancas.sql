@@ -30,6 +30,7 @@ drop policy if exists jp_pagamentos_admin on jp_pagamentos;
 create policy jp_pagamentos_admin on jp_pagamentos for all to authenticated
   using (meu_perfil() = 'admin_sistema') with check (meu_perfil() = 'admin_sistema');
 revoke all on jp_config, jp_assinaturas, jp_pagamentos from anon;
+grant select, insert, update, delete on jp_config, jp_assinaturas, jp_pagamentos to authenticated;
 
 -- Novidades: implantação, gratuito e tipo do pagamento (roda sem problema se já existir)
 alter table jp_assinaturas add column if not exists implantacao numeric(10,2);
