@@ -607,7 +607,14 @@ function agendaDemo(servicos, linhas) {
       modalidade: "clinica", preco: s.preco_clinica, status, ...(extra || {}) };
   });
 }
-const dSv = (id, categoria_id, nome, duracao_min, preco_clinica) => ({ id, categoria_id, nome, duracao_min, modalidades: ["clinica"], preco_clinica, ativo: true });
+function fotoServicoDemo(nome) {
+  const cores = ["#3A5A8C", "#8C3A5A", "#3A8C6B", "#8C6B3A", "#5A3A8C", "#3A7A8C"];
+  const cor = cores[[...nome].reduce((s, ch) => s + ch.charCodeAt(0), 0) % cores.length];
+  const txt = nome.replace(/[<>&]/g, "").slice(0, 22);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cor}"/><stop offset="1" stop-color="#111"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><text x="200" y="215" font-family="Arial" font-weight="700" font-size="34" fill="#fff" text-anchor="middle">${txt}</text></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+const dSv = (id, categoria_id, nome, duracao_min, preco_clinica) => ({ id, categoria_id, nome, duracao_min, modalidades: ["clinica"], preco_clinica, foto: fotoServicoDemo(nome), ativo: true });
 const dCli = (id, nome, tel, bairro, origem, nasc) => ({ id, nome: nome + " Exemplo", telefone: tel, data_nascimento: nasc || null, bairro, cidade: "Fortaleza", origem, ativo: true });
 const dProd = (id, categoria_id, nome, marca, preco, estoque, cor, forma, descricao, extra) => ({ id, categoria_id, nome, marca, preco, preco_promocional: null,
   fotos: [fotoDemo(nome.split(" ").slice(0, 2).join(" ").toUpperCase().slice(0, 14), cor, forma)], descricao, controla_estoque: true, estoque, estoque_minimo: 3, destaque: false, ativo: true, ...(extra || {}) });

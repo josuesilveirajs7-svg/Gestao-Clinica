@@ -905,3 +905,7 @@ label.mini { font-size: .78rem; color: #6b7685; margin: 8px 0 2px; }
 .mini-foto button { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; padding: 0; border-radius: 50%; line-height: 1; background: rgba(0,0,0,.65); color: #fff; border: 0; }
 .aviso{color:#B26A00}
 b.negativo,strong.negativo,.cartao-numero strong.negativo{color:#b3261e}
+
+.opcao-servico .mini-foto { margin-right: 12px; }
+.opcao-servico .servico-texto { display: flex; flex-direction: column; flex: 1; }
+.item-servico .mini-foto { margin-right: 12px; }

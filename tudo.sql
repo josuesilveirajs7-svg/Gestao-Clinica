@@ -2818,8 +2818,8 @@ begin
 
   insert into categorias (id, clinica_id, nome, ordem)
     select m.novo, nova, c.nome, c.ordem from categorias c join _mapa m on m.t = 'cat' and m.velho = c.id where c.clinica_id = p_origem;
-  insert into servicos (id, clinica_id, categoria_id, nome, descricao, duracao_min, modalidades, preco_clinica, preco_domicilio, preco_online, ativo, comissao_pct)
-    select m.novo, nova, mc.novo, s.nome, s.descricao, s.duracao_min, s.modalidades, s.preco_clinica, s.preco_domicilio, s.preco_online, s.ativo, s.comissao_pct
+  insert into servicos (id, clinica_id, categoria_id, nome, descricao, duracao_min, modalidades, preco_clinica, preco_domicilio, preco_online, ativo, comissao_pct, foto)
+    select m.novo, nova, mc.novo, s.nome, s.descricao, s.duracao_min, s.modalidades, s.preco_clinica, s.preco_domicilio, s.preco_online, s.ativo, s.comissao_pct, s.foto
     from servicos s join _mapa m on m.t = 'srv' and m.velho = s.id left join _mapa mc on mc.t = 'cat' and mc.velho = s.categoria_id where s.clinica_id = p_origem;
   insert into categorias_produto (id, clinica_id, nome, ordem)
     select m.novo, nova, c.nome, c.ordem from categorias_produto c join _mapa m on m.t = 'ckp' and m.velho = c.id where c.clinica_id = p_origem;
@@ -2911,3 +2911,42 @@ begin
 end $$;
 revoke all on function registrar_pagamento_jp(uuid, numeric, int, text, date, text, text) from public, anon;
 grant execute on function registrar_pagamento_jp(uuid, numeric, int, text, date, text, text) to authenticated;
+
+-- ################ fotos_servicos.sql ################
+-- =====================================================================
+-- JP Sistemas · Foto do serviço (clínica, estética, salão, barbearia...)
+-- Usa a mesma pasta de fotos dos produtos. Pode rodar mais de uma vez.
+-- =====================================================================
+alter table servicos add column if not exists foto text;
+
+create or replace function agenda_publica(p_apelido text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare c clinicas;
+begin
+  select * into c from clinicas where apelido = p_apelido and ativo and online_ativo;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'nome', c.nome, 'slogan', c.slogan, 'logo_url', c.logo_url, 'whatsapp', c.whatsapp, 'instagram', c.instagram,
+    'registro', c.registro, 'responsavel', c.responsavel, 'endereco', c.endereco, 'cidade', c.cidade, 'sobre', c.sobre,
+    'cor_primaria', c.cor_primaria, 'cor_secundaria', c.cor_secundaria, 'cor_clara', c.cor_clara,
+    'cor_fundo', c.cor_fundo, 'cor_texto', c.cor_texto, 'cor_destaque', c.cor_destaque, 'cor_destaque2', c.cor_destaque2,
+    'fonte_titulo', c.fonte_titulo, 'fonte_texto', c.fonte_texto,
+    'modalidades', c.modalidades, 'horarios', c.horarios, 'online_dias', c.online_dias,
+    'mostrar_preco', c.online_mostrar_preco, 'online_pacotes', c.online_pacotes,
+    'tipo', c.tipo, 'vocabulario', c.vocabulario,
+    -- Pacotes do catálogo (preço só se a clínica mostra preços)
+    'pacotes', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'nome', k.nome, 'servico_id', k.servico_id, 'sessoes', k.sessoes,
+                  'preco', case when c.online_mostrar_preco then k.preco end) order by k.sessoes), '[]'::jsonb)
+                from pacotes k where k.clinica_id = c.id and coalesce(k.ativo, true)),
+    'servicos', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'nome', s.nome, 'descricao', s.descricao, 'foto', s.foto, 'duracao_min', s.duracao_min,
+        'modalidades', s.modalidades, 'categoria', cat.nome,
+        'preco_clinica',   case when c.online_mostrar_preco then s.preco_clinica end,
+        'preco_domicilio', case when c.online_mostrar_preco then s.preco_domicilio end,
+        'preco_online',    case when c.online_mostrar_preco then s.preco_online end
+      ) order by cat.ordem nulls last, s.nome), '[]'::jsonb)
+      from servicos s left join categorias cat on cat.id = s.categoria_id
+      where s.clinica_id = c.id and s.ativo));
+end $$;
+grant execute on function agenda_publica(text) to anon, authenticated;

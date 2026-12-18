@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=71">
+  <link rel="stylesheet" href="estilo.css?v=72">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=71"></script>
-  <script src="comum.js?v=71"></script>
+  <script src="config.js?v=72"></script>
+  <script src="comum.js?v=72"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -291,6 +291,7 @@
           const preco = precoTexto(s, modsDoServico(s)[0]);
           const ms = modsDoServico(s);
           return `<button type="button" class="opcao-servico" onclick="escolherServico('${s.id}')">
+            ${s.foto ? `<span class="mini-foto"><img src="${escapar(s.foto)}" alt=""></span>` : ""}
             <span class="servico-texto"><strong>${escapar(s.nome)}</strong>
               ${s.descricao ? `<span class="servico-desc">${escapar(s.descricao)}</span>` : ""}
               <span class="servico-meta"><span>${icone("relogio")}${duracaoTexto(s.duracao_min)}</span>

@@ -5,6 +5,8 @@
 -- NÃO copia: clientes, agenda, pagamentos, pedidos, equipe, logo, contatos, chave Pix.
 -- O estoque dos produtos começa zerado (cadastre as entradas em Estoque).
 -- =====================================================================
+alter table servicos add column if not exists foto text;
+
 create or replace function replicar_empresa(p_origem uuid, p_nome text, p_apelido text) returns text
 language plpgsql security definer set search_path = public as $$
 declare nova uuid := gen_random_uuid(); ap text := lower(trim(coalesce(p_apelido, '')));
@@ -34,8 +36,8 @@ begin
 
   insert into categorias (id, clinica_id, nome, ordem)
     select m.novo, nova, c.nome, c.ordem from categorias c join _mapa m on m.t = 'cat' and m.velho = c.id where c.clinica_id = p_origem;
-  insert into servicos (id, clinica_id, categoria_id, nome, descricao, duracao_min, modalidades, preco_clinica, preco_domicilio, preco_online, ativo, comissao_pct)
-    select m.novo, nova, mc.novo, s.nome, s.descricao, s.duracao_min, s.modalidades, s.preco_clinica, s.preco_domicilio, s.preco_online, s.ativo, s.comissao_pct
+  insert into servicos (id, clinica_id, categoria_id, nome, descricao, duracao_min, modalidades, preco_clinica, preco_domicilio, preco_online, ativo, comissao_pct, foto)
+    select m.novo, nova, mc.novo, s.nome, s.descricao, s.duracao_min, s.modalidades, s.preco_clinica, s.preco_domicilio, s.preco_online, s.ativo, s.comissao_pct, s.foto
     from servicos s join _mapa m on m.t = 'srv' and m.velho = s.id left join _mapa mc on mc.t = 'cat' and mc.velho = s.categoria_id where s.clinica_id = p_origem;
   insert into categorias_produto (id, clinica_id, nome, ordem)
     select m.novo, nova, c.nome, c.ordem from categorias_produto c join _mapa m on m.t = 'ckp' and m.velho = c.id where c.clinica_id = p_origem;

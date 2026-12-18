@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=71">
+  <link rel="stylesheet" href="estilo.css?v=72">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=71"></script>
-  <script src="comum.js?v=71"></script>
+  <script src="config.js?v=72"></script>
+  <script src="comum.js?v=72"></script>
 </head>
 <body>
   <header class="topo">
@@ -39,6 +39,10 @@
   <div class="janela oculto" id="janela-servico">
     <form class="cartao janela-caixa" id="form-servico">
       <h2 id="titulo-form">Novo serviço</h2>
+      <label>Foto do serviço (opcional)</label>
+      <div class="fotos-form" id="fotos-form"></div>
+      <input type="file" id="arquivo-foto" accept="image/*" class="oculto">
+      <input type="file" id="camera-foto" accept="image/*" capture="environment" class="oculto">
       <label for="f-nome">Nome do serviço</label>
       <input id="f-nome" required maxlength="80">
 
@@ -96,7 +100,19 @@
   </div>
 
   <script>
-    let clinica, usuario, categorias = [], servicos = [];
+    let clinica, usuario, categorias = [], servicos = [], foto = null;
+    function desenharFoto() {
+      document.getElementById("fotos-form").innerHTML = foto
+        ? `<div class="foto-form"><img src="${escapar(foto)}" alt=""><button type="button" onclick="foto = null; desenharFoto()" aria-label="Remover">×</button></div>`
+        : `<button type="button" class="foto-mais" onclick="document.getElementById('camera-foto').click()">Tirar foto</button><button type="button" class="foto-mais" onclick="document.getElementById('arquivo-foto').click()">Galeria</button>`;
+    }
+    async function receberFoto(e) {
+      const a = e.target.files[0]; e.target.value = ""; if (!a) return;
+      try { mostrarAviso("Enviando foto..."); foto = await enviarFotoProduto(a); desenharFoto(); }
+      catch (erro) { console.error(erro); mostrarAviso("Erro ao enviar a foto. Rode o fotos_servicos.sql no Supabase.", "erro"); }
+    }
+    document.getElementById("camera-foto").addEventListener("change", receberFoto);
+    document.getElementById("arquivo-foto").addEventListener("change", receberFoto);
     let catalogo = [], precosPacote = null;
     let editando = null;          // serviço aberto no formulário
     let filtroCategoria = "todas";
@@ -169,6 +185,7 @@
         <h3 class="titulo-grupo">${escapar(g.nome)}</h3>
         ${g.itens.map((s) => `
           <div class="item-servico ${s.ativo === false ? "inativo" : ""}" ${podeEditar ? `onclick="abrirServico('${s.id}')"` : ""}>
+            ${s.foto ? `<span class="mini-foto"><img src="${escapar(s.foto)}" alt=""></span>` : ""}
             <div class="info">
               <strong>${escapar(s.nome)}</strong>
               <small>${formatarDuracao(s.duracao_min || 60)}${s.ativo === false ? ' · <span class="etiqueta">inativo</span>' : ""}</small>
@@ -227,6 +244,7 @@
       botaoAtivo.classList.toggle("oculto", !id);
       botaoAtivo.textContent = editando.ativo === false ? "Reativar" : "Desativar";
 
+      foto = editando.foto || null; desenharFoto();
       document.getElementById("janela-servico").classList.remove("oculto");
       document.getElementById("f-nome").focus();
     }
@@ -242,7 +260,7 @@
         categoria_id: document.getElementById("f-categoria").value || null,
         duracao_min: Number(document.getElementById("f-duracao").value),
         descricao: document.getElementById("f-descricao").value.trim() || null,
-        modalidades,
+        modalidades, foto,
         ativo: editando.ativo !== false
       };
       // Preço só das modalidades que a clínica atende (as outras ficam como estavam)
