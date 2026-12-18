@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=68">
+  <link rel="stylesheet" href="estilo.css?v=69">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=68"></script>
-  <script src="comum.js?v=68"></script>
+  <script src="config.js?v=69"></script>
+  <script src="comum.js?v=69"></script>
 </head>
 <body>
   <header class="topo">
@@ -231,13 +231,17 @@
         + f("62", f("05", "***")) + "6304";
       return corpo + crc16(corpo);
     }
-    function mensagemCobranca(c) {
-      const s = cob.assin[c.id] || {}, impl = Number(s.implantacao) > 0 && !s.implantacao_paga_em;
-      const valor = impl ? Number(s.implantacao) : Number(s.mensalidade || cob.cfg.mensalidade_padrao || 0);
+    function mensagemCobranca(c, tipo) {
+      const s = cob.assin[c.id] || {}, mensal = Number(s.mensalidade || cob.cfg.mensalidade_padrao || 0);
+      const impl = tipo === "implantacao", valor = impl ? Number(s.implantacao || 0) : mensal;
       let abertura;
-      if (impl) abertura = `Olá! Aqui é o Josué, da JP Sistemas. Segue a implantação do sistema de ${c.nome} (${brl(valor)}). A mensalidade começa só no mês seguinte.`;
-      else { const quando = s.pago_ate ? (diasAte(s.pago_ate) < 0 ? `venceu em ${dataBR(s.pago_ate)}` : `vence em ${dataBR(s.pago_ate)}`) : "está em aberto";
-        abertura = `Olá! Aqui é o Josué, da JP Sistemas. A mensalidade do sistema de ${c.nome}${valor ? " (" + brl(valor) + ")" : ""} ${quando}.`; }
+      if (impl) {
+        const prox = new Date(); prox.setMonth(prox.getMonth() + 1);
+        abertura = `Olá! Aqui é o Josué, da JP Sistemas. Segue a cobrança da implantação do sistema de ${c.nome}: ${brl(valor)}.\n\nDepois da implantação, a mensalidade${mensal ? " de " + brl(mensal) : ""} começa no mês seguinte. Pagando hoje, o primeiro vencimento da mensalidade será em ${dataBR(dataISO(prox))}.`;
+      } else {
+        const quando = s.pago_ate ? (diasAte(s.pago_ate) < 0 ? `venceu em ${dataBR(s.pago_ate)}` : `vence em ${dataBR(s.pago_ate)}`) : "está em aberto";
+        abertura = `Olá! Aqui é o Josué, da JP Sistemas. A mensalidade do sistema de ${c.nome}${valor ? " (" + brl(valor) + ")" : ""} ${quando}.`;
+      }
       const partes = [abertura];
       const pix = pixCopiaECola(valor);
       if (pix) partes.push(`Pix copia e cola:\n${pix}`);
@@ -257,6 +261,7 @@
           <div><label for="cb-impl">Implantação (R$)</label><input id="cb-impl" inputmode="decimal" value="${s.implantacao != null ? Number(s.implantacao).toFixed(2).replace(".", ",") : ""}" placeholder="150,00"></div>
           <div><label for="cb-valor">Mensalidade (R$)</label><input id="cb-valor" inputmode="decimal" value="${s.mensalidade != null ? Number(s.mensalidade).toFixed(2).replace(".", ",") : ""}" placeholder="${cob.cfg.mensalidade_padrao || "59,00"}"></div>
         </div>
+        <label class="interruptor"><input type="checkbox" id="cb-impl-paga" ${s.implantacao_paga_em ? "checked" : ""}> Implantação já paga (daqui em diante cobrar só a mensalidade)</label>
         <label for="cb-ate">Mensalidade paga até</label><input id="cb-ate" type="date" value="${s.pago_ate || ""}">
         <p class="dica">Ordem: primeiro a implantação; a primeira mensalidade vence um mês depois de ela ser paga.${s.implantacao_paga_em ? " Implantação paga em " + dataBR(s.implantacao_paga_em) + "." : ""}</p>
         <button type="button" class="secundario" onclick="salvarAssinatura('${id}', this)">Salvar</button>
@@ -267,12 +272,15 @@
           <div><label for="pg-forma">Forma</label><select id="pg-forma"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select></div>
         </div>
         <button type="button" class="largo" onclick="registrarPagamento('${id}', this, 'mensalidade')">Registrar mensalidade recebida</button>
-        <button type="button" class="secundario largo" onclick="cobrarWhats('${id}')">Cobrar pelo WhatsApp</button>`}
+        ${Number(s.implantacao) > 0 && !s.implantacao_paga_em ? `<button type="button" class="secundario largo" onclick="cobrarWhats('${id}', 'implantacao')">Cobrar implantação pelo WhatsApp</button>` : ""}
+        <button type="button" class="secundario largo" onclick="cobrarWhats('${id}', 'mensalidade')">Cobrar mensalidade pelo WhatsApp</button>`}
         ${hist.length ? `<div class="cartao">${hist.map((p) => `<div class="linha-mov"><span>${dataBR(p.pago_em)} · ${p.tipo === "implantacao" ? "implantação" : p.meses + " mês(es)"} · ${escapar(p.forma || "")}</span><b>${brl(p.valor)}</b></div>`).join("")}</div>` : '<p class="dica">Nenhum pagamento registrado ainda.</p>'}`;
     }
     async function salvarAssinatura(id, botao) {
       const campos = { mensalidade: num2(document.getElementById("cb-valor").value), implantacao: num2(document.getElementById("cb-impl").value),
         pago_ate: document.getElementById("cb-ate").value || null, gratuito: document.getElementById("cb-gratis").checked };
+      const jaPaga = document.getElementById("cb-impl-paga").checked, antes = (cob.assin[id] || {}).implantacao_paga_em;
+      campos.implantacao_paga_em = jaPaga ? (antes || hojeISO()) : null;
       botao.disabled = true;
       try {
         if (MODO_DEMO) { const d = demoJP(); d.assin[id] = { ...(d.assin[id] || {}), clinica_id: id, ...campos }; localStorage.setItem("demo_jp", JSON.stringify(d)); }
@@ -305,12 +313,12 @@
       } catch (e) { console.error(e); mostrarAviso("Rode o arquivo cobrancas.sql de novo no Supabase.", "erro"); }
       botao.disabled = false;
     }
-    function cobrarWhats(id) {
+    function cobrarWhats(id, tipo) {
       const c = clinicas.find((x) => x.id === id);
       if (!cob.cfg.pix_chave && !cob.cfg.link_cartao) { mostrarAviso("Preencha antes seus Dados de cobrança.", "erro"); return; }
       let fone = String(cob.fones[id] || c.whatsapp || "").replace(/\D/g, "");
       if (fone && fone.length <= 11) fone = "55" + fone;
-      window.open(`https://wa.me/${fone}?text=${encodeURIComponent(mensagemCobranca(c))}`, "_blank", "noopener");
+      window.open(`https://wa.me/${fone}?text=${encodeURIComponent(mensagemCobranca(c, tipo))}`, "_blank", "noopener");
     }
     function abrirDadosCobranca() {
       const g = cob.cfg;
