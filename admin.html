@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=70">
+  <link rel="stylesheet" href="estilo.css?v=71">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=70"></script>
-  <script src="comum.js?v=70"></script>
+  <script src="config.js?v=71"></script>
+  <script src="comum.js?v=71"></script>
 </head>
 <body>
   <header class="topo">
@@ -266,13 +266,13 @@
         <p class="dica">Ordem: primeiro a implantação; a primeira mensalidade vence um mês depois de ela ser paga.${s.implantacao_paga_em ? " Implantação paga em " + dataBR(s.implantacao_paga_em) + "." : ""}</p>
         <button type="button" class="secundario" onclick="salvarAssinatura('${id}', this)">Salvar</button>
         ${gr ? "" : `
-        ${implPendente ? `<button type="button" class="largo" onclick="registrarPagamento('${id}', this, 'implantacao')">Registrar implantação recebida</button>` : ""}
+        <button type="button" class="largo" onclick="registrarPagamento('${id}', this, 'implantacao')">Registrar implantação recebida</button>
         <div class="duas-colunas">
           <div><label for="pg-meses">Meses pagos</label><input id="pg-meses" type="number" min="1" max="36" value="1"></div>
           <div><label for="pg-forma">Forma</label><select id="pg-forma"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select></div>
         </div>
         <button type="button" class="largo" onclick="registrarPagamento('${id}', this, 'mensalidade')">Registrar mensalidade recebida</button>
-        ${Number(s.implantacao) > 0 && !s.implantacao_paga_em ? `<button type="button" class="secundario largo" onclick="cobrarWhats('${id}', 'implantacao')">Cobrar implantação pelo WhatsApp</button>` : ""}
+        <button type="button" class="secundario largo" onclick="cobrarWhats('${id}', 'implantacao')">Cobrar implantação pelo WhatsApp</button>
         <button type="button" class="secundario largo" onclick="cobrarWhats('${id}', 'mensalidade')">Cobrar mensalidade pelo WhatsApp</button>`}
         ${hist.length ? `<div class="cartao">${hist.map((p) => `<div class="linha-mov"><span>${dataBR(p.pago_em)} · ${p.tipo === "implantacao" ? "implantação" : p.meses + " mês(es)"} · ${escapar(p.forma || "")}</span><b>${brl(p.valor)}</b></div>`).join("")}</div>` : '<p class="dica">Nenhum pagamento registrado ainda.</p>'}`;
     }
@@ -320,6 +320,7 @@
       const s = { ...(cob.assin[id] || {}), clinica_id: id };
       if (mens != null) s.mensalidade = mens; if (implV != null) s.implantacao = implV;
       cob.assin[id] = s;
+      if (tipo === "implantacao" && document.getElementById("cb-impl-paga").checked) { mostrarAviso("A implantação está marcada como já paga. Desmarque a caixa para cobrar de novo.", "erro"); return; }
       const valor = tipo === "implantacao" ? Number(s.implantacao || 0) : Number(s.mensalidade || cob.cfg.mensalidade_padrao || 0);
       if (!(valor > 0)) { mostrarAviso(tipo === "implantacao" ? "Preencha o valor da implantação antes de cobrar." : "Preencha o valor da mensalidade antes de cobrar.", "erro"); return; }
       try {
