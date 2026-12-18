@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=69">
+  <link rel="stylesheet" href="estilo.css?v=70">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=69"></script>
-  <script src="comum.js?v=69"></script>
+  <script src="config.js?v=70"></script>
+  <script src="comum.js?v=70"></script>
 </head>
 <body>
   <header class="topo">
@@ -315,6 +315,17 @@
     }
     function cobrarWhats(id, tipo) {
       const c = clinicas.find((x) => x.id === id);
+      // Usa o que está digitado nos campos (mesmo sem ter tocado em Salvar) e grava junto
+      const mens = num2(document.getElementById("cb-valor").value), implV = num2(document.getElementById("cb-impl").value);
+      const s = { ...(cob.assin[id] || {}), clinica_id: id };
+      if (mens != null) s.mensalidade = mens; if (implV != null) s.implantacao = implV;
+      cob.assin[id] = s;
+      const valor = tipo === "implantacao" ? Number(s.implantacao || 0) : Number(s.mensalidade || cob.cfg.mensalidade_padrao || 0);
+      if (!(valor > 0)) { mostrarAviso(tipo === "implantacao" ? "Preencha o valor da implantação antes de cobrar." : "Preencha o valor da mensalidade antes de cobrar.", "erro"); return; }
+      try {
+        if (MODO_DEMO) { const d = demoJP(); d.assin[id] = s; localStorage.setItem("demo_jp", JSON.stringify(d)); }
+        else banco.from("jp_assinaturas").upsert({ clinica_id: id, mensalidade: s.mensalidade ?? null, implantacao: s.implantacao ?? null }).then(() => {}, (e) => console.error(e));
+      } catch (e) { console.error(e); }
       if (!cob.cfg.pix_chave && !cob.cfg.link_cartao) { mostrarAviso("Preencha antes seus Dados de cobrança.", "erro"); return; }
       let fone = String(cob.fones[id] || c.whatsapp || "").replace(/\D/g, "");
       if (fone && fone.length <= 11) fone = "55" + fone;
