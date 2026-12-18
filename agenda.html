@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=75">
+  <link rel="stylesheet" href="estilo.css?v=76">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=75"></script>
-  <script src="comum.js?v=75"></script>
+  <script src="config.js?v=76"></script>
+  <script src="comum.js?v=76"></script>
 </head>
 <body>
   <header class="topo">
@@ -80,7 +80,7 @@
 
       <label for="f-preco">Preço (R$)</label>
       <input id="f-preco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="a definir">
-      <label class="interruptor"><input type="checkbox" id="f-gratis"> Atendimento gratuito (sem cobrança)</label>
+      <label class="interruptor"><input type="checkbox" id="f-gratis"> Cortesia: dar esta sessão de brinde (sem cobrança)</label>
 
       <label for="f-obs">Observações</label>
       <textarea id="f-obs" rows="2" maxlength="300"></textarea>
@@ -264,7 +264,7 @@
               <strong>${escapar(p.nome)}</strong>
               <small>${escapar(s.nome)}${a.profissional_id && profissional(a.profissional_id) ? " · " + escapar(profissional(a.profissional_id).nome.split(" ")[0]) : ""}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
             </div>
-            ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : (a.preco != null && Number(a.preco) === 0 ? '<span class="chip-pago chip-pacote" title="Sem cobrança">Gratuito</span>' : "")}
+            ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : (a.preco != null && Number(a.preco) === 0 ? '<span class="chip-pago chip-pacote" title="Sessão de brinde, sem cobrança">Cortesia</span>' : "")}
             ${pagamentosAg.some((pg) => pg.agendamento_id === a.id && pg.status === "pago") ? '<span class="chip-pago" title="Pago">R$ ✓</span>' : ""}
             <span class="chip-status">${STATUS[a.status].nome}</span>
           </div>`;
@@ -288,7 +288,7 @@
         ["Endereço", a.modalidade === "domicilio" ? endereco : ""],
         ["Referência", a.modalidade === "domicilio" ? p.referencia : ""],
         ["Pacote", (() => { const pp = pacotesPac.find((x) => x.id === a.pacote_paciente_id); return pp ? `${pp.nome} (${pp.usadas}/${pp.sessoes_total} usadas)` : ""; })()],
-        ["Preço", a.pacote_paciente_id ? "incluído no pacote" : (a.preco != null ? textoPreco(a.preco) : "a definir")],
+        ["Preço", a.pacote_paciente_id ? "incluído no pacote" : (a.preco != null ? (Number(a.preco) === 0 ? "Cortesia (sem cobrança)" : dinheiro(a.preco)) : "a definir")],
         ["Observações", a.observacoes]
       ].filter(([, v]) => v);
 
@@ -322,8 +322,10 @@ ${(() => {
           if (pg) return `<button type="button" class="largo" onclick="cobrarAgenda('${a.id}', ${Number(pg.valor)}, '${escapar(pg.descricao || "").replace(/'/g, "")}')">Cobrar ${dinheiro(pg.valor)} (Pix ou cartão)</button>
             <a class="link-ficha" href="financeiro.html">A receber: ${dinheiro(pg.valor)} · abrir financeiro</a>`;
           if (a.pacote_paciente_id) return "";
+          if (a.preco != null && Number(a.preco) === 0) return `<p class="dica">🎁 Sessão de cortesia: sem cobrança.</p><button type="button" class="link-ficha" onclick="desfazerBrinde('${a.id}')">Desfazer cortesia e voltar ao preço do serviço</button>`;
           return (Number(a.preco) ? `<button type="button" class="largo" onclick="cobrarAgenda('${a.id}', ${Number(a.preco)}, '${escapar(servico(a.servico_id).nome).replace(/'/g, "")}')">Cobrar ${dinheiro(a.preco)} (Pix ou cartão)</button>` : "") +
-            `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
+            `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>
+             <button type="button" class="largo secundario" onclick="darBrinde('${a.id}')">Dar esta sessão de brinde</button>`;
         })()}
                 <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         ${a.status === "cancelado" ? `<div class="excluir-zona"><button type="button" class="largo perigo-botao" onclick="excluirDoDetalhe('${a.id}', this)">Excluir este agendamento</button>
@@ -345,6 +347,17 @@ ${(() => {
       catch (e) { console.error(e); mostrarAviso(e.message || "Erro ao excluir.", "erro"); }
     }
 
+    async function darBrinde(id) {
+      if (!confirm("Dar esta sessão de brinde? Ela fica sem cobrança.")) return;
+      try { await gravar("agendamentos", { id, preco: 0 }); fecharJanelas(); mostrarAviso("Sessão marcada como cortesia."); await carregarPeriodo(); }
+      catch (e) { console.error(e); mostrarAviso("Não foi possível salvar.", "erro"); }
+    }
+    async function desfazerBrinde(id) {
+      const a = agendamentos.find((x) => x.id === id), s = a && servico(a.servico_id);
+      const preco = s?.["preco_" + a.modalidade];
+      try { await gravar("agendamentos", { id, preco: preco ?? null }); fecharJanelas(); mostrarAviso("Cortesia desfeita."); await carregarPeriodo(); }
+      catch (e) { console.error(e); mostrarAviso("Não foi possível salvar.", "erro"); }
+    }
     async function mudarStatus(id, status) {
       try {
         await gravar("agendamentos", { id, status });
