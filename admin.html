@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=61">
+  <link rel="stylesheet" href="estilo.css?v=62">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=61"></script>
-  <script src="comum.js?v=61"></script>
+  <script src="config.js?v=62"></script>
+  <script src="comum.js?v=62"></script>
 </head>
 <body>
   <header class="topo">
@@ -72,7 +72,7 @@
 
     async function recarregar() {
       if (MODO_DEMO) {
-        clinicas = [{ ...CLINICA_DEMO, tipo: localStorage.getItem("modo_demo") || "clinica", ativo: true, online_ativo: true, modulos: {}, usuarios: 2, pacientes: 2, agendamentos_30d: 3, ultimo_acesso: new Date().toISOString(), criado_em: new Date().toISOString() }];
+        clinicas = [{ ...EMPRESA_DEMO(), ativo: true, online_ativo: true, modulos: {}, usuarios: 2, pacientes: 2, agendamentos_30d: 3, ultimo_acesso: new Date().toISOString(), criado_em: new Date().toISOString() }];
       } else {
         const { data, error } = await banco.rpc("resumo_clinicas");
         if (error) { console.error(error); mostrarAviso("Erro ao carregar clínicas.", "erro"); return; }

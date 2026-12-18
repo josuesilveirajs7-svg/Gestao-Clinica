@@ -10,9 +10,9 @@
   <meta property="og:description" content="Agenda, clientes, pacotes, financeiro e agendamento online com a sua marca.">
   <meta property="og:image" content="https://jpsistemas.vercel.app/print-inicio.jpg">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=61">
-  <script src="config.js?v=61"></script>
-  <script src="comum.js?v=61"></script>
+  <link rel="stylesheet" href="estilo.css?v=62">
+  <script src="config.js?v=62"></script>
+  <script src="comum.js?v=62"></script>
   <style>
     /* ===== Página de vendas: preços e textos ficam aqui e no topo do script ===== */
     body { background: #F4F5F7; }
@@ -88,9 +88,7 @@
           <h1>Seu negócio organizado e vendendo <span>pelo celular</span>.</h1>
           <p>Para clínicas, estética, salões, barbearias e lojas. Agenda com agendamento online ou loja virtual com Pix, sempre com a sua logo e as suas cores.</p>
           <div class="v-botoes">
-            <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
-            <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
-            <a class="v-botao claro" href="index.html?demo=loja">Testar como loja</a>
+            <a class="v-botao azul" href="#exemplos">Ver negócios prontos</a>
             <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
           </div>
         </div>
@@ -104,6 +102,14 @@
       <h2>Feito para quem atende com hora marcada</h2>
       <p class="v-sub">As telas usam as palavras do seu negócio: paciente ou cliente, clínica ou salão.</p>
       <div class="v-chips"><span>Fisioterapia</span><span>Estética</span><span>Consultórios</span><span>Atendimento a domicílio</span><span>Salões de beleza</span><span>Barbearias</span><span>Esmalterias</span><span>Lojas de suplementos</span><span>Lojas de cosméticos</span></div>
+    </div>
+  </section>
+
+  <section class="v-secao" id="exemplos">
+    <div class="v-wrap">
+      <h2>Veja negócios já funcionando</h2>
+      <p class="v-sub">Quatro exemplos completos, com a marca, os serviços, a equipe e os produtos de cada ramo. Abra, clique e navegue à vontade: é tudo fictício e não precisa de cadastro.</p>
+      <div class="v-grade" id="lista-exemplos"></div>
     </div>
   </section>
 
@@ -164,9 +170,7 @@
       <h2>Quer ver funcionando?</h2>
       <p>Teste agora, sem cadastro. Os dados da demonstração são fictícios.</p>
       <div class="v-botoes">
-        <a class="v-botao azul" href="index.html?demo=clinica">Testar como clínica</a>
-        <a class="v-botao claro" href="index.html?demo=salao">Testar como salão</a>
-        <a class="v-botao claro" href="index.html?demo=loja">Testar como loja</a>
+        <a class="v-botao azul" href="#exemplos">Ver negócios prontos</a>
         <a class="v-botao contorno oculto" data-whats target="_blank" rel="noopener">Falar no WhatsApp</a>
       </div>
       <div data-rodape style="margin-top:30px"></div>
@@ -207,6 +211,31 @@
       a.href = "https://wa.me/55" + WHATSAPP_JP + "?text=" + encodeURIComponent("Olá! Vi o JP Sistemas e quero saber mais.");
       a.classList.remove("oculto");
     });
+  </script>
+
+  <script>
+    const EXEMPLOS = [
+      { chave: "barbearia", nome: "Barbearia Dom Navalha", ramo: "Barbearia", cor: "#8A5A2B", fundo: "#1C1A18", sigla: "DN",
+        texto: "Agenda por barbeiro, comissão de cada profissional, planos mensais de corte, caixa e estoque de pomadas e óleos.", publico: ["agendar.html", "Ver a página de agendamento do cliente"] },
+      { chave: "unhas", nome: "Bruna Nails & Brows", ramo: "Unhas e sobrancelhas", cor: "#B04A6B", fundo: "#3B1F2B", sigla: "BN",
+        texto: "Alongamento em gel, esmaltação e design de sobrancelhas, ficha da cliente, pacotes de manutenção e venda de esmaltes por cor.", publico: ["agendar.html", "Ver a página de agendamento do cliente"] },
+      { chave: "dermato", nome: "Clínica Derma Lumina", ramo: "Clínica dermatológica", cor: "#0F766E", fundo: "#0B2E2B", sigla: "DL",
+        texto: "Anamnese e avaliação da pele, prontuário, termos assinados no celular, pacotes de procedimentos e financeiro.", publico: ["agendar.html", "Ver a página de agendamento do paciente"] },
+      { chave: "loja", nome: "Forte Suplementos", ramo: "Loja de produtos", cor: "#2E7D32", fundo: "#14231A", sigla: "FS",
+        texto: "Vitrine online com fotos, sabores e promoções, carrinho com Pix, frete por bairro, cupons, caixa de balcão, estoque e lucro.", publico: ["loja.html", "Ver a loja online do cliente"] }
+    ];
+    document.getElementById("lista-exemplos").innerHTML = EXEMPLOS.map((e) => `
+      <div class="v-card" style="border-top:6px solid ${e.cor}">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+          <span style="width:46px;height:46px;border-radius:50%;background:${e.fundo};color:#fff;display:flex;align-items:center;justify-content:center;font:700 1.05rem Georgia,serif;flex:none">${e.sigla}</span>
+          <div><h3 style="margin:0">${e.nome}</h3><small style="color:#6b7785">${e.ramo}</small></div>
+        </div>
+        <p>${e.texto}</p>
+        <div class="v-botoes" style="margin-top:12px">
+          <a class="v-botao azul" href="index.html?demo=${e.chave}" style="background:${e.cor};color:#fff">Abrir o sistema</a>
+          <a class="v-botao claro" href="${e.publico[0]}?demo=${e.chave}" style="border:1px solid #d7dbe2">${e.publico[1]}</a>
+        </div>
+      </div>`).join("");
   </script>
 </body>
 </html>

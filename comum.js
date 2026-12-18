@@ -17,7 +17,7 @@ const ENDERECO_PUBLICO = "https://jpsistemas.vercel.app/";
   const d = new URLSearchParams(location.search).get("demo");
   if (!d) return;
   Object.keys(localStorage).filter((k) => k.startsWith("demo_") || k.startsWith("pedidos_vistos_demo")).forEach((k) => localStorage.removeItem(k));
-  localStorage.setItem("modo_demo", ["salao", "loja"].includes(d) ? d : "clinica");
+  localStorage.setItem("modo_demo", ["salao", "loja", "barbearia", "unhas", "dermato"].includes(d) ? d : "clinica");
   localStorage.setItem("demo_perfil", "dono");
 })();
 const DEMO_LINK = localStorage.getItem("modo_demo");
@@ -84,7 +84,7 @@ const LOJA_DEMO = {
     frete_padrao: 18, frete_gratis_acima: 250, pedido_minimo: 30, aceita_cartao: true, aceita_dinheiro: true,
     prazo_entrega: "no mesmo dia para pedidos até 16h", mensagem: "Cupom BEMVINDO: 10% na primeira compra" }
 };
-const EMPRESA_DEMO = () => (DEMO_LINK === "salao" ? SALAO_DEMO : DEMO_LINK === "loja" ? LOJA_DEMO : CLINICA_DEMO);
+const EMPRESA_DEMO = () => (DEMOS[DEMO_LINK]?.empresa || (DEMO_LINK === "salao" ? SALAO_DEMO : DEMO_LINK === "loja" ? LOJA_DEMO : CLINICA_DEMO));
 
 // Marca da JP Sistemas: aparece no login, antes de saber de qual empresa é a pessoa
 const MARCA_JP = {
@@ -518,14 +518,14 @@ function fotoDemo(rotulo, cor, forma = "pote") {
 // Dados fictícios da loja (calculados na hora para as fotos)
 // Na demonstração, dá custo (55% do preço) e código aos produtos da loja
 function comCustoDemo(o) {
-  const produtos = o.produtos.map((p, i) => ({ custo: +(p.preco * 0.55).toFixed(2), codigo: "P" + String(i + 1).padStart(3, "0"), ...p }));
+  const produtos = (o.produtos || []).map((p, i) => ({ custo: +(p.preco * 0.55).toFixed(2), codigo: "P" + String(i + 1).padStart(3, "0"), ...p }));
   const custoDe = (id) => produtos.find((p) => p.id === id)?.custo ?? null;
   return { ...o, produtos, pedido_itens: (o.pedido_itens || []).map((i) => ({ custo_unit: custoDe(i.produto_id), ...i })) };
 }
 function DEMO_LOJA() {
   return {
     categorias_produto: [{ id: "k1", nome: "Proteínas", ordem: 1 }, { id: "k2", nome: "Creatina", ordem: 2 }, { id: "k3", nome: "Pré-treino", ordem: 3 },
-      { id: "k4", nome: "Vitaminas", ordem: 4 }, { id: "k5", nome: "Acessórios", ordem: 5 }],
+      { id: "k4", nome: "Vitaminas", ordem: 4 }, { id: "k5", nome: "Acessórios", ordem: 5 }, { id: "k6", nome: "Aminoácidos", ordem: 6 }, { id: "k7", nome: "Snacks", ordem: 7 }],
     produtos: [
       { id: "x1", categoria_id: "k1", nome: "Whey Protein 900 g", marca: "Marca Exemplo", preco: 149.9, preco_promocional: 129.9, fotos: [fotoDemo("WHEY", "#2E7D32")],
         descricao: "Proteína concentrada do soro do leite. 24 g de proteína por dose.\nModo de uso: 1 dosador em 200 ml de água ou leite.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: true, ativo: true },
@@ -540,14 +540,33 @@ function DEMO_LOJA() {
       { id: "x6", categoria_id: "k4", nome: "Ômega 3 – 120 cápsulas", marca: "Marca Exemplo", preco: 69.9, preco_promocional: null, fotos: [fotoDemo("ÔMEGA 3", "#c9a227", "frasco")],
         descricao: "1 g por cápsula.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: false, ativo: true },
       { id: "x7", categoria_id: "k5", nome: "Coqueteleira 600 ml", marca: "", preco: 29.9, preco_promocional: null, fotos: [fotoDemo("SHAKE", "#455a64", "garrafa")],
-        descricao: "Com mola misturadora.", controla_estoque: true, estoque: 15, estoque_minimo: 3, destaque: false, ativo: true }
+        descricao: "Com mola misturadora.", controla_estoque: true, estoque: 15, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x8", categoria_id: "k6", nome: "Glutamina 300 g", marca: "Marca Exemplo", preco: 89.9, preco_promocional: null, fotos: [fotoDemo("GLUTAMINA", "#5e35b1")],
+        descricao: "L-glutamina pura. 5 g por dia.", controla_estoque: true, estoque: 9, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x9", categoria_id: "k6", nome: "BCAA 2:1:1 – 120 cápsulas", marca: "Marca Exemplo", preco: 64.9, preco_promocional: 54.9, fotos: [fotoDemo("BCAA", "#00838f", "frasco")],
+        descricao: "Aminoácidos de cadeia ramificada.", controla_estoque: true, estoque: 14, estoque_minimo: 3, destaque: true, ativo: true },
+      { id: "x10", categoria_id: "k4", nome: "Colágeno hidrolisado 300 g", marca: "Marca Exemplo", preco: 79.9, preco_promocional: null, fotos: [fotoDemo("COLÁGENO", "#ad1457")],
+        descricao: "Colágeno tipo I e III com vitamina C.", controla_estoque: true, estoque: 7, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x11", categoria_id: "k3", nome: "Cafeína 200 mg – 60 cápsulas", marca: "Marca Exemplo", preco: 39.9, preco_promocional: null, fotos: [fotoDemo("CAFEÍNA", "#4e342e", "frasco")],
+        descricao: "Energia extra antes do treino.", controla_estoque: true, estoque: 18, estoque_minimo: 4, destaque: false, ativo: true },
+      { id: "x12", categoria_id: "k7", nome: "Pasta de amendoim 1 kg", marca: "Marca Exemplo", preco: 42.9, preco_promocional: null, fotos: [fotoDemo("AMENDOIM", "#a1662f")],
+        descricao: "100% amendoim, sem açúcar.", controla_estoque: true, estoque: 10, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x13", categoria_id: "k5", nome: "Camiseta dry fit", marca: "Forte", preco: 59.9, preco_promocional: null, fotos: [fotoDemo("DRY FIT", "#263238", "barra")],
+        descricao: "Tecido leve que seca rápido.", controla_estoque: true, estoque: 0, estoque_minimo: 3, destaque: false, ativo: true },
+      { id: "x14", categoria_id: "k5", nome: "Luva de treino", marca: "Forte", preco: 34.9, preco_promocional: null, fotos: [fotoDemo("LUVA", "#37474f", "barra")],
+        descricao: "Palma acolchoada e fecho em velcro.", controla_estoque: true, estoque: 11, estoque_minimo: 3, destaque: false, ativo: true }
     ],
     produto_variantes: [
       { id: "v1", produto_id: "x1", nome: "Chocolate", preco: null, estoque: 8, ativo: true, ordem: 1 },
       { id: "v2", produto_id: "x1", nome: "Baunilha", preco: null, estoque: 3, ativo: true, ordem: 2 },
       { id: "v3", produto_id: "x1", nome: "Morango", preco: null, estoque: 0, ativo: true, ordem: 3 },
       { id: "v4", produto_id: "x3", nome: "Frutas vermelhas", preco: null, estoque: 5, ativo: true, ordem: 1 },
-      { id: "v5", produto_id: "x3", nome: "Limão", preco: null, estoque: 4, ativo: true, ordem: 2 }
+      { id: "v5", produto_id: "x3", nome: "Limão", preco: null, estoque: 4, ativo: true, ordem: 2 },
+      { id: "v6", produto_id: "x13", nome: "P", preco: null, estoque: 4, ativo: true, ordem: 1 },
+      { id: "v7", produto_id: "x13", nome: "M", preco: null, estoque: 6, ativo: true, ordem: 2 },
+      { id: "v8", produto_id: "x13", nome: "G", preco: null, estoque: 3, ativo: true, ordem: 3 },
+      { id: "v9", produto_id: "x12", nome: "Cremosa", preco: null, estoque: 6, ativo: true, ordem: 1 },
+      { id: "v10", produto_id: "x12", nome: "Crocante", preco: null, estoque: 4, ativo: true, ordem: 2 }
     ],
     cupons: [{ id: "cp1", codigo: "BEMVINDO", tipo: "percentual", valor: 10, minimo: 0, validade: null, usos_max: null, usos: 0, ativo: true }],
     pacientes: [
@@ -571,12 +590,219 @@ function DEMO_LOJA() {
   };
 }
 
+
+// ---------------------------------------------------------------------
+// NEGÓCIOS DE DEMONSTRAÇÃO PRONTOS (links ?demo=barbearia | unhas | dermato | loja)
+// Tudo fictício. Serve para o cliente ver o sistema funcionando antes de contratar.
+// ---------------------------------------------------------------------
+function logoDemo(iniciais, fundo, letra = "#fff") {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="${fundo}"/><circle cx="100" cy="100" r="84" fill="none" stroke="${letra}" stroke-opacity=".45" stroke-width="3"/><text x="100" y="124" font-family="Georgia,serif" font-weight="700" font-size="${iniciais.length > 2 ? 60 : 78}" text-anchor="middle" fill="${letra}">${iniciais}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+// Monta agendamentos a partir de [id, cliente, serviço, profissional, dia (0 = hoje), hora, status, extras]
+function agendaDemo(servicos, linhas) {
+  return linhas.map(([id, pac, sv, prof, dia, hora, status, extra]) => {
+    const s = servicos.find((x) => x.id === sv);
+    return { id, paciente_id: pac, servico_id: sv, profissional_id: prof || null, data: somarDiasDemo(dia), hora, duracao_min: s.duracao_min,
+      modalidade: "clinica", preco: s.preco_clinica, status, ...(extra || {}) };
+  });
+}
+const dSv = (id, categoria_id, nome, duracao_min, preco_clinica) => ({ id, categoria_id, nome, duracao_min, modalidades: ["clinica"], preco_clinica, ativo: true });
+const dCli = (id, nome, tel, bairro, origem, nasc) => ({ id, nome: nome + " Exemplo", telefone: tel, data_nascimento: nasc || null, bairro, cidade: "Fortaleza", origem, ativo: true });
+const dProd = (id, categoria_id, nome, marca, preco, estoque, cor, forma, descricao, extra) => ({ id, categoria_id, nome, marca, preco, preco_promocional: null,
+  fotos: [fotoDemo(nome.split(" ").slice(0, 2).join(" ").toUpperCase().slice(0, 14), cor, forma)], descricao, controla_estoque: true, estoque, estoque_minimo: 3, destaque: false, ativo: true, ...(extra || {}) });
+const pgDemo = (id, paciente_id, descricao, valor, forma, status, dia, agendamento_id) => ({ id, paciente_id, agendamento_id: agendamento_id || null, descricao, valor, forma, parcelas: 1,
+  status, vencimento: somarDiasDemo(dia), data_pagamento: status === "pago" ? somarDiasDemo(dia) : null });
+const dTermoImagem = { id: "t2", nome: "Autorização de uso de imagem", tipo: "imagem", ordem: 1, ativo: true,
+  texto: "Eu, {paciente}, CPF {cpf}, autorizo {clinica} a registrar fotos do meu atendimento, conforme a opção escolhida abaixo. Posso revogar a qualquer momento.\n\n{cidade}, {data}." };
+
+// ---------- Barbearia ----------
+const BARBEARIA_DEMO = {
+  ...CLINICA_DEMO, tipo: "salao", id: "demo", nome: "Barbearia Dom Navalha", apelido: "dom-navalha",
+  slogan: "Corte, barba e estilo com hora marcada", logo_url: logoDemo("DN", "#1C1A18", "#D9A55B"),
+  cor_primaria: "#8A5A2B", cor_secundaria: "#1C1A18", cor_clara: "#EADFD3", cor_fundo: "#F6F3EF", cor_texto: "#1C1A18", cor_destaque: "#C8892B", cor_destaque2: "#E0B567",
+  fonte_titulo: "Montserrat", fonte_texto: "Inter", instagram: "@domnavalha.exemplo", registro: "", responsavel: "Marcos Dom", modalidades: ["clinica"],
+  endereco: "Rua Exemplo, 1200 – Aldeota, Fortaleza", whatsapp: "(85) 90000-1111",
+  horarios: { 2: ["09:00", "20:00"], 3: ["09:00", "20:00"], 4: ["09:00", "20:00"], 5: ["09:00", "21:00"], 6: ["08:00", "18:00"] }, intervalo_min: 0,
+  sobre: { titulo: "A barbearia clássica do bairro", texto: "Ambiente com cerveja gelada, café e música boa. Cortes clássicos e modernos, barba na toalha quente e produtos que você leva para casa.\nAtendimento só com hora marcada, para você não esperar." },
+  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Dom Navalha", pix_cidade: "Fortaleza" }
+};
+function DEMO_BARBEARIA() {
+  const servicos = [
+    dSv("s1", "c1", "Corte social", 30, 45), dSv("s2", "c1", "Corte degradê", 40, 55), dSv("s3", "c2", "Barba na toalha quente", 30, 40),
+    dSv("s4", "c3", "Combo corte + barba", 60, 85), dSv("s5", "c2", "Sobrancelha", 15, 15), dSv("s6", "c2", "Pigmentação de barba", 40, 50),
+    dSv("s7", "c1", "Hidratação capilar", 30, 35), dSv("s8", "c1", "Pezinho e acabamento", 15, 15)];
+  const pacientes = [dCli("p1", "Rafael Lima", "(85) 90000-0101", "Aldeota", "Instagram", "1990-05-14"), dCli("p2", "Bruno Costa", "(85) 90000-0102", "Meireles", "Indicação", "1985-09-02"),
+    dCli("p3", "Felipe Araújo", "(85) 90000-0103", "Cocó", "Google", "1998-12-21"), dCli("p4", "Gustavo Nunes", "(85) 90000-0104", "Fátima", "Passou na frente"),
+    dCli("p5", "André Ribeiro", "(85) 90000-0105", "Papicu", "Instagram"), dCli("p6", "Caio Mendes", "(85) 90000-0106", "Aldeota", "Indicação")];
+  const agendamentos = agendaDemo(servicos, [
+    ["a1", "p1", "s4", "pr1", 0, "09:00", "atendido"], ["a2", "p2", "s2", "pr2", 0, "10:00", "atendido"], ["a3", "p3", "s1", "pr3", 0, "11:00", "atendido"],
+    ["a4", "p4", "s2", "pr1", 0, "14:00", "confirmado"], ["a5", "p5", "s3", "pr3", 0, "15:00", "agendado"], ["a6", "p6", "s4", "pr2", 0, "16:30", "agendado"],
+    ["a7", "p1", "s6", "pr1", 1, "09:30", "agendado"], ["a8", "p2", "s4", "pr3", 1, "10:00", "solicitado", { origem: "online" }], ["a9", "p3", "s2", "pr2", 1, "15:00", "agendado"],
+    ["a10", "p4", "s4", "pr1", -1, "10:00", "atendido"], ["a11", "p5", "s2", "pr2", -1, "11:00", "atendido"], ["a12", "p6", "s1", "pr3", -2, "16:00", "atendido"],
+    ["a13", "p1", "s2", "pr2", -3, "09:00", "atendido"], ["a14", "p2", "s3", "pr1", -3, "10:30", "atendido"]]);
+  return {
+    categorias: [{ id: "c1", nome: "Cabelo", ordem: 1 }, { id: "c2", nome: "Barba e sobrancelha", ordem: 2 }, { id: "c3", nome: "Combos", ordem: 3 }],
+    servicos, pacientes, agendamentos,
+    profissionais: [{ id: "pr1", nome: "Marcos Dom", cor: "#8A5A2B", comissao_pct: 50, ativo: true }, { id: "pr2", nome: "Thiago Exemplo", cor: "#3B6E8F", comissao_pct: 45, ativo: true },
+      { id: "pr3", nome: "Rodrigo Exemplo", cor: "#7A8F3B", comissao_pct: 40, ativo: true }],
+    categorias_produto: [{ id: "k1", nome: "Cabelo", ordem: 1 }, { id: "k2", nome: "Barba", ordem: 2 }, { id: "k3", nome: "Acessórios", ordem: 3 }],
+    produtos: [
+      dProd("x1", "k1", "Pomada modeladora matte 120 g", "Dom Navalha", 49.9, 14, "#3b3b3b", "pote", "Fixação forte, efeito seco, não pesa.", { destaque: true }),
+      dProd("x2", "k1", "Cera capilar brilho 80 g", "Dom Navalha", 39.9, 9, "#8A5A2B", "pote", "Brilho natural e fixação média."),
+      dProd("x3", "k1", "Shampoo anti-caspa 250 ml", "Marca Exemplo", 34.9, 11, "#2c6e8f", "frasco", "Uso diário. Controla a oleosidade."),
+      dProd("x4", "k2", "Óleo para barba 30 ml", "Dom Navalha", 39.9, 18, "#a8741a", "frasco", "Amacia e dá brilho. Aroma amadeirado.", { destaque: true }),
+      dProd("x5", "k2", "Balm hidratante para barba 60 g", "Dom Navalha", 44.9, 2, "#5d4037", "pote", "Hidrata e disciplina os fios."),
+      dProd("x6", "k2", "Shampoo para barba 140 ml", "Marca Exemplo", 36.9, 7, "#2e7d32", "frasco", "Limpa sem ressecar."),
+      dProd("x7", "k3", "Pente de madeira", "", 24.9, 12, "#8d6e63", "barra", "Pente antiestático para barba e cabelo."),
+      dProd("x8", "k3", "Navalha descartável (cartela 5 un)", "", 19.9, 20, "#455a64", "barra", "Lâmina nova a cada barba.")],
+    pacotes: [{ id: "pc1", nome: "Plano mensal – 4 cortes", servico_id: "s1", sessoes: 4, preco: 150, validade_dias: 35, ativo: true },
+      { id: "pc2", nome: "Plano barba – 4 sessões", servico_id: "s3", sessoes: 4, preco: 130, validade_dias: 35, ativo: true }],
+    pacotes_paciente: [{ id: "pp1", paciente_id: "p1", pacote_id: "pc1", nome: "Plano mensal – 4 cortes", servico_id: "s1", sessoes_total: 4, preco: 150, data_compra: somarDiasDemo(-10), validade: null, pagamento_id: "pg3", cancelado: false }],
+    pagamentos: [pgDemo("pg1", "p1", "Combo corte + barba", 85, "Pix", "pago", 0, "a1"), pgDemo("pg2", "p2", "Corte degradê", 55, "Cartão de débito", "pago", 0, "a2"),
+      pgDemo("pg3", "p1", "Plano mensal – 4 cortes", 150, "Pix", "pago", -10), pgDemo("pg4", "p3", "Corte social", 45, "Dinheiro", "pendente", 0, "a3")],
+    modelos_ficha: [
+      { id: "m1", tipo: "anamnese", nome: "Ficha do cliente", ordem: 1, ativo: true, campos: [
+        { id: "cabelo", rotulo: "Tipo de cabelo", tipo: "escolha", opcoes: ["Liso", "Ondulado", "Cacheado", "Crespo"] },
+        { id: "alergia", rotulo: "Alergia a algum produto?", tipo: "sim_nao" },
+        { id: "pref", rotulo: "Preferência de corte e barba", tipo: "texto_longo" }] },
+      { id: "m4", tipo: "evolucao", nome: "Atendimento", ordem: 2, ativo: true, campos: [
+        { id: "feito", rotulo: "Serviço feito", tipo: "texto" }, { id: "medida", rotulo: "Máquina / pente usado", tipo: "texto" },
+        { id: "obs", rotulo: "Observações para a próxima vez", tipo: "texto_longo" }] }],
+    modelos_termo: [dTermoImagem], registros: []
+  };
+}
+
+// ---------- Ateliê de unhas e sobrancelhas ----------
+const UNHAS_DEMO = {
+  ...CLINICA_DEMO, tipo: "estetica", id: "demo", nome: "Bruna Nails & Brows", apelido: "bruna-nails",
+  slogan: "Unhas de gel, esmaltação e design de sobrancelhas", logo_url: logoDemo("BN", "#B04A6B", "#FBE9EF"),
+  cor_primaria: "#B04A6B", cor_secundaria: "#3B1F2B", cor_clara: "#F7DCE5", cor_fundo: "#FBF6F7", cor_texto: "#2E1A22", cor_destaque: "#D9A066", cor_destaque2: "#EBC89B",
+  fonte_titulo: "Cormorant Garamond", fonte_texto: "Nunito", instagram: "@brunanails.exemplo", registro: "", responsavel: "Bruna Alves", modalidades: ["clinica"],
+  endereco: "Rua Exemplo, 350 – Meireles, Fortaleza", whatsapp: "(85) 90000-2222",
+  horarios: { 1: ["09:00", "19:00"], 2: ["09:00", "19:00"], 3: ["09:00", "19:00"], 4: ["09:00", "19:00"], 5: ["09:00", "19:00"], 6: ["08:00", "16:00"] }, intervalo_min: 10,
+  sobre: { titulo: "Um ateliê para cuidar de você", texto: "Trabalhamos com hora marcada, materiais esterilizados e um espaço calmo para você relaxar.\nUnhas de gel, esmaltação, design de sobrancelhas e muito carinho em cada detalhe." },
+  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Bruna Nails", pix_cidade: "Fortaleza" }
+};
+function DEMO_UNHAS() {
+  const servicos = [
+    dSv("s1", "c1", "Manicure", 40, 35), dSv("s2", "c1", "Pedicure", 50, 40), dSv("s3", "c1", "Pé e mão", 80, 70), dSv("s4", "c1", "Esmaltação em gel (mãos)", 60, 80),
+    dSv("s5", "c1", "Alongamento em gel", 150, 180), dSv("s6", "c1", "Manutenção do alongamento", 90, 120), dSv("s7", "c1", "Blindagem das unhas", 70, 90), dSv("s8", "c1", "Remoção de gel", 30, 25),
+    dSv("s9", "c2", "Design de sobrancelha", 30, 40), dSv("s10", "c2", "Design com henna", 45, 55), dSv("s11", "c2", "Brow lamination", 60, 130), dSv("s12", "c2", "Epilação de buço", 10, 15)];
+  const pacientes = [dCli("p1", "Juliana Prado", "(85) 90000-0201", "Meireles", "Instagram", "1994-02-17"), dCli("p2", "Camila Rocha", "(85) 90000-0202", "Aldeota", "Indicação", "1989-07-30"),
+    dCli("p3", "Fernanda Lopes", "(85) 90000-0203", "Cocó", "Instagram"), dCli("p4", "Patrícia Gomes", "(85) 90000-0204", "Fátima", "Google"),
+    dCli("p5", "Larissa Matos", "(85) 90000-0205", "Papicu", "Indicação"), dCli("p6", "Renata Vieira", "(85) 90000-0206", "Aldeota", "Instagram")];
+  const agendamentos = agendaDemo(servicos, [
+    ["a1", "p1", "s6", "pr1", 0, "09:00", "atendido"], ["a2", "p2", "s9", "pr2", 0, "10:00", "atendido"], ["a3", "p3", "s3", "pr3", 0, "11:00", "atendido"],
+    ["a4", "p4", "s5", "pr1", 0, "14:00", "confirmado"], ["a5", "p5", "s10", "pr2", 0, "15:00", "agendado"], ["a6", "p6", "s4", "pr3", 0, "16:00", "agendado"],
+    ["a7", "p1", "s11", "pr2", 1, "10:00", "agendado"], ["a8", "p2", "s7", "pr1", 1, "14:30", "solicitado", { origem: "online" }], ["a9", "p3", "s2", "pr3", 1, "16:00", "agendado"],
+    ["a10", "p4", "s6", "pr1", -1, "10:00", "atendido"], ["a11", "p5", "s9", "pr2", -1, "11:30", "atendido"], ["a12", "p6", "s3", "pr3", -2, "15:00", "atendido"],
+    ["a13", "p1", "s4", "pr1", -3, "09:30", "atendido"], ["a14", "p2", "s10", "pr2", -3, "14:00", "atendido"]]);
+  const esmalte = (id, nome, cor, estoque) => ({ id, produto_id: "x1", nome, preco: null, estoque, ativo: true, ordem: +id.slice(1) });
+  return {
+    categorias: [{ id: "c1", nome: "Unhas", ordem: 1 }, { id: "c2", nome: "Sobrancelhas", ordem: 2 }],
+    servicos, pacientes, agendamentos,
+    profissionais: [{ id: "pr1", nome: "Bruna Alves", cor: "#B04A6B", comissao_pct: 50, ativo: true }, { id: "pr2", nome: "Larissa Exemplo", cor: "#8E6BB0", comissao_pct: 45, ativo: true },
+      { id: "pr3", nome: "Camila Exemplo", cor: "#D9A066", comissao_pct: 40, ativo: true }],
+    categorias_produto: [{ id: "k1", nome: "Esmaltes", ordem: 1 }, { id: "k2", nome: "Cuidados", ordem: 2 }, { id: "k3", nome: "Sobrancelhas", ordem: 3 }],
+    produtos: [
+      dProd("x1", "k1", "Esmalte cremoso 9 ml", "Marca Exemplo", 12, 0, "#B04A6B", "frasco", "Secagem rápida, cobertura em 2 camadas.", { destaque: true, controla_estoque: true }),
+      dProd("x2", "k1", "Top coat brilho extremo 9 ml", "Marca Exemplo", 18, 14, "#37474f", "frasco", "Brilho de salão que dura mais."),
+      dProd("x3", "k1", "Base fortalecedora 9 ml", "Marca Exemplo", 18, 10, "#8E6BB0", "frasco", "Fortalece unhas fracas e quebradiças.", { destaque: true }),
+      dProd("x4", "k2", "Óleo de cutícula 15 ml", "Marca Exemplo", 16.9, 22, "#D9A066", "frasco", "Hidrata e amacia as cutículas."),
+      dProd("x5", "k2", "Hidratante de mãos 60 g", "Marca Exemplo", 24.9, 3, "#c97b8f", "pote", "Textura leve, absorção rápida."),
+      dProd("x6", "k2", "Lixa profissional (kit 5 un)", "", 14.9, 30, "#607d8b", "barra", "Lixas 180/240 duráveis."),
+      dProd("x7", "k3", "Gel fixador de sobrancelha", "Marca Exemplo", 29.9, 9, "#5d4037", "frasco", "Fixa e disciplina os fios o dia todo."),
+      dProd("x8", "k3", "Henna para sobrancelha – tubo", "Marca Exemplo", 39.9, 2, "#6d4c41", "pote", "Para retoque entre as sessões.")],
+    produto_variantes: [esmalte("v1", "Rosé nude", "", 9), esmalte("v2", "Vermelho clássico", "", 6), esmalte("v3", "Vinho", "", 4), esmalte("v4", "Branco gelo", "", 0)],
+    pacotes: [{ id: "pc1", nome: "Manutenção do gel – 3 sessões", servico_id: "s6", sessoes: 3, preco: 330, validade_dias: 75, ativo: true },
+      { id: "pc2", nome: "Pé e mão do mês – 4 sessões", servico_id: "s3", sessoes: 4, preco: 250, validade_dias: 60, ativo: true }],
+    pacotes_paciente: [{ id: "pp1", paciente_id: "p4", pacote_id: "pc1", nome: "Manutenção do gel – 3 sessões", servico_id: "s6", sessoes_total: 3, preco: 330, data_compra: somarDiasDemo(-14), validade: null, pagamento_id: "pg3", cancelado: false }],
+    pagamentos: [pgDemo("pg1", "p1", "Manutenção do alongamento", 120, "Pix", "pago", 0, "a1"), pgDemo("pg2", "p2", "Design de sobrancelha", 40, "Cartão de débito", "pago", 0, "a2"),
+      pgDemo("pg3", "p4", "Manutenção do gel – 3 sessões", 330, "Cartão de crédito", "pago", -14), pgDemo("pg4", "p3", "Pé e mão", 70, "Dinheiro", "pendente", 0, "a3")],
+    modelos_ficha: [
+      { id: "m1", tipo: "anamnese", nome: "Ficha da cliente", ordem: 1, ativo: true, campos: [
+        { id: "alergia", rotulo: "Alergia a esmalte, gel ou henna?", tipo: "sim_nao" },
+        { id: "unhas", rotulo: "Condição das unhas", tipo: "multipla", opcoes: ["Normais", "Fracas", "Quebradiças", "Manchadas", "Roída"] },
+        { id: "gest", rotulo: "Gestante ou amamentando?", tipo: "sim_nao" }, { id: "obs", rotulo: "Observações", tipo: "texto_longo" }] },
+      { id: "m2", tipo: "avaliacao", nome: "Mapeamento de sobrancelha", ordem: 2, ativo: true, campos: [
+        { id: "formato", rotulo: "Formato desejado", tipo: "escolha", opcoes: ["Natural", "Arqueada", "Reta", "Marcada"] },
+        { id: "henna", rotulo: "Cor da henna", tipo: "texto" }, { id: "obs", rotulo: "Observações", tipo: "texto_longo" }] },
+      { id: "m4", tipo: "evolucao", nome: "Atendimento – Unhas", ordem: 3, ativo: true, campos: [
+        { id: "serv", rotulo: "Serviço feito", tipo: "texto" }, { id: "cor", rotulo: "Cor / marca usada", tipo: "texto" }, { id: "obs", rotulo: "Observações", tipo: "texto_longo" }] }],
+    modelos_termo: [dTermoImagem], registros: []
+  };
+}
+
+// ---------- Clínica dermatológica ----------
+const DERMATO_DEMO = {
+  ...CLINICA_DEMO, tipo: "clinica", id: "demo", nome: "Clínica Derma Lumina", apelido: "derma-lumina",
+  slogan: "Dermatologia clínica e estética com cuidado de verdade", logo_url: logoDemo("DL", "#0F766E", "#E6F7F4"),
+  cor_primaria: "#0F766E", cor_secundaria: "#0B2E2B", cor_clara: "#D3EFEA", cor_fundo: "#F5FAF9", cor_texto: "#0F2422", cor_destaque: "#E07A5F", cor_destaque2: "#F2B5A0",
+  fonte_titulo: "Lora", fonte_texto: "Open Sans", instagram: "@dermalumina.exemplo", registro: "CRM-CE 00000 · RQE 0000", responsavel: "Dra. Helena Prado", modalidades: ["clinica"],
+  endereco: "Av. Exemplo, 800 – Aldeota, Fortaleza", whatsapp: "(85) 90000-3333",
+  horarios: { 1: ["08:00", "18:00"], 2: ["08:00", "18:00"], 3: ["08:00", "18:00"], 4: ["08:00", "18:00"], 5: ["08:00", "17:00"], 6: ["08:00", "12:00"] }, intervalo_min: 15,
+  sobre: { titulo: "Quem cuida da sua pele", texto: "Sou médica dermatologista, com atuação em dermatologia clínica, cirúrgica e estética.\nMeu cuidado é olhar para a sua pele como um todo: tratar a causa, prevenir e valorizar o que você tem de melhor." },
+  loja: { pix_chave: "pix@exemplo.com", pix_tipo: "email", pix_nome: "Derma Lumina", pix_cidade: "Fortaleza" }
+};
+function DEMO_DERMATO() {
+  const servicos = [
+    dSv("s1", "c1", "Consulta dermatológica", 40, 350), dSv("s2", "c1", "Retorno", 20, 150), dSv("s3", "c1", "Consulta de acne", 40, 320), dSv("s4", "c1", "Mapeamento de pintas (dermatoscopia)", 40, 280),
+    dSv("s5", "c2", "Limpeza de pele profunda", 90, 220), dSv("s6", "c2", "Peeling químico", 60, 300), dSv("s7", "c2", "Microagulhamento", 60, 450), dSv("s8", "c2", "Toxina botulínica", 45, 1200),
+    dSv("s9", "c2", "Preenchimento com ácido hialurônico", 60, 1500), dSv("s10", "c2", "Laser de fotorrejuvenescimento", 45, 600)];
+  const pacientes = [
+    { ...dCli("p1", "Mariana Alves", "(85) 90000-0301", "Aldeota", "Indicação", "1987-03-22"), cep: "60000-000", rua: "Rua Exemplo", numero: "100", cpf: "000.000.000-00" },
+    dCli("p2", "Carlos Eduardo", "(85) 90000-0302", "Meireles", "Google", "1975-10-05"), dCli("p3", "Beatriz Nogueira", "(85) 90000-0303", "Cocó", "Instagram", "1999-06-11"),
+    dCli("p4", "Roberto Faria", "(85) 90000-0304", "Fátima", "Convênio"), dCli("p5", "Sofia Martins", "(85) 90000-0305", "Papicu", "Instagram", "1995-01-30")];
+  const agendamentos = agendaDemo(servicos, [
+    ["a1", "p1", "s1", null, 0, "08:30", "atendido"], ["a2", "p2", "s4", null, 0, "09:30", "atendido"], ["a3", "p3", "s3", null, 0, "10:30", "confirmado"],
+    ["a4", "p4", "s2", null, 0, "14:00", "agendado"], ["a5", "p5", "s7", null, 0, "15:00", "agendado"],
+    ["a6", "p1", "s6", null, 1, "09:00", "agendado"], ["a7", "p5", "s8", null, 1, "10:30", "solicitado", { origem: "online" }], ["a8", "p3", "s5", null, 2, "14:00", "agendado"],
+    ["a9", "p2", "s1", null, -2, "09:00", "atendido"], ["a10", "p5", "s5", null, -3, "10:00", "atendido"]]);
+  const reg = (id, pac, modelo, respostas, dia) => ({ id, paciente_id: pac, tipo: modelo.tipo, modelo_id: modelo.id, modelo_nome: modelo.nome, campos: modelo.campos, respostas,
+    data: somarDiasDemo(dia), autor_nome: "Dra. Helena Prado", criado_em: new Date(Date.now() + dia * 864e5).toISOString() });
+  const modelos_ficha = [
+    { id: "m1", tipo: "anamnese", nome: "Anamnese dermatológica", ordem: 1, ativo: true, campos: [
+      { id: "queixa", rotulo: "Queixa principal", tipo: "texto_longo" }, { id: "tempo", rotulo: "Há quanto tempo?", tipo: "texto" },
+      { id: "fototipo", rotulo: "Fototipo (Fitzpatrick)", tipo: "escolha", opcoes: ["I", "II", "III", "IV", "V", "VI"] },
+      { id: "protetor", rotulo: "Usa protetor solar todo dia?", tipo: "sim_nao" },
+      { id: "familia", rotulo: "Histórico de câncer de pele na família?", tipo: "sim_nao" },
+      { id: "alergias", rotulo: "Alergias", tipo: "texto" }, { id: "meds", rotulo: "Medicamentos e cosméticos em uso", tipo: "texto_longo" }] },
+    { id: "m2", tipo: "avaliacao", nome: "Avaliação da pele", ordem: 2, ativo: true, campos: [
+      { id: "tipo", rotulo: "Tipo de pele", tipo: "escolha", opcoes: ["Normal", "Seca", "Oleosa", "Mista", "Sensível"] },
+      { id: "lesoes", rotulo: "Lesões observadas", tipo: "multipla", opcoes: ["Acne", "Manchas", "Melasma", "Rosácea", "Cicatrizes", "Pintas atípicas", "Rugas"] },
+      { id: "regiao", rotulo: "Região", tipo: "texto" }, { id: "conduta", rotulo: "Conduta", tipo: "texto_longo" }] },
+    { id: "m3", tipo: "plano", nome: "Plano de tratamento", ordem: 3, ativo: true, campos: [
+      { id: "objetivos", rotulo: "Objetivos", tipo: "texto_longo" }, { id: "sessoes", rotulo: "Número de sessões", tipo: "numero" }, { id: "reavaliacao", rotulo: "Reavaliar em", tipo: "data" }] },
+    { id: "m4", tipo: "evolucao", nome: "Evolução da sessão", ordem: 4, ativo: true, campos: [
+      { id: "proc", rotulo: "Procedimento realizado", tipo: "texto_longo" }, { id: "produtos", rotulo: "Produtos e lotes", tipo: "texto" },
+      { id: "reacao", rotulo: "Reação / intercorrências", tipo: "texto_longo" }] }];
+  return {
+    categorias: [{ id: "c1", nome: "Consultas", ordem: 1 }, { id: "c2", nome: "Procedimentos estéticos", ordem: 2 }],
+    servicos, pacientes, agendamentos, modelos_ficha,
+    registros: [
+      reg("r1", "p1", modelos_ficha[0], { queixa: "Manchas no rosto que pioram no verão e acne na região do queixo.", tempo: "Cerca de 2 anos", fototipo: "III", protetor: false, familia: true, alergias: "Nenhuma", meds: "Anticoncepcional" }, -20),
+      reg("r2", "p1", modelos_ficha[1], { tipo: "Mista", lesoes: ["Acne", "Melasma"], regiao: "Face (malar e mento)", conduta: "Iniciar clareador e protetor com cor. Peeling em 15 dias." }, -20),
+      reg("r3", "p1", modelos_ficha[2], { objetivos: "Uniformizar o tom da pele e controlar a acne.", sessoes: 4 }, -20)],
+    pacotes: [{ id: "pc1", nome: "Microagulhamento – 3 sessões", servico_id: "s7", sessoes: 3, preco: 1200, validade_dias: 120, ativo: true },
+      { id: "pc2", nome: "Peeling – 4 sessões", servico_id: "s6", sessoes: 4, preco: 1000, validade_dias: 120, ativo: true }],
+    pacotes_paciente: [{ id: "pp1", paciente_id: "p5", pacote_id: "pc1", nome: "Microagulhamento – 3 sessões", servico_id: "s7", sessoes_total: 3, preco: 1200, data_compra: somarDiasDemo(-7), validade: null, pagamento_id: "pg3", cancelado: false }],
+    pagamentos: [pgDemo("pg1", "p1", "Consulta dermatológica", 350, "Cartão de crédito", "pago", 0, "a1"), pgDemo("pg2", "p2", "Mapeamento de pintas", 280, "Pix", "pago", 0, "a2"),
+      pgDemo("pg3", "p5", "Microagulhamento – 3 sessões", 1200, "Cartão de crédito", "pago", -7), pgDemo("pg4", "p3", "Consulta de acne", 320, "Pix", "pendente", 0, "a3")]
+  };
+}
+const DEMOS = {
+  barbearia: { empresa: BARBEARIA_DEMO, dados: DEMO_BARBEARIA },
+  unhas: { empresa: UNHAS_DEMO, dados: DEMO_UNHAS },
+  dermato: { empresa: DERMATO_DEMO, dados: DEMO_DERMATO }
+};
+
 // Lista os registros de uma tabela da clínica do usuário.
 // periodo (opcional): { campo: "data", de: "2026-12-01", ate: "2026-12-31" }
 async function listar(tabela, periodo) {
   if (MODO_DEMO) {
     const salvo = localStorage.getItem("demo_" + tabela);
-    const base = DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_LINK === "loja" ? { ...DEMO_DADOS, ...comCustoDemo(DEMO_LOJA()) } : DEMO_DADOS;
+    const base = DEMOS[DEMO_LINK] ? { ...DEMO_DADOS, ...comCustoDemo(DEMOS[DEMO_LINK].dados()) } : DEMO_LINK === "salao" ? { ...DEMO_DADOS, ...DEMO_SALAO } : DEMO_LINK === "loja" ? { ...DEMO_DADOS, ...comCustoDemo(DEMO_LOJA()) } : DEMO_DADOS;
     let lista = salvo ? JSON.parse(salvo) : structuredClone(base[tabela] || []);
     if (periodo) lista = lista.filter((r) => r[periodo.campo] >= periodo.de && r[periodo.campo] <= periodo.ate);
     return lista;
