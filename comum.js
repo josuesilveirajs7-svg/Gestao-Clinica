@@ -1184,6 +1184,14 @@ const TIPOS_NEGOCIO = {
               ficha: "ficha de atendimento", prontuario: "histórico", anamnese: "entrevista", evolucao: "anotação",
               plano: "plano de atendimento", negocio: "empresa", genero: "a" } }
 };
+// O que cada tipo de negócio recebe (aparece ao escolher o tipo)
+const DESCRICAO_TIPO = {
+  clinica:  "Agenda, pacientes, ficha clínica e prontuário, termos assinados, pacotes de sessões, financeiro e relatórios.",
+  estetica: "Agenda, clientes, fichas de avaliação, termos e contratos, pacotes, profissionais com comissão, venda de produtos (caixa e estoque), financeiro e relatórios.",
+  salao:    "Agenda por profissional, clientes, ficha leve da cliente, pacotes, comissão por profissional, venda de produtos (caixa e estoque), financeiro e relatórios.",
+  loja:     "Produtos com custo, margem e variações, estoque com entradas e saídas, caixa de balcão, loja online com pedidos, vendas e lucro. Sem agenda e sem ficha.",
+  outro:    "Agenda, clientes, fichas de atendimento, pacotes, financeiro e relatórios."
+};
 // Palavras finais de um negócio: padrão < tipo < o que a dona editou
 function palavrasDoNegocio(c) {
   return { ...PALAVRAS_PADRAO, ...(TIPOS_NEGOCIO[c?.tipo]?.palavras || {}), ...(c?.vocabulario || {}) };

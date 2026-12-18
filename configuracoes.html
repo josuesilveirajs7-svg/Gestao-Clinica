@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=56">
+  <link rel="stylesheet" href="estilo.css?v=57">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=56"></script>
-  <script src="comum.js?v=56"></script>
+  <script src="config.js?v=57"></script>
+  <script src="comum.js?v=57"></script>
 </head>
 <body>
   <header class="topo">
@@ -66,6 +66,7 @@
         <p class="dica so-servicos">Escolha o tipo e as telas passam a usar as palavras dele. Dá para trocar qualquer palavra abaixo. Escreva no singular e minúsculo; mantenha o mesmo gênero da palavra original (ex.: "ficha" é feminino, "prontuário" é masculino).</p>
         <label for="tipo-negocio">Tipo de negócio</label>
         <select id="tipo-negocio"></select>
+        <p class="dica" id="descricao-tipo"></p>
         <div class="grade-palavras so-servicos">
           <div><label for="v-cliente">Quem é atendido (em vez de "paciente")</label><input id="v-cliente" data-palavra="cliente" maxlength="30"></div>
           <div><label for="v-clientes">No plural</label><input id="v-clientes" data-palavra="clientes" maxlength="30"></div>
@@ -78,8 +79,8 @@
           <div><label for="v-plano">Em vez de "plano de tratamento"</label><input id="v-plano" data-palavra="plano" maxlength="30"></div>
         </div>
         <p class="dica so-servicos"><a href="modelos.html">Editar os modelos de ficha ›</a></p>
-        <div class="so-dono-config so-servicos" id="caixa-modelos-prontos">
-          <p class="dica">Modelos prontos: fichas (cabelo, unhas, barbearia), termo de química, autorização de imagem, serviços e pacotes de exemplo sem preço. São instalados sozinhos ao mudar para salão. Não apaga nem duplica nada.</p>
+        <div class="so-dono-config" id="caixa-modelos-prontos">
+          <p class="dica">Kit inicial do tipo: salão recebe fichas, termos, serviços e pacotes de exemplo; loja recebe categorias e ajustes de venda; estética recebe serviços de exemplo. Tudo sem preço, e só é criado o que ainda não existe. É instalado sozinho ao criar a empresa pelo painel do administrador.</p>
           <button type="button" class="secundario" id="botao-modelos-prontos" onclick="instalarProntos(this)">Instalar modelos prontos deste tipo</button>
         </div>
       </section>
@@ -613,7 +614,10 @@
     });
 
     function mostrarModelosProntos() {
-      document.getElementById("botao-modelos-prontos").classList.toggle("oculto", document.getElementById("tipo-negocio").value !== "salao");
+      const tipo = document.getElementById("tipo-negocio").value;
+      document.getElementById("caixa-modelos-prontos").classList.toggle("oculto", !["salao", "loja", "estetica"].includes(tipo));
+      document.getElementById("botao-modelos-prontos").textContent = tipo === "loja" ? "Instalar kit inicial da loja" : tipo === "estetica" ? "Instalar serviços de exemplo" : "Instalar modelos prontos deste tipo";
+      document.getElementById("descricao-tipo").textContent = "Neste tipo o menu e as telas ficam assim: " + (DESCRICAO_TIPO[tipo] || "") + " Salve para aplicar.";
     }
     function lerPalavras() {
       const v = {};
@@ -626,9 +630,12 @@
     async function instalarProntos(botao) {
       if (MODO_DEMO) { mostrarAviso("Disponível só com o banco ligado.", "erro"); return; }
       botao.disabled = true;
-      const { data, error } = await banco.rpc("instalar_modelos", { p_clinica: clinica.id, p_tipo: document.getElementById("tipo-negocio").value, p_servicos: true });
+      const tipo = document.getElementById("tipo-negocio").value;
+      const { data, error } = ["loja", "estetica"].includes(tipo)
+        ? await banco.rpc("instalar_inicial", { p_clinica: clinica.id, p_tipo: tipo })
+        : await banco.rpc("instalar_modelos", { p_clinica: clinica.id, p_tipo: tipo, p_servicos: true });
       botao.disabled = false;
-      if (error) { console.error(error); mostrarAviso("Erro: rode o arquivo negocio.sql no Supabase.", "erro"); return; }
+      if (error) { console.error(error); mostrarAviso("Erro: rode o negocio.sql e o kit_inicial.sql no Supabase.", "erro"); return; }
       mostrarAviso(data);
     }
 

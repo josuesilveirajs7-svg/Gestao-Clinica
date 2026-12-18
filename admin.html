@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=56">
+  <link rel="stylesheet" href="estilo.css?v=57">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=56"></script>
-  <script src="comum.js?v=56"></script>
+  <script src="config.js?v=57"></script>
+  <script src="comum.js?v=57"></script>
 </head>
 <body>
   <header class="topo">
@@ -35,6 +35,7 @@
       <label for="n-nome">Nome da empresa *</label><input id="n-nome" required maxlength="80">
       <label for="n-tipo">Tipo de negócio</label>
       <select id="n-tipo"></select>
+      <p class="dica" id="descricao-tipo"></p>
       <label for="n-apelido">Apelido no link (sem espaço) *</label>
       <input id="n-apelido" required maxlength="40" pattern="[a-z0-9-]+" placeholder="ex.: clinica-bella">
       <div class="duas-colunas">
@@ -44,11 +45,11 @@
       <div id="campos-servico">
       <label for="n-modalidade">Atende</label>
       <select id="n-modalidade"><option value="clinica">No local</option><option value="domicilio">A domicílio</option><option value="ambos">No local e a domicílio</option></select>
-      <label class="interruptor" id="linha-prontos"><input type="checkbox" id="n-prontos" checked> Instalar modelos prontos do tipo (fichas, termos e serviços de exemplo)</label>
       <label for="n-copiar">Copiar modelos de ficha e termos de outra empresa</label>
       <select id="n-copiar"></select>
       <label class="interruptor"><input type="checkbox" id="n-servicos"> Copiar também categorias e serviços (sem preços)</label>
       </div>
+      <label class="interruptor" id="linha-prontos"><input type="checkbox" id="n-prontos" checked> <span id="texto-prontos">Instalar modelos prontos do tipo (fichas, termos e serviços de exemplo)</span></label>
       <p class="dica">Depois: entre na empresa, ajuste logo, cores e palavras em Configurações e convide a dona em Equipe.</p>
       <div class="botoes-janela"><span style="flex:1"></span>
         <button type="button" class="secundario" onclick="fecharJanelas()">Cancelar</button>
@@ -170,7 +171,12 @@
         const { data: msg } = await banco.rpc("copiar_modelos", { p_origem: origem, p_destino: data.id, p_servicos: document.getElementById("n-servicos").checked });
         mostrarAviso(msg || "Empresa criada.");
       } else mostrarAviso("Empresa criada.");
-      if (document.getElementById("n-tipo").value === "salao" && document.getElementById("n-prontos").checked) {
+      const tipoNovo = document.getElementById("n-tipo").value;
+      if (["loja", "estetica"].includes(tipoNovo) && document.getElementById("n-prontos").checked) {
+        const { data: msg3, error: e3 } = await banco.rpc("instalar_inicial", { p_clinica: data.id, p_tipo: tipoNovo });
+        mostrarAviso(e3 ? "Empresa criada, mas faltou rodar o kit_inicial.sql." : "Empresa criada. " + msg3, e3 ? "erro" : "ok");
+      }
+      if (tipoNovo === "salao" && document.getElementById("n-prontos").checked) {
         const { data: msg2, error: e2 } = await banco.rpc("instalar_modelos", { p_clinica: data.id, p_tipo: "salao", p_servicos: true });
         mostrarAviso(e2 ? "Empresa criada, mas faltou rodar o negocio.sql." : "Empresa criada. " + msg2, e2 ? "erro" : "ok");
       }
@@ -181,9 +187,13 @@
     });
 
     function mostrarProntos() {
-      document.getElementById("linha-prontos").classList.toggle("oculto", document.getElementById("n-tipo").value !== "salao");
+      const tipo = document.getElementById("n-tipo").value;
+      document.getElementById("linha-prontos").classList.toggle("oculto", !["salao", "loja", "estetica"].includes(tipo));
+      document.getElementById("texto-prontos").textContent = tipo === "loja" ? "Instalar o kit inicial da loja (categorias e ajustes de venda)"
+        : tipo === "estetica" ? "Instalar serviços de exemplo (sem preço)" : "Instalar modelos prontos do tipo (fichas, termos e serviços de exemplo)";
+      document.getElementById("descricao-tipo").textContent = "Esta empresa vai ter: " + (DESCRICAO_TIPO[tipo] || "");
       // Loja não tem modalidade de atendimento nem modelos de ficha
-      const loja = document.getElementById("n-tipo").value === "loja";
+      const loja = tipo === "loja";
       document.getElementById("campos-servico").classList.toggle("oculto", loja);
       if (loja) document.getElementById("n-copiar").value = "";
     }
