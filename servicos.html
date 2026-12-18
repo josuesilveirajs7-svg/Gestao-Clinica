@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=46">
+  <link rel="stylesheet" href="estilo.css?v=47">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=46"></script>
-  <script src="comum.js?v=46"></script>
+  <script src="config.js?v=47"></script>
+  <script src="comum.js?v=47"></script>
 </head>
 <body>
   <header class="topo">
@@ -52,6 +52,17 @@
       <div id="f-precos"></div>
       <small class="dica">Deixe o preço vazio se ainda não definiu.</small>
 
+      <div id="bloco-pacotes-servico">
+        <label>Preço dos pacotes deste serviço</label>
+        <div class="duas-colunas">
+          <div><small class="dica">Pacote 5 sessões</small><div class="campo-dinheiro"><span>R$</span>
+            <input type="number" inputmode="decimal" min="0" step="0.01" id="f-pac5" placeholder="0,00" aria-label="Preço do pacote de 5 sessões"></div></div>
+          <div><small class="dica">Pacote 10 sessões</small><div class="campo-dinheiro"><span>R$</span>
+            <input type="number" inputmode="decimal" min="0" step="0.01" id="f-pac10" placeholder="0,00" aria-label="Preço do pacote de 10 sessões"></div></div>
+        </div>
+        <small class="dica">Preço total do pacote. Aparece na venda de pacotes e no agendamento online (se "Mostrar preços" estiver ligado). Vazio = a combinar.</small>
+      </div>
+
       <label for="f-descricao">Descrição (opcional)</label>
       <textarea id="f-descricao" rows="2" maxlength="300"></textarea>
 
@@ -81,6 +92,7 @@
 
   <script>
     let clinica, usuario, categorias = [], servicos = [];
+    let catalogo = [], precosPacote = null;
     let editando = null;          // serviço aberto no formulário
     let filtroCategoria = "todas";
     const DURACOES = [15, 30, 45, 60, 75, 90, 120, 150, 180];
@@ -103,6 +115,7 @@
     async function recarregar() {
       try {
         [categorias, servicos] = await Promise.all([listar("categorias"), listar("servicos")]);
+        try { catalogo = moduloAtivo(clinica, "pacotes") ? await listar("pacotes") : []; } catch { catalogo = []; }
       } catch (erro) {
         mostrarAviso("Não foi possível carregar os serviços.", "erro");
         console.error(erro);
@@ -194,6 +207,13 @@
                    value="${editando["preco_" + m] ?? ""}" aria-label="Preço ${MODALIDADES[m]}"></div>
         </div>`).join("");
 
+      // Pacotes de 5 e 10 sessões deste serviço (catálogo de pacotes)
+      document.getElementById("bloco-pacotes-servico").classList.toggle("oculto", !moduloAtivo(clinica, "pacotes"));
+      [5, 10].forEach((n) => {
+        const k = catalogo.find((x) => x.servico_id === editando.id && x.sessoes === n && x.ativo !== false);
+        document.getElementById("f-pac" + n).value = id && k?.preco != null ? k.preco : "";
+      });
+
       const botaoAtivo = document.getElementById("botao-ativo");
       botaoAtivo.classList.toggle("oculto", !id);
       botaoAtivo.textContent = editando.ativo === false ? "Reativar" : "Desativar";
@@ -222,14 +242,25 @@
         registro["preco_" + m] = v === "" ? null : Number(v);
       });
 
+      precosPacote = { 5: document.getElementById("f-pac5").value, 10: document.getElementById("f-pac10").value };
       await salvarServico(registro, "Serviço salvo!");
+      precosPacote = null;
     });
 
     async function salvarServico(registro, mensagem) {
       const botao = document.getElementById("botao-salvar-servico");
       botao.disabled = true;
       try {
-        await gravar("servicos", registro);
+        const salvo = await gravar("servicos", registro);
+        // Cria ou atualiza os pacotes de 5 e 10 sessões no catálogo
+        if (precosPacote && moduloAtivo(clinica, "pacotes")) {
+          for (const n of [5, 10]) {
+            const v = String(precosPacote[n] ?? "").trim();
+            const k = catalogo.find((x) => x.servico_id === salvo.id && x.sessoes === n && x.ativo !== false);
+            if (v !== "") await gravar("pacotes", { ...(k ? { id: k.id } : { nome: `Pacote ${n} sessões – ${registro.nome}`, servico_id: salvo.id, sessoes: n, ativo: true }), preco: Number(v) });
+            else if (k && k.preco != null) await gravar("pacotes", { id: k.id, preco: null });
+          }
+        }
         fecharJanelas();
         mostrarAviso(mensagem);
         await recarregar();
