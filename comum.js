@@ -1547,7 +1547,7 @@ const MENU = [
   { href: "caixa.html", nome: "Caixa", icone: "financeiro", tipos: ["loja", "salao", "estetica"], dica: "Venda no balcão" },
   { href: "produtos.html", nome: "Produtos", icone: "etiqueta", tipos: ["loja", "salao", "estetica"], dica: "Cadastro, preço de custo e margem" },
   { href: "estoque.html", nome: "Estoque", icone: "pacotes", tipos: ["loja", "salao", "estetica"], perfis: ["dono", "recepcao", "admin_sistema"], dica: "Entradas, saídas e alertas" },
-  { href: "vendas.html", nome: "Vendas e lucro", icone: "relatorios", tipos: ["loja"], perfis: ["dono", "admin_sistema"], dica: "Faturamento, lucro e mais vendidos" },
+  { href: "vendas.html", nome: "Vendas e lucro", icone: "relatorios", tipos: ["loja", "salao", "estetica"], perfis: ["dono", "admin_sistema"], dica: "Venda de produtos: faturamento, lucro e mais vendidos" },
   { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", semLoja: true, dica: "Atendimentos do dia e da semana" },
   { href: "proximos.html", nome: "Próximos", icone: "lembretes", modulo: "agenda", semLoja: true, dica: "Lista dos próximos agendamentos" },
   { href: "pacientes.html", nome: "Pacientes", icone: "pacientes", modulo: "pacientes", dica: "Cadastro, ficha e termos" },

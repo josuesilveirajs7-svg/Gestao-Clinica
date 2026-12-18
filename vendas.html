@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#24272D">
   <title>Vendas e lucro</title>
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=63">
+  <link rel="stylesheet" href="estilo.css?v=64">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=63"></script>
-  <script src="comum.js?v=63"></script>
+  <script src="config.js?v=64"></script>
+  <script src="comum.js?v=64"></script>
 </head>
 <body>
   <header class="topo">
@@ -56,6 +56,7 @@
       if (!usuario) return;
       clinica = await carregarClinica();
       aplicarMarca(clinica);
+      if (clinica.tipo !== "loja") { document.title = "Venda de produtos"; document.querySelector(".topo .nome").textContent = "Venda de produtos"; }
       document.getElementById("de").addEventListener("change", () => { periodo = "livre"; carregar(); });
       document.getElementById("ate").addEventListener("change", () => { periodo = "livre"; carregar(); });
       await carregar();
