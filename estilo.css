@@ -816,3 +816,47 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .resumo-dia .link { margin-left: 8px; color: #b3261e; }
 .excluir-zona { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #d9dee6; }
 .botao-perigo, button.perigo-botao { background: #fff; color: #b3261e; border: 1px solid #e6b8b4; }
+
+/* ---------- Campos especiais da ficha: tabela, desenho do corpo, assinatura, aviso ---------- */
+.aviso-ficha { background: #fff6e0; border: 1px solid #f0d58a; color: #5b4300; border-radius: 10px; padding: 10px 12px; margin: 14px 0 6px; font-size: .88rem; line-height: 1.45; white-space: pre-wrap; }
+.tab-ficha { margin: 6px 0 4px; }
+.tab-cab { display: none; }
+.tab-linha { background: #fff; border: 1px solid #e0e6ee; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.tab-rot { grid-column: 1 / -1; font-weight: 700; }
+.tab-rot input { margin: 0; }
+.tab-cel { display: flex; flex-direction: column; margin: 0; }
+.tab-cel input { margin: 2px 0 0; }
+.tab-nome { font-size: .72rem; color: #6b7685; font-weight: 600; }
+.tab-marca { background: #fff; border: 1px solid #cfd6df; color: var(--cor-texto); border-radius: 10px; padding: 9px 6px; display: flex; justify-content: center; align-items: center; }
+.tab-marca .tab-nome { color: inherit; font-size: .85rem; }
+.tab-marca.marcada { background: var(--cor-primaria); border-color: transparent; color: var(--sobre-primaria); }
+.tab-marca.marcada .tab-nome::before { content: "✓ "; }
+@media (min-width: 760px) {
+  .tab-cab, .tab-linha { display: grid; grid-template-columns: minmax(150px, 1.5fr) repeat(var(--n), minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .tab-cab { padding: 0 12px 4px; font-size: .75rem; font-weight: 700; color: #6b7685; }
+  .tab-linha { padding: 6px 12px; margin-bottom: 4px; border-radius: 10px; }
+  .tab-rot { grid-column: auto; }
+  .tab-nome { display: none; }
+  .tab-marca .tab-nome { display: inline; }
+  .tab-marca { padding: 7px 0; }
+  .tab-marca .tab-nome { font-size: 0; }
+  .tab-marca .tab-nome::before { content: "—"; font-size: .9rem; }
+  .tab-marca.marcada .tab-nome::before { content: "✓"; font-size: .95rem; }
+}
+.mapa { margin: 6px 0; }
+.mapa-img { position: relative; display: block; max-width: 340px; margin: 0 auto; border: 1px solid #e0e6ee; border-radius: 12px; background: #fff; overflow: hidden; touch-action: manipulation; }
+.mapa-img img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.ponto { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: rgba(214, 40, 57, .75); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(214, 40, 57, .9); }
+.mapa-leitura .ponto { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-width: 1px; }
+.mapa-rodape { display: flex; justify-content: space-between; align-items: center; max-width: 340px; margin: 4px auto 0; gap: 8px; }
+.quadro-ficha canvas { height: 150px; }
+.assin-img { max-width: 260px; max-height: 110px; display: block; border-bottom: 1px solid #c9d1da; }
+.tab-rolagem { overflow-x: auto; }
+.tab-leitura { border-collapse: collapse; width: 100%; font-size: .82rem; }
+.tab-leitura th, .tab-leitura td { border: 1px solid #d9dfe7; padding: 4px 6px; text-align: left; vertical-align: top; }
+.tab-leitura thead th { background: #f1f4f8; }
+.tab-leitura tbody th { font-weight: 600; background: #fafbfd; }
+.tab-leitura td { text-align: center; }
+.tab-leitura td:only-child, .tab-leitura td { min-width: 28px; }
+.dados dd .tab-rolagen, .dados dd .tab-rolagem { margin-top: 2px; }
+label.mini { font-size: .78rem; color: #6b7685; margin: 8px 0 2px; }

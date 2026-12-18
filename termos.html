@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Termos do paciente em um sistema para clínicas: termo de consentimento e autorização de uso de imagem assinados com o dedo na tela, lista de termos assinados, revogação e edição dos modelos de termo.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=52">
+  <link rel="stylesheet" href="estilo.css?v=54">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=52"></script>
-  <script src="comum.js?v=52"></script>
+  <script src="config.js?v=54"></script>
+  <script src="comum.js?v=54"></script>
 </head>
 <body>
   <header class="topo">
@@ -49,6 +49,17 @@
       <div id="bloco-imagem" class="oculto">
         <label>O que o paciente autoriza</label>
         <div class="opcoes opcoes-coluna" id="opcoes-imagem"></div>
+      </div>
+      <div id="bloco-imagem-extra" class="oculto">
+        <label>Tipo de material</label><div class="opcoes" id="op-material"></div>
+        <label>Também autorizo</label><div class="opcoes" id="op-extras"></div>
+        <label>Prazo</label><div class="opcoes" id="op-prazo"></div>
+        <input type="date" id="a-prazo-data" class="oculto" aria-label="Data limite">
+      </div>
+      <div id="bloco-caso" class="oculto">
+        <label for="a-caso" id="rotulo-caso">Detalhes do caso</label>
+        <textarea id="a-caso" rows="3" maxlength="600"></textarea>
+        <small class="dica">Isto entra no texto do termo antes da assinatura.</small>
       </div>
       <div class="duas-colunas">
         <div><label for="a-nome">Quem assina *</label><input id="a-nome" required maxlength="100"></div>
@@ -194,9 +205,11 @@
         regra_falta: clinica.falta_desconta
           ? "A falta sem aviso no prazo será considerada sessão realizada e descontada do pacote."
           : "A falta sem aviso no prazo poderá ser reagendada uma única vez, conforme disponibilidade de agenda.",
+        caso: document.getElementById("a-caso")?.value.trim() || "",
         ...extrasPacote
       };
-      return texto.replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m));
+      // {nome} troca pelo valor; {nome|texto} usa o texto quando o valor está vazio
+      return texto.replace(/\{(\w+)(?:\|([^}]*))?\}/g, (m, k, padrao) => (k in valores ? (valores[k] || padrao || "") : m));
     }
 
     // ---------- Escolher termo ----------
@@ -238,8 +251,22 @@
       modeloAtual = modelos.find((m) => m.id === id);
       opcaoImagem = null;
       document.getElementById("titulo-termo").textContent = modeloAtual.nome;
-      document.getElementById("texto-termo").textContent = montarTexto(modeloAtual.texto);
       const ehImagem = modeloAtual.tipo === "imagem";
+      // Campo livre para os dados do caso, quando o texto do termo pede ({caso})
+      const pedeCaso = /\{caso[|}]/.test(modeloAtual.texto);
+      document.getElementById("bloco-caso").classList.toggle("oculto", !pedeCaso);
+      document.getElementById("a-caso").value = "";
+      document.getElementById("rotulo-caso").textContent = /toxina/i.test(modeloAtual.nome) ? "Áreas a tratar, produto, lote, validade e nº do apostilamento CREFITO-6"
+        : modeloAtual.tipo === "contrato" ? "Condições combinadas (deslocamento, taxa por visita, observações)"
+        : "Diagnóstico, procedimentos, frequência e riscos específicos do caso";
+      // Termo de imagem: detalhes da autorização
+      document.getElementById("bloco-imagem-extra").classList.toggle("oculto", !ehImagem);
+      const chips = (id, lista) => (document.getElementById(id).innerHTML = lista.map((o) => `<button type="button" class="opcao" data-valor="${escapar(o)}">${escapar(o)}</button>`).join(""));
+      chips("op-material", ["Fotos", "Fotos de antes e depois", "Vídeos", "Áudios", "Depoimento escrito"]);
+      chips("op-extras", ["Fins acadêmicos e científicos (aulas, congressos, artigos)", "Citar meu nome ou @ do Instagram"]);
+      chips("op-prazo", ["Até eu revogar por escrito", "Até uma data"]);
+      document.getElementById("a-prazo-data").value = ""; document.getElementById("a-prazo-data").classList.add("oculto");
+      atualizarTexto();
       document.getElementById("bloco-imagem").classList.toggle("oculto", !ehImagem);
       document.getElementById("opcoes-imagem").innerHTML = OPCOES_IMAGEM.map((o, i) =>
         `<button type="button" class="opcao" data-i="${i}" onclick="escolherImagem(${i})">${escapar(o)}</button>`).join("");
@@ -263,6 +290,28 @@
         }
       }
     }
+    // Texto do termo na tela: modelo + dados do caso + detalhes da autorização de imagem
+    function atualizarTexto() {
+      let t = montarTexto(modeloAtual.texto);
+      if (modeloAtual.tipo === "imagem") {
+        const marcadas = (id) => [...document.querySelectorAll(`#${id} .opcao.marcada`)].map((b) => b.dataset.valor);
+        const prazo = marcadas("op-prazo")[0];
+        const linhas = [["Material", marcadas("op-material").join(", ")], ["Também autorizo", marcadas("op-extras").join("; ")],
+          ["Prazo", prazo === "Até uma data" ? "até " + (document.getElementById("a-prazo-data").value.split("-").reverse().join("/") || "___/___/____") : prazo || ""]]
+          .filter(([, v]) => v);
+        if (linhas.length) t += "\n\nDETALHES DA AUTORIZAÇÃO\n" + linhas.map(([k, v]) => `${k}: ${v}`).join("\n");
+      }
+      document.getElementById("texto-termo").textContent = t;
+    }
+    document.getElementById("a-caso").addEventListener("input", atualizarTexto);
+    document.getElementById("a-prazo-data").addEventListener("input", atualizarTexto);
+    ["op-material", "op-extras", "op-prazo"].forEach((id) => document.getElementById(id).addEventListener("click", (e) => {
+      const b = e.target.closest(".opcao"); if (!b) return;
+      if (id === "op-prazo") { document.querySelectorAll("#op-prazo .opcao").forEach((x) => x !== b && x.classList.remove("marcada")); }
+      b.classList.toggle("marcada");
+      document.getElementById("a-prazo-data").classList.toggle("oculto", !document.querySelector("#op-prazo .opcao.marcada[data-valor='Até uma data']"));
+      atualizarTexto();
+    }));
     function escolherImagem(i) {
       opcaoImagem = OPCOES_IMAGEM[i];
       document.querySelectorAll("#opcoes-imagem .opcao").forEach((b) => b.classList.toggle("marcada", Number(b.dataset.i) === i));

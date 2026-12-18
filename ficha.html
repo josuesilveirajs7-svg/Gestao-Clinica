@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=52">
+  <link rel="stylesheet" href="estilo.css?v=54">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=52"></script>
-  <script src="comum.js?v=52"></script>
+  <script src="config.js?v=54"></script>
+  <script src="comum.js?v=54"></script>
 </head>
 <body>
   <header class="topo">
@@ -177,19 +177,12 @@
     }
 
     // ---------- Linha do tempo ----------
-    function valorTexto(campo, v) {
-      if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "";
-      if (Array.isArray(v)) return v.join(", ");
-      if (campo.tipo === "sim_nao") return v ? "Sim" : "Não";
-      if (campo.tipo === "data") return dataBR(v);
-      if (campo.tipo === "escala") return v + "/10";
-      return String(v) + (campo.unidade ? " " + campo.unidade : "");
-    }
+    const valorTexto = textoValorCampo;
 
     function desenharLinhaTempo() {
       const lista = atuais().filter((r) => filtro === "todos" || r.tipo === filtro);
       document.getElementById("linha-tempo").innerHTML = lista.length ? lista.map((r) => {
-        const resumo = (r.campos || []).filter((c) => c.tipo !== "titulo")
+        const resumo = (r.campos || []).filter((c) => c.tipo !== "titulo" && !CAMPOS_ESPECIAIS.includes(c.tipo))
           .map((c) => [c.rotulo, valorTexto(c, r.respostas?.[c.id])]).filter(([, v]) => v).slice(0, 2);
         const nFotos = fotosDe(r).length;
         return `
@@ -216,7 +209,8 @@
         <p class="dica">${dataBR(r.data)}${r.autor_nome ? " · por " + escapar(r.autor_nome) : ""}</p>
         <dl class="dados">${(r.campos || []).map((c) => c.tipo === "titulo"
           ? `<dt class="titulo-secao">${escapar(c.rotulo)}</dt><dd></dd>`
-          : `<dt>${escapar(c.rotulo)}</dt><dd>${escapar(valorTexto(c, r.respostas?.[c.id])) || '<span class="dica">—</span>'}</dd>`).join("")}</dl>
+          : c.tipo === "aviso" ? ""
+          : `<dt>${escapar(c.rotulo)}</dt><dd>${htmlCampoLeitura(c, r.respostas?.[c.id]) || '<span class="dica">—</span>'}</dd>`).join("")}</dl>
         ${lista.length ? `<h3 class="subtitulo-form">Fotos</h3><div class="miniaturas" id="fotos-ver">${lista.map(() => '<span class="carregando-foto"></span>').join("")}</div>` : ""}
         ${versoes.length > 1 ? `<h3 class="subtitulo-form">Histórico de correções</h3><ul class="historico">
           ${versoes.map((v, i) => `<li>${i === 0 ? "<strong>Atual</strong>" : "Versão anterior"} · ${new Date(v.criado_em).toLocaleString("pt-BR")}
@@ -244,8 +238,8 @@
         <span class="etiqueta-tipo">Versão anterior</span>
         <h2>${escapar(antiga.modelo_nome)}</h2>
         <p class="dica">${new Date(antiga.criado_em).toLocaleString("pt-BR")}</p>
-        <dl class="dados">${(antiga.campos || []).filter((c) => c.tipo !== "titulo").map((c) =>
-          `<dt>${escapar(c.rotulo)}</dt><dd>${escapar(valorTexto(c, antiga.respostas?.[c.id])) || "—"}</dd>`).join("")}</dl>
+        <dl class="dados">${(antiga.campos || []).filter((c) => c.tipo !== "titulo" && c.tipo !== "aviso").map((c) =>
+          `<dt>${escapar(c.rotulo)}</dt><dd>${htmlCampoLeitura(c, antiga.respostas?.[c.id]) || "—"}</dd>`).join("")}</dl>
         <div class="botoes-janela"><span style="flex:1"></span><button type="button" onclick="fecharJanelas()">Fechar</button></div>`;
     }
 
@@ -280,12 +274,17 @@
           ${(c.opcoes || []).map((o) => `<button type="button" class="opcao ${v === o ? "marcada" : ""}" data-valor="${escapar(o)}">${escapar(o)}</button>`).join("")}</div>`;
         case "multipla": return `<label>${escapar(c.rotulo)}</label><div class="opcoes" data-c="${c.id}">
           ${(c.opcoes || []).map((o) => `<button type="button" class="opcao ${(v || []).includes(o) ? "marcada" : ""}" data-valor="${escapar(o)}">${escapar(o)}</button>`).join("")}</div>`;
+        case "aviso": return `<div class="aviso-ficha">${escapar(c.rotulo)}</div>`;
+        case "tabela": return htmlTabelaEdicao(c, v);
+        case "mapa": return htmlMapaEdicao(c, v);
+        case "assinatura": return htmlAssinaturaEdicao(c);
         default: return "";
       }
     }
 
     // Tocar numa opção: marca/desmarca (única ou múltipla)
     document.getElementById("campos").addEventListener("click", (e) => {
+      aoClicarCamposEspeciais(e);
       const botao = e.target.closest(".opcao");
       if (!botao) return;
       const grupo = botao.parentElement;
@@ -300,6 +299,9 @@
       const r = {};
       document.querySelectorAll("#campos [data-c]").forEach((el) => {
         const id = el.dataset.c;
+        if (el.hasAttribute("data-tabela")) { const t = lerTabela(el); if (t) r[id] = t; return; }
+        if (el.hasAttribute("data-mapa")) { const m = lerMapa(el); if (m) r[id] = m; return; }
+        if (el.hasAttribute("data-assinatura")) { const a = lerAssinatura(el); if (a) r[id] = a; return; }
         if (el.matches("input, textarea")) {
           const v = el.value.trim();
           if (v !== "") r[id] = el.hasAttribute("data-numero") ? Number(v) : v;
@@ -336,6 +338,7 @@
         : `Autorização de imagem: ${escapar(img)}.`;
       aviso.className = !img || img === OPCOES_IMAGEM[0] ? "alertas" : "dica";
       document.getElementById("janela-form").classList.remove("oculto");
+      iniciarAssinaturas(document.getElementById("campos"), base?.respostas);
     }
 
     document.getElementById("f-fotos").addEventListener("change", (e) => {

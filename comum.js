@@ -661,6 +661,169 @@ function autorizacaoImagem(termos) {
   return validos[0]?.opcao_imagem || null;
 }
 
+
+// ---------------------------------------------------------------------
+// CAMPOS ESPECIAIS DA FICHA: tabela, desenho do corpo, assinatura e aviso
+// Valores guardados: tabela = [[rótulo, célula1, célula2...], ...]
+//                    mapa = [{x, y}] em % da imagem · assinatura = imagem PNG (texto)
+// ---------------------------------------------------------------------
+const colunasTabela = (c) => (c.colunas || []).map((x) => (typeof x === "string" ? { nome: x } : x));
+const linhasTabela = (c) => [
+  ...(c.linhas || []).map((r) => ({ rotulo: r })),
+  ...Array.from({ length: Number(c.linhas_livres) || 0 }, () => ({ rotulo: "", livre: true }))
+];
+const ehAssinaturaValida = (v) => typeof v === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+const CAMPOS_ESPECIAIS = ["tabela", "mapa", "assinatura", "aviso"];
+
+// Tabela para preencher: no celular cada linha vira um cartão; no computador, uma grade
+function htmlTabelaEdicao(c, v) {
+  const cols = colunasTabela(c), n = cols.length, salvos = Array.isArray(v) ? v : [];
+  const cab = `<div class="tab-cab" style="--n:${n}"><span>${escapar(c.rotulo_linha || "")}</span>${cols.map((k) => `<span>${escapar(k.nome)}</span>`).join("")}</div>`;
+  const linhas = linhasTabela(c).map((l, i) => {
+    const linha = salvos[i] || [];
+    const rot = l.livre
+      ? `<input class="tab-livre" data-rot value="${escapar(linha[0] ?? "")}" placeholder="${escapar(c.rotulo_linha || "Item")}" aria-label="${escapar(c.rotulo_linha || "Item")} ${i + 1}" maxlength="80">`
+      : `<strong data-rot="${escapar(l.rotulo)}">${escapar(l.rotulo)}</strong>`;
+    const celulas = cols.map((k, j) => {
+      const val = linha[j + 1] ?? "";
+      return k.marca
+        ? `<button type="button" class="tab-marca ${val ? "marcada" : ""}" data-cel="${j}" aria-pressed="${val ? "true" : "false"}"><span class="tab-nome">${escapar(k.nome)}</span></button>`
+        : `<label class="tab-cel"><span class="tab-nome">${escapar(k.nome)}</span><input data-cel="${j}" value="${escapar(val)}" maxlength="200"></label>`;
+    }).join("");
+    return `<div class="tab-linha" style="--n:${n}"><div class="tab-rot">${rot}</div>${celulas}</div>`;
+  }).join("");
+  return `<label>${escapar(c.rotulo)}</label><div class="tab-ficha ${cols.length > 5 ? "tab-larga" : ""}" data-c="${escapar(c.id)}" data-tabela>${cab}${linhas}</div>`;
+}
+// Lê a tabela preenchida; devolve null se estiver toda em branco
+function lerTabela(el) {
+  let algum = false;
+  const linhas = [...el.querySelectorAll(".tab-linha")].map((l) => {
+    const rot = l.querySelector("[data-rot]");
+    const rotulo = rot.tagName === "INPUT" ? rot.value.trim() : rot.dataset.rot;
+    const celulas = [...l.querySelectorAll("[data-cel]")].map((x) => x.tagName === "BUTTON" ? (x.classList.contains("marcada") ? "x" : "") : x.value.trim());
+    if (celulas.some(Boolean) || (rot.tagName === "INPUT" && rotulo)) algum = true;
+    return [rotulo, ...celulas];
+  });
+  return algum ? linhas : null;
+}
+
+// Desenho do corpo: toque marca um ponto, toque no ponto tira
+const pontoMapaHtml = (p) => `<i class="ponto" style="left:${Number(p.x) || 0}%;top:${Number(p.y) || 0}%"></i>`;
+function htmlMapaEdicao(c, v) {
+  const pts = Array.isArray(v) ? v : [];
+  return `<label>${escapar(c.rotulo)}</label><div class="mapa" data-c="${escapar(c.id)}" data-mapa>
+    <div class="mapa-img"><img src="${escapar(c.imagem || "corpo.jpg")}" alt="Desenho do corpo" draggable="false">${pts.map(pontoMapaHtml).join("")}</div>
+    <div class="mapa-rodape"><small class="dica">Toque no desenho para marcar. Toque numa marca para tirar.</small>
+    <button type="button" class="link" data-limpar-mapa>Limpar marcas</button></div></div>`;
+}
+function lerMapa(el) {
+  const pts = [...el.querySelectorAll(".ponto")].map((i) => ({ x: parseFloat(i.style.left), y: parseFloat(i.style.top) }));
+  return pts.length ? pts : null;
+}
+function aoTocarMapa(e) {
+  const caixa = e.target.closest(".mapa-img");
+  if (!caixa) return;
+  if (e.target.classList.contains("ponto")) { e.target.remove(); return; }
+  const r = caixa.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 100, y = ((e.clientY - r.top) / r.height) * 100;
+  caixa.insertAdjacentHTML("beforeend", pontoMapaHtml({ x: x.toFixed(1), y: y.toFixed(1) }));
+}
+
+// Quadro de assinatura com o dedo (a imagem fica em canvas._tem / toDataURL)
+function ligarQuadro(canvas, inicial) {
+  const escala = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = canvas.clientWidth * escala; canvas.height = canvas.clientHeight * escala;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(escala, escala);
+  ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#10233f";
+  canvas._tem = false;
+  if (ehAssinaturaValida(inicial)) {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, 0, canvas.clientWidth, canvas.clientHeight); canvas._tem = true; };
+    img.src = inicial;
+  }
+  let desenhando = false;
+  const ponto = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  canvas.onpointerdown = (e) => { desenhando = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...ponto(e)); };
+  canvas.onpointermove = (e) => { if (!desenhando) return; ctx.lineTo(...ponto(e)); ctx.stroke(); canvas._tem = true; };
+  canvas.onpointerup = canvas.onpointercancel = () => { desenhando = false; };
+}
+function htmlAssinaturaEdicao(c) {
+  return `<label>${escapar(c.rotulo)}</label><div class="quadro-assinatura quadro-ficha" data-c="${escapar(c.id)}" data-assinatura>
+    <canvas aria-label="${escapar(c.rotulo)}"></canvas><span class="linha-assinatura">Assine aqui</span></div>
+    <button type="button" class="link" data-limpar-assin>Limpar assinatura</button>`;
+}
+// Liga os quadros de assinatura de um contêiner (depois que ele ficou visível)
+function iniciarAssinaturas(raiz, respostas) {
+  raiz.querySelectorAll("[data-assinatura]").forEach((q) => ligarQuadro(q.querySelector("canvas"), respostas?.[q.dataset.c]));
+}
+const lerAssinatura = (q) => { const c = q.querySelector("canvas"); return c._tem ? c.toDataURL("image/png") : null; };
+
+// Um clique nos botões especiais dentro do formulário da ficha
+function aoClicarCamposEspeciais(e) {
+  const marca = e.target.closest(".tab-marca");
+  if (marca) { const on = marca.classList.toggle("marcada"); marca.setAttribute("aria-pressed", on); return; }
+  if (e.target.closest("[data-limpar-mapa]")) { e.target.closest(".mapa").querySelectorAll(".ponto").forEach((i) => i.remove()); return; }
+  if (e.target.closest("[data-limpar-assin]")) {
+    const q = e.target.closest("[data-limpar-assin]").previousElementSibling;
+    ligarQuadro(q.querySelector("canvas"));
+    return;
+  }
+  aoTocarMapa(e);
+}
+
+// Texto simples de um valor (resumos e exportações)
+function textoValorCampo(c, v) {
+  if (CAMPOS_ESPECIAIS.includes(c.tipo)) return "";
+  if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "";
+  if (Array.isArray(v)) return v.join(", ");
+  if (c.tipo === "sim_nao") return v ? "Sim" : "Não";
+  if (c.tipo === "data") return String(v).slice(0, 10).split("-").reverse().join("/");
+  if (c.tipo === "escala") return v + "/10";
+  return String(v) + (c.unidade ? " " + c.unidade : "");
+}
+
+// Leitura (tela e PDF): devolve HTML já protegido; vazio se não há resposta
+function htmlCampoLeitura(c, v) {
+  if (c.tipo === "aviso" || c.tipo === "titulo") return "";
+  if (c.tipo === "tabela") {
+    if (!Array.isArray(v)) return "";
+    const cols = colunasTabela(c);
+    const linhas = v.filter((l) => Array.isArray(l) && l.slice(1).some(Boolean));
+    if (!linhas.length) return "";
+    return `<div class="tab-rolagem"><table class="tab-leitura"><thead><tr><th>${escapar(c.rotulo_linha || "")}</th>${cols.map((k) => `<th>${escapar(k.nome)}</th>`).join("")}</tr></thead><tbody>` +
+      linhas.map((l) => `<tr><th>${escapar(l[0])}</th>${cols.map((k, j) => `<td>${k.marca ? (l[j + 1] ? "✓" : "") : escapar(l[j + 1] || "")}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+  }
+  if (c.tipo === "mapa") {
+    if (!Array.isArray(v) || !v.length) return "";
+    return `<div class="mapa-img mapa-leitura"><img src="${escapar(c.imagem || "corpo.jpg")}" alt="Desenho do corpo">${v.map(pontoMapaHtml).join("")}</div>`;
+  }
+  if (c.tipo === "assinatura") return ehAssinaturaValida(v) ? `<img class="assin-img" src="${v}" alt="Assinatura">` : "";
+  return escapar(textoValorCampo(c, v));
+}
+
+// Ficha em branco para imprimir e preencher à mão
+function htmlCampoBranco(c) {
+  const r = escapar(c.rotulo);
+  const caixas = (ops) => (ops || []).map((o) => `<span class="cx">☐ ${escapar(o)}</span>`).join(" ");
+  switch (c.tipo) {
+    case "titulo": return `<h3 class="secao-branco">${r}</h3>`;
+    case "aviso": return `<p class="aviso-branco">${r}</p>`;
+    case "escolha": case "multipla": return `<div class="campo-branco"><b>${r}</b> ${caixas(c.opcoes)}</div>`;
+    case "sim_nao": return `<div class="campo-branco"><b>${r}</b> ${caixas(["Sim", "Não"])}</div>`;
+    case "escala": return `<div class="campo-branco"><b>${r}</b> ${Array.from({ length: 11 }, (_, n) => `<span class="cx">${n}</span>`).join(" ")}</div>`;
+    case "texto_longo": return `<div class="campo-branco"><b>${r}</b><div class="linhas-branco"></div></div>`;
+    case "mapa": return `<div class="campo-branco"><b>${r}</b><div class="mapa-img"><img src="${escapar(c.imagem || "corpo.jpg")}" alt=""></div></div>`;
+    case "assinatura": return `<div class="assin-branco"><div class="linha"></div>${r}</div>`;
+    case "tabela": {
+      const cols = colunasTabela(c);
+      return `<div class="campo-branco"><b>${r}</b><table class="tab-leitura tab-branca"><thead><tr><th>${escapar(c.rotulo_linha || "")}</th>${cols.map((k) => `<th>${escapar(k.nome)}</th>`).join("")}</tr></thead><tbody>` +
+        linhasTabela(c).map((l) => `<tr><th>${escapar(l.rotulo)}</th>${cols.map(() => "<td></td>").join("")}</tr>`).join("") + `</tbody></table></div>`;
+    }
+    default: return `<div class="campo-branco"><b>${r}${c.unidade ? " (" + escapar(c.unidade) + ")" : ""}:</b> <span class="traco"></span></div>`;
+  }
+}
+
 // ---------------------------------------------------------------------
 // EXPORTAR DADOS (LGPD: o paciente e a clínica têm direito aos seus dados)
 // ---------------------------------------------------------------------

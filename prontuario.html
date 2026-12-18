@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prontuário</title>
   <meta name="claude:search" content="Prontuário do paciente para imprimir ou salvar em PDF: dados cadastrais, anamnese, avaliações, plano e evoluções com a marca da clínica, filtros por tipo e período e fotos opcionais.">
-  <link rel="stylesheet" href="estilo.css?v=52">
+  <link rel="stylesheet" href="estilo.css?v=54">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=52"></script>
-  <script src="comum.js?v=52"></script>
+  <script src="config.js?v=54"></script>
+  <script src="comum.js?v=54"></script>
   <style>
     .barra-recibo { max-width: 820px; margin: 16px auto; padding: 0 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
     .barra-recibo > * { flex: 1 1 150px; }
@@ -30,6 +30,22 @@
     .registro-pdf .secao { grid-column: 1 / -1; font-weight: 700; color: var(--cor-secundaria); margin-top: 6px; }
     .fotos-pdf { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .fotos-pdf img { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; }
+    .registro-pdf dt.largo, .registro-pdf dd.largo { grid-column: 1 / -1; }
+    .registro-pdf dd.largo { margin-bottom: 4px; }
+    .registro-pdf .mapa-img { margin: 4px 0; max-width: 260px; }
+    .folha.com-marca { background: linear-gradient(rgba(255,255,255,.94), rgba(255,255,255,.94)), var(--marca) center 42% / 52% no-repeat, #fff; }
+    /* ficha em branco */
+    .secao-branco { margin: 14px 0 4px; font-size: .95rem; color: var(--cor-secundaria); border-bottom: 1px solid #d5dbe3; padding-bottom: 2px; }
+    .aviso-branco { background: #fff6e0; border: 1px solid #f0d58a; border-radius: 6px; padding: 6px 8px; font-size: .8rem; margin: 8px 0; }
+    .campo-branco { margin: 6px 0; line-height: 1.7; break-inside: avoid; }
+    .cx { white-space: nowrap; margin-right: 6px; }
+    .traco { display: inline-block; min-width: 160px; border-bottom: 1px solid #555; }
+    .linhas-branco { height: 58px; background: repeating-linear-gradient(transparent 0 26px, #888 26px 27px); }
+    .tab-branca td { height: 24px; }
+    .assin-branco { margin-top: 36px; text-align: center; font-size: .8rem; }
+    .assin-branco .linha { border-top: 1px solid #333; width: 60%; margin: 0 auto 4px; }
+    .linha-dados { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 4px; }
+    .linha-dados span { flex: 1 1 200px; }
     .assinatura-final { margin-top: 40px; text-align: center; }
     .assinatura-final .linha { border-top: 1px solid #333; width: 60%; margin: 0 auto 6px; }
     .rodape-pdf { margin-top: 20px; font-size: .72rem; color: #8a96a3; border-top: 1px dashed #d5dbe3; padding-top: 8px; }
@@ -68,6 +84,7 @@
       clinica = await carregarClinica();
       aplicarMarca(clinica);
       document.getElementById("tipo").value = params.get("tipo") || "todos";
+      if (params.get("modelo")) { await fichaEmBranco(params.get("modelo")); return; }
       try {
         [[paciente], registros, fotos] = await Promise.all([listarPor("pacientes", "id", pacienteId),
           listarPor("registros", "paciente_id", pacienteId), listarPor("fotos", "paciente_id", pacienteId)]);
@@ -77,16 +94,33 @@
       desenhar();
     }
 
-    const dataBR = (iso) => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
-    function valorTexto(c, v) {
-      if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return "";
-      if (Array.isArray(v)) return v.join(", ");
-      if (c.tipo === "sim_nao") return v ? "Sim" : "Não";
-      if (c.tipo === "data") return dataBR(v);
-      if (c.tipo === "escala") return v + "/10";
-      return String(v) + (c.unidade ? " " + c.unidade : "");
+    // Ficha em branco: imprime o modelo para preencher à mão
+    async function fichaEmBranco(id) {
+      document.querySelector(".barra-recibo").querySelectorAll("#tipo, #de, #ate, #com-fotos").forEach((el) => (el.closest("div, label") || el).classList.add("oculto"));
+      let modelo;
+      try { [modelo] = await listarPor("modelos_ficha", "id", id); } catch (e) { console.error(e); }
+      if (!modelo) { document.getElementById("folha").innerHTML = "<p>Modelo não encontrado.</p>"; return; }
+      document.title = modelo.nome + " (em branco)";
+      const folha = document.getElementById("folha");
+      folha.innerHTML = `
+        <div class="folha-topo"><div class="logo" data-marca="logo"></div>
+          <div><h1>${escapar(clinica.nome)}</h1><small>${[clinica.registro, clinica.whatsapp, clinica.email].filter(Boolean).map(escapar).join(" · ")}</small></div></div>
+        <h2 style="margin:16px 0 0">${escapar(modelo.nome)}</h2>
+        <div class="linha-dados"><span><b>Paciente:</b> <i class="traco" style="min-width:70%"></i></span><span><b>Data:</b> ____/____/______</span></div>
+        ${(modelo.campos || []).map(htmlCampoBranco).join("")}
+        <div class="assinatura-final"><div class="linha"></div>
+          <strong>${escapar(clinica.responsavel || clinica.nome)}</strong><small style="display:block;color:#6b7785">${escapar(clinica.registro || "")}</small></div>`;
+      marcaDagua();
+      aplicarMarca(clinica);
+    }
+    function marcaDagua() {
+      if (!clinica.logo_url) return;
+      const folha = document.getElementById("folha");
+      folha.style.setProperty("--marca", `url("${logoMostrada(clinica.logo_url).replace(/"/g, "")}")`);
+      folha.classList.add("com-marca");
     }
 
+    const dataBR = (iso) => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
     async function desenhar() {
       const tipo = document.getElementById("tipo").value, de = document.getElementById("de").value, ate = document.getElementById("ate").value;
       const comFotos = document.getElementById("com-fotos").checked;
@@ -122,14 +156,19 @@
           return `<section class="registro-pdf">
             <h3>${escapar(r.modelo_nome || TIPOS[r.tipo])}</h3>
             <div class="meta">${dataBR(r.data)}${r.autor_nome ? " · " + escapar(r.autor_nome) : ""}${r.corrige_id ? " · corrigido" + (r.motivo_correcao ? " (" + escapar(r.motivo_correcao) + ")" : "") : ""}</div>
-            <dl>${(r.campos || []).map((c) => c.tipo === "titulo" ? `<dt class="secao">${escapar(c.rotulo)}</dt>`
-              : (valorTexto(c, r.respostas?.[c.id]) ? `<dt>${escapar(c.rotulo)}</dt><dd>${escapar(valorTexto(c, r.respostas?.[c.id]))}</dd>` : "")).join("")}</dl>
+            <dl>${(r.campos || []).map((c) => {
+              if (c.tipo === "titulo") return `<dt class="secao">${escapar(c.rotulo)}</dt>`;
+              const html = htmlCampoLeitura(c, r.respostas?.[c.id]);
+              const largo = CAMPOS_ESPECIAIS.includes(c.tipo) ? " largo" : "";
+              return html ? `<dt class="${largo.trim()}">${escapar(c.rotulo)}</dt><dd class="${largo.trim()}">${html}</dd>` : "";
+            }).join("")}</dl>
             ${fts.length ? `<div class="fotos-pdf">${fts.map((f) => `<img src="${links[f.id]}" alt="Foto">`).join("")}</div>` : ""}
           </section>`;
         }).join("") : `<p class="dica">Nenhum registro para os filtros escolhidos.</p>`}
         <div class="assinatura-final"><div class="linha"></div>
           <strong>${escapar(clinica.responsavel || clinica.nome)}</strong><small style="display:block;color:#6b7785">${escapar(clinica.registro || "")}</small></div>
         <p class="rodape-pdf">Documento gerado em ${new Date().toLocaleString("pt-BR")}. Contém dados de saúde protegidos por sigilo profissional e pela LGPD.</p>`;
+      marcaDagua();
       aplicarMarca(clinica);
     }
     iniciar();
