@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Ficha clínica de um sistema para clínicas: linha do tempo do paciente com anamnese, avaliação, plano de tratamento e evolução por sessão, formulários montados a partir de modelos, fotos privadas e correções com histórico.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=54">
+  <link rel="stylesheet" href="estilo.css?v=55">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=54"></script>
-  <script src="comum.js?v=54"></script>
+  <script src="config.js?v=55"></script>
+  <script src="comum.js?v=55"></script>
 </head>
 <body>
   <header class="topo">
@@ -170,17 +170,24 @@
         <a class="link-ficha" href="termos.html?paciente=${pacienteId}">Termos assinados (${termos.length}) · imagem: ${escapar(autorizacaoImagem(termos) || "sem autorização")}</a>`;
     }
 
+    // Só aparecem as fichas que já foram criadas para este paciente
+    function nomeDoRegistro(r) { return r.modelo_nome || TIPOS[r.tipo] || "Registro"; }
     function desenharFiltros() {
-      const opcoes = { todos: "Tudo", ...TIPOS };
-      document.getElementById("filtros").innerHTML = Object.entries(opcoes).map(([k, v]) =>
-        `<button type="button" class="filtro ${k === filtro ? "ativo" : ""}" onclick="filtro='${k}';desenharFiltros();desenharLinhaTempo()">${v}</button>`).join("");
+      const nomes = [...new Set(atuais().map(nomeDoRegistro))];
+      if (filtro !== "todos" && !nomes.includes(filtro)) filtro = "todos";
+      const caixa = document.getElementById("filtros");
+      if (nomes.length < 2) { caixa.innerHTML = ""; return; }
+      const curto = (n) => n.replace(/^Ficha de /, "");
+      caixa.innerHTML = [["todos", "Tudo"], ...nomes.map((n) => [n, curto(n)])].map(([k, v]) =>
+        `<button type="button" class="filtro ${k === filtro ? "ativo" : ""}" data-f="${escapar(k)}">${escapar(v)}</button>`).join("");
+      caixa.querySelectorAll("button").forEach((bt) => bt.onclick = () => { filtro = bt.dataset.f; desenharFiltros(); desenharLinhaTempo(); });
     }
 
     // ---------- Linha do tempo ----------
     const valorTexto = textoValorCampo;
 
     function desenharLinhaTempo() {
-      const lista = atuais().filter((r) => filtro === "todos" || r.tipo === filtro);
+      const lista = atuais().filter((r) => filtro === "todos" || nomeDoRegistro(r) === filtro);
       document.getElementById("linha-tempo").innerHTML = lista.length ? lista.map((r) => {
         const resumo = (r.campos || []).filter((c) => c.tipo !== "titulo" && !CAMPOS_ESPECIAIS.includes(c.tipo))
           .map((c) => [c.rotulo, valorTexto(c, r.respostas?.[c.id])]).filter(([, v]) => v).slice(0, 2);
@@ -195,7 +202,7 @@
             ${resumo.map(([k, v]) => `<p class="linha-resumo"><em>${escapar(k)}:</em> ${escapar(v)}</p>`).join("")}
             <small class="dica">${r.corrige_id ? "✎ corrigido" : ""}${nFotos ? (r.corrige_id ? " · " : "") + "📷 " + nFotos + " foto(s)" : ""}</small>
           </div>`;
-      }).join("") : `<p class="vazio">Nenhum registro ${filtro === "todos" ? "ainda" : "deste tipo"}. Toque em "+ Novo registro".</p>`;
+      }).join("") : `<p class="vazio">Nenhum registro ${filtro === "todos" ? "ainda" : "desta ficha"}. Toque em "+ Novo registro".</p>`;
     }
 
     // ---------- Ver um registro ----------
