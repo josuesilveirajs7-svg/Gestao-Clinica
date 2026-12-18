@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=58">
+  <link rel="stylesheet" href="estilo.css?v=59">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=58"></script>
-  <script src="comum.js?v=58"></script>
+  <script src="config.js?v=59"></script>
+  <script src="comum.js?v=59"></script>
 </head>
 <body>
   <header class="topo">
@@ -65,6 +65,7 @@
       usuario = await exigirLogin();
       if (!usuario) return;
       if (usuario.perfil !== "admin_sistema") { location.href = "index.html"; return; }
+      sessionStorage.removeItem("adm_dentro");
       document.getElementById("marca-dev").textContent = DESENVOLVEDOR;
       await recarregar();
     }
@@ -79,15 +80,16 @@
       }
       const ativas = clinicas.filter((c) => c.ativo);
       document.getElementById("totais").innerHTML = `
-        <div class="cartao-numero"><small>Clínicas ativas</small><strong>${ativas.length}</strong></div>
+        <div class="cartao-numero"><small>Empresas cadastradas</small><strong>${clinicas.length}</strong></div>
+        <div class="cartao-numero"><small>Ativas</small><strong>${ativas.length}</strong></div>
         <div class="cartao-numero"><small>Pacientes</small><strong>${clinicas.reduce((s, c) => s + Number(c.pacientes || 0), 0)}</strong></div>
         <div class="cartao-numero"><small>Atend. 30 dias</small><strong>${clinicas.reduce((s, c) => s + Number(c.agendamentos_30d || 0), 0)}</strong></div>`;
       const atual = clinicas.find((c) => c.id === usuario.clinica_id);
-      document.getElementById("clinica-atual").textContent = atual ? `Você está dentro de: ${atual.nome}` : "";
+      document.getElementById("clinica-atual").textContent = atual ? `Último acesso seu: ${atual.nome}` : "";
       document.getElementById("lista").innerHTML = clinicas.map((c) => `
         <div class="item-servico ${c.ativo ? "" : "inativo"}" onclick="abrirClinica('${c.id}')">
-          <div class="info"><strong>${escapar(c.nome)}${c.id === usuario.clinica_id ? " · (atual)" : ""}</strong>
-            <small>${c.usuarios} usuário(s) · ${c.pacientes} paciente(s) · ${c.agendamentos_30d} atend. em 30 dias
+          <div class="info"><strong>${escapar(c.nome)}</strong>
+            <small>${(TIPOS_NEGOCIO[c.tipo] || {}).nome ? TIPOS_NEGOCIO[c.tipo].nome + " · " : ""}${c.usuarios} usuário(s) · ${c.pacientes} ${c.tipo === 'loja' ? 'cliente(s)' : 'paciente(s)'} · ${c.agendamentos_30d} atend. em 30 dias
               · último acesso ${c.ultimo_acesso ? new Date(c.ultimo_acesso).toLocaleDateString("pt-BR") : "nunca"}
               ${c.ativo ? "" : ' · <span class="etiqueta">pausada</span>'}</small></div>
           <span class="seta">›</span>
@@ -101,7 +103,7 @@
       document.getElementById("detalhe").innerHTML = `
         <h2>${escapar(c.nome)}</h2>
         <p class="dica">Apelido: ${escapar(c.apelido)} · cliente desde ${new Date(c.criado_em).toLocaleDateString("pt-BR")}</p>
-        ${c.id !== usuario.clinica_id ? `<button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta empresa</button>` : ""}
+        <button type="button" class="largo" onclick="entrar('${c.id}')">Entrar nesta empresa</button>
         <h3 class="subtitulo-form">Módulos contratados</h3>
         <div id="modulos">${Object.entries(MODULOS).map(([k, v]) =>
           `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
@@ -150,6 +152,7 @@
       const { data, error } = await banco.rpc("entrar_clinica", { p_clinica: id });
       if (error || !data) { console.error(error); mostrarAviso("Não foi possível entrar.", "erro"); return; }
       localStorage.removeItem("ultima_marca");
+      sessionStorage.setItem("adm_dentro", "1");
       location.href = "index.html";
     }
 
