@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Painel do administrador de um sistema para clínicas: lista de clínicas clientes com uso, criar clínica nova, copiar modelos, ligar e desligar módulos, pausar clínica e entrar para dar suporte.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=62">
+  <link rel="stylesheet" href="estilo.css?v=63">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=62"></script>
-  <script src="comum.js?v=62"></script>
+  <script src="config.js?v=63"></script>
+  <script src="comum.js?v=63"></script>
 </head>
 <body>
   <header class="topo">
@@ -117,6 +117,13 @@
         <h3 class="subtitulo-form">Módulos contratados</h3>
         <div id="modulos">${listaMods.map(([k, v]) =>
           `<label class="interruptor"><input type="checkbox" data-mod="${k}" ${mods[k] !== false ? "checked" : ""}> ${v}</label>`).join("")}</div>
+        <h3 class="subtitulo-form">Replicar esta empresa</h3>
+        <p class="dica">Cria uma empresa nova com o mesmo tipo, cores, serviços, produtos, pacotes, fichas e termos. Não copia clientes, agenda, equipe, logo, contatos nem chave Pix. O estoque começa zerado.</p>
+        <label for="r-nome">Nome da nova empresa</label>
+        <input id="r-nome" maxlength="80" placeholder="Ex.: Barbearia do Zé" oninput="document.getElementById('r-apelido').value = apelidoDe(this.value)">
+        <label for="r-apelido">Apelido (parte do link)</label>
+        <input id="r-apelido" maxlength="40" placeholder="barbearia-do-ze" autocapitalize="off">
+        <button type="button" class="secundario" onclick="replicarEmpresa('${c.id}', this)">Replicar</button>
         ${c.apelido === "patricia-castro" ? "" : `
         <h3 class="subtitulo-form">Excluir empresa</h3>
         <p class="dica">Apaga a empresa e tudo dela (clientes, agenda, financeiro, produtos). Não dá para desfazer. Para confirmar, digite o apelido: <strong>${escapar(c.apelido)}</strong></p>
@@ -145,6 +152,20 @@
     function pausar(id, ativar, botao) {
       if (!ativar && !botao.dataset.ok) { botao.dataset.ok = 1; botao.textContent = "Toque de novo: ninguém da clínica entra"; return; }
       atualizarClinica(id, { ativo: ativar }, ativar ? "Clínica reativada." : "Clínica pausada.");
+    }
+    function apelidoDe(texto) {
+      return String(texto).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 38);
+    }
+    async function replicarEmpresa(id, botao) {
+      if (MODO_DEMO) { mostrarAviso("No modo demonstração nada muda aqui."); return; }
+      const nome = document.getElementById("r-nome").value.trim(), apelido = document.getElementById("r-apelido").value.trim();
+      if (!nome || !apelido) { mostrarAviso("Preencha o nome e o apelido.", "erro"); return; }
+      botao.disabled = true;
+      const { data, error } = await banco.rpc("replicar_empresa", { p_origem: id, p_nome: nome, p_apelido: apelido });
+      botao.disabled = false;
+      if (error) { console.error(error); mostrarAviso("Rode o arquivo replicar_empresa.sql no Supabase.", "erro"); return; }
+      if (data !== "ok") { mostrarAviso(data, "erro"); return; }
+      fecharJanelas(); mostrarAviso("Empresa criada: " + nome + ". Toque nela para entrar."); await recarregar();
     }
     async function excluirEmpresa(id, botao) {
       if (MODO_DEMO) { mostrarAviso("No modo demonstração nada muda aqui."); return; }
