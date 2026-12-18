@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=72">
+  <link rel="stylesheet" href="estilo.css?v=73">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=72"></script>
-  <script src="comum.js?v=72"></script>
+  <script src="config.js?v=73"></script>
+  <script src="comum.js?v=73"></script>
 </head>
 <body>
   <header class="topo">
@@ -80,6 +80,7 @@
 
       <label for="f-preco">Preço (R$)</label>
       <input id="f-preco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="a definir">
+      <label class="interruptor"><input type="checkbox" id="f-gratis"> Atendimento gratuito (sem cobrança)</label>
 
       <label for="f-obs">Observações</label>
       <textarea id="f-obs" rows="2" maxlength="300"></textarea>
@@ -263,7 +264,7 @@
               <strong>${escapar(p.nome)}</strong>
               <small>${escapar(s.nome)}${a.profissional_id && profissional(a.profissional_id) ? " · " + escapar(profissional(a.profissional_id).nome.split(" ")[0]) : ""}${a.modalidade === "domicilio" && p.bairro ? " · " + escapar(p.bairro) : ""}</small>
             </div>
-            ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : ""}
+            ${a.pacote_paciente_id ? '<span class="chip-pago chip-pacote" title="Sessão de pacote">Pacote</span>' : (a.preco != null && Number(a.preco) === 0 ? '<span class="chip-pago chip-pacote" title="Sem cobrança">Gratuito</span>' : "")}
             ${pagamentosAg.some((pg) => pg.agendamento_id === a.id && pg.status === "pago") ? '<span class="chip-pago" title="Pago">R$ ✓</span>' : ""}
             <span class="chip-status">${STATUS[a.status].nome}</span>
           </div>`;
@@ -287,7 +288,7 @@
         ["Endereço", a.modalidade === "domicilio" ? endereco : ""],
         ["Referência", a.modalidade === "domicilio" ? p.referencia : ""],
         ["Pacote", (() => { const pp = pacotesPac.find((x) => x.id === a.pacote_paciente_id); return pp ? `${pp.nome} (${pp.usadas}/${pp.sessoes_total} usadas)` : ""; })()],
-        ["Preço", a.pacote_paciente_id ? "incluído no pacote" : (a.preco != null ? dinheiro(a.preco) : "a definir")],
+        ["Preço", a.pacote_paciente_id ? "incluído no pacote" : (a.preco != null ? textoPreco(a.preco) : "a definir")],
         ["Observações", a.observacoes]
       ].filter(([, v]) => v);
 
@@ -388,6 +389,7 @@ ${(() => {
         dur.insertAdjacentHTML("beforeend", `<option value="${editando.duracao_min}">${duracaoTexto(editando.duracao_min)}</option>`);
       dur.value = editando.duracao_min || 60;
       document.getElementById("f-preco").value = editando.preco ?? "";
+      document.getElementById("f-gratis").checked = editando.preco != null && Number(editando.preco) === 0 && !editando.pacote_paciente_id;
       document.getElementById("f-obs").value = editando.observacoes || "";
       atualizarPacotes(editando.pacote_paciente_id || "auto");
       document.getElementById("janela-form").classList.remove("oculto");
@@ -417,10 +419,16 @@ ${(() => {
     function aplicarPacoteNoPreco() {
       const usa = !!document.getElementById("f-pacote").value;
       const preco = document.getElementById("f-preco");
-      preco.disabled = usa;
-      if (usa) preco.value = "";
+      const gratis = document.getElementById("f-gratis");
+      gratis.disabled = usa; if (usa) gratis.checked = false;
+      preco.disabled = usa || gratis.checked;
+      if (usa) preco.value = ""; else if (gratis.checked) preco.value = 0;
       preco.placeholder = usa ? "incluído no pacote" : "a definir";
     }
+    document.getElementById("f-gratis").addEventListener("change", (e) => {
+      const preco = document.getElementById("f-preco");
+      if (e.target.checked) { preco.value = 0; preco.disabled = true; } else { preco.disabled = false; atualizarPreco(); }
+    });
     document.getElementById("f-paciente").addEventListener("change", () => atualizarPacotes("auto"));
     document.getElementById("f-pacote").addEventListener("change", aplicarPacoteNoPreco);
 
@@ -457,7 +465,7 @@ ${(() => {
     });
     document.getElementById("f-modalidade").addEventListener("change", atualizarPreco);
     function atualizarPreco() {
-      if (document.getElementById("f-pacote").value) return;
+      if (document.getElementById("f-pacote").value || document.getElementById("f-gratis").checked) return;
       const s = servicos.find((x) => x.id === document.getElementById("f-servico").value);
       const p = s?.["preco_" + document.getElementById("f-modalidade").value];
       document.getElementById("f-preco").value = p ?? "";

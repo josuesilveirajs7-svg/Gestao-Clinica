@@ -1343,6 +1343,8 @@ async function gravar(tabela, registro) {
 }
 
 // Formata número como dinheiro: 150 -> "R$ 150,00"
+// Preço zero aparece como "Gratuito"
+const textoPreco = (v) => Number(v) === 0 ? "Gratuito" : dinheiro(v);
 function dinheiro(valor) {
   return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

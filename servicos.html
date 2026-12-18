@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=72">
+  <link rel="stylesheet" href="estilo.css?v=73">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=72"></script>
-  <script src="comum.js?v=72"></script>
+  <script src="config.js?v=73"></script>
+  <script src="comum.js?v=73"></script>
 </head>
 <body>
   <header class="topo">
@@ -54,6 +54,7 @@
 
       <label>Onde é feito e preço</label>
       <div id="f-precos"></div>
+      <label class="interruptor"><input type="checkbox" id="f-gratis"> Atendimento gratuito (sem cobrança)</label>
       <small class="dica">Deixe o preço vazio se ainda não definiu.</small>
 
       <div id="bloco-comissao" class="oculto">
@@ -101,6 +102,10 @@
 
   <script>
     let clinica, usuario, categorias = [], servicos = [], foto = null;
+    function aplicarGratis() {
+      const g = document.getElementById("f-gratis").checked;
+      document.querySelectorAll("[data-preco]").forEach((i) => { i.disabled = g; if (g) i.value = 0; else if (Number(i.value) === 0) { const v = editando?.["preco_" + i.dataset.preco]; i.value = v && Number(v) !== 0 ? v : ""; } });
+    }
     function desenharFoto() {
       document.getElementById("fotos-form").innerHTML = foto
         ? `<div class="foto-form"><img src="${escapar(foto)}" alt=""><button type="button" onclick="foto = null; desenharFoto()" aria-label="Remover">×</button></div>`
@@ -192,7 +197,7 @@
             </div>
             <div class="precos">${(s.modalidades || []).map((m) => {
               const p = s["preco_" + m];
-              return `<span><em>${MODALIDADES[m]}</em> ${p != null && p !== "" ? dinheiro(p) : '<i class="a-definir">a definir</i>'}</span>`;
+              return `<span><em>${MODALIDADES[m]}</em> ${p != null && p !== "" ? textoPreco(p) : '<i class="a-definir">a definir</i>'}</span>`;
             }).join("")}</div>
           </div>`).join("")}`).join("")
         : `<p class="vazio">Nenhum serviço encontrado.</p>`;
@@ -229,6 +234,11 @@
                    value="${editando["preco_" + m] ?? ""}" aria-label="Preço ${MODALIDADES[m]}"></div>
         </div>`).join("");
 
+      const gratisBox = document.getElementById("f-gratis");
+      const modsMarcados = editando.modalidades || [];
+      gratisBox.checked = !!id && modsMarcados.length > 0 && modsMarcados.every((m) => editando["preco_" + m] != null && Number(editando["preco_" + m]) === 0);
+      aplicarGratis();
+      gratisBox.onchange = aplicarGratis;
       const comissaoAtiva = ["salao", "estetica"].includes(clinica.tipo);
       document.getElementById("bloco-comissao").classList.toggle("oculto", !comissaoAtiva);
       document.getElementById("f-comissao").value = editando.comissao_pct ?? "";
