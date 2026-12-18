@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=49">
+  <link rel="stylesheet" href="estilo.css?v=50">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=49"></script>
-  <script src="comum.js?v=49"></script>
+  <script src="config.js?v=50"></script>
+  <script src="comum.js?v=50"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -77,8 +77,20 @@
           <input id="d-telefone" required inputmode="tel" placeholder="(85) 90000-0000" maxlength="15" autocomplete="tel">
           </div>
           <div id="bloco-endereco" class="oculto">
-            <label for="d-endereco">Endereço do atendimento *</label>
-            <textarea id="d-endereco" rows="2" maxlength="300" placeholder="Rua, número, bairro e ponto de referência"></textarea>
+            <h3 class="subtitulo-form">Endereço do atendimento</h3>
+            <div class="duas-colunas">
+              <div><label for="d-cep">CEP *</label><input id="d-cep" inputmode="numeric" maxlength="9" placeholder="60000-000" autocomplete="postal-code"></div>
+              <div><label for="d-numero">Número *</label><input id="d-numero" maxlength="20" autocomplete="address-line2"></div>
+            </div>
+            <small class="dica" id="cep-status">Digite o CEP e a rua e o bairro aparecem sozinhos.</small>
+            <label for="d-rua">Rua *</label><input id="d-rua" maxlength="120" autocomplete="address-line1">
+            <div class="duas-colunas">
+              <div><label for="d-bairro">Bairro *</label><input id="d-bairro" maxlength="80"></div>
+              <div><label for="d-complemento">Complemento</label><input id="d-complemento" maxlength="80" placeholder="Apto, bloco, casa"></div>
+            </div>
+            <label for="d-referencia">Ponto de referência</label><input id="d-referencia" maxlength="150" placeholder="Ex.: em frente à praça">
+            <input type="hidden" id="d-cidade">
+            <textarea id="d-endereco" class="oculto"></textarea>
           </div>
           <label for="d-obs">Recado (opcional)</label>
           <textarea id="d-obs" rows="2" maxlength="300" placeholder="Ex.: dor no ombro há 2 semanas"></textarea>
@@ -193,7 +205,9 @@
       return { data: { ok: true }, error: null };
     }
     async function solicitarDemo(p) {
-      const pac = await gravar("pacientes", { nome: p.p_nome, telefone: p.p_telefone, origem: "Agendamento online", ativo: true });
+      const pac = await gravar("pacientes", { nome: p.p_nome, telefone: p.p_telefone, origem: "Agendamento online", ativo: true,
+        cep: p.p_cep || null, rua: p.p_rua || null, numero: p.p_numero || null, bairro: p.p_bairro || null,
+        complemento: p.p_complemento || null, referencia: p.p_referencia || null, cidade: p.p_cidade || null });
       await gravar("agendamentos", { paciente_id: pac.id, servico_id: p.p_servico, data: p.p_data, hora: p.p_hora,
         duracao_min: escolha.servico.duracao_min, modalidade: p.p_modalidade,
         observacoes: [p.p_endereco && "Endereço: " + p.p_endereco, p.p_obs].filter(Boolean).join(" · ") || null, status: "solicitado", origem: "online",
@@ -380,9 +394,33 @@
         ${pacoteEscolhido() ? `<span class="pacote-resumo">${escapar(pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões")}${info.mostrar_preco && pacoteEscolhido().preco != null ? " · " + dinheiro(pacoteEscolhido().preco) : ""}<br><small>Esta é a 1ª sessão. O pacote é confirmado com a profissional.</small></span>` : ""}`;
       const domicilio = escolha.modalidade === "domicilio";
       document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
-      document.getElementById("d-endereco").required = domicilio;
+      ["d-cep", "d-numero", "d-rua", "d-bairro"].forEach((id) => (document.getElementById(id).required = domicilio));
       irPasso(3);
     }
+
+    // ---------- Endereço pelo CEP ----------
+    const v = (id) => document.getElementById(id).value.trim();
+    function montarEndereco() {
+      document.getElementById("d-endereco").value = escolha.modalidade !== "domicilio" ? "" :
+        [[v("d-rua"), v("d-numero")].filter(Boolean).join(", "), v("d-complemento"), v("d-bairro"), v("d-cidade"),
+         v("d-cep") && "CEP " + v("d-cep"), v("d-referencia") && "Ref.: " + v("d-referencia")].filter(Boolean).join(" – ");
+    }
+    document.getElementById("d-cep").addEventListener("input", async (e) => {
+      const n = e.target.value.replace(/\D/g, "").slice(0, 8);
+      e.target.value = n.length > 5 ? n.slice(0, 5) + "-" + n.slice(5) : n;
+      if (n.length !== 8) return;
+      const st = document.getElementById("cep-status");
+      st.textContent = "Buscando endereço...";
+      try {
+        const r = await (await fetch(`https://viacep.com.br/ws/${n}/json/`)).json();
+        if (r.erro) { st.textContent = "CEP não encontrado. Preencha a rua e o bairro."; return; }
+        document.getElementById("d-rua").value = r.logradouro || "";
+        document.getElementById("d-bairro").value = r.bairro || "";
+        document.getElementById("d-cidade").value = r.localidade || "";
+        st.textContent = [r.localidade, r.uf].filter(Boolean).join(" – ") + ". Confira e coloque o número.";
+        document.getElementById(r.logradouro ? "d-numero" : "d-rua").focus();
+      } catch { st.textContent = "Não foi possível buscar o CEP. Preencha a rua e o bairro."; }
+    });
 
     // ---------- 3. Enviar ----------
     document.getElementById("d-telefone").addEventListener("input", (e) => {
@@ -393,6 +431,7 @@
 
     document.getElementById("form-dados").addEventListener("submit", async (e) => {
       e.preventDefault();
+      montarEndereco();
       const botao = document.getElementById("botao-enviar");
       botao.disabled = true;
       botao.textContent = "Enviando...";
@@ -404,6 +443,9 @@
         p_obs: [pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
           document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
       if (pacoteEscolhido()) pedido.p_pacote_sessoes = pacoteEscolhido().sessoes;
+      if (escolha.modalidade === "domicilio") Object.assign(pedido, {
+        p_cep: v("d-cep"), p_rua: v("d-rua"), p_numero: v("d-numero"), p_bairro: v("d-bairro"),
+        p_complemento: v("d-complemento"), p_referencia: v("d-referencia"), p_cidade: v("d-cidade") || info.cidade || null });
       let resposta;
       if (meuPacote) {
         const dadosPacote = { p_pacote: pacoteId, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,

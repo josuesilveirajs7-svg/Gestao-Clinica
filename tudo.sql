@@ -2049,9 +2049,12 @@ grant execute on function agendar_sessao_pacote(uuid, uuid, date, text, text, te
 alter table agendamentos add column if not exists pacote_sessoes int;
 
 drop function if exists solicitar_agendamento(text, uuid, date, text, text, text, text, text, text);
+drop function if exists solicitar_agendamento(text, uuid, date, text, text, text, text, text, text, int);
 create or replace function solicitar_agendamento(
   p_apelido text, p_servico uuid, p_data date, p_hora text,
-  p_nome text, p_telefone text, p_modalidade text, p_endereco text, p_obs text, p_pacote_sessoes int default null) returns jsonb
+  p_nome text, p_telefone text, p_modalidade text, p_endereco text, p_obs text, p_pacote_sessoes int default null,
+  p_cep text default null, p_rua text default null, p_numero text default null, p_bairro text default null,
+  p_complemento text default null, p_referencia text default null, p_cidade text default null) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 declare
   c clinicas; s servicos; tel text; pac uuid; pendentes int; mod text; obs text;
@@ -2089,6 +2092,19 @@ begin
     returning id into pac;
   end if;
 
+  -- Endereço informado pelo CEP: completa o cadastro do paciente (só o que estiver vazio)
+  if coalesce(p_rua, '') <> '' then
+    update pacientes set
+      cep = coalesce(nullif(cep, ''), left(regexp_replace(p_cep, '[^0-9-]', '', 'g'), 9)),
+      rua = coalesce(nullif(rua, ''), left(regexp_replace(p_rua, '[<>]', '', 'g'), 120)),
+      numero = coalesce(nullif(numero, ''), left(regexp_replace(p_numero, '[<>]', '', 'g'), 20)),
+      bairro = coalesce(nullif(bairro, ''), left(regexp_replace(p_bairro, '[<>]', '', 'g'), 80)),
+      complemento = coalesce(nullif(complemento, ''), left(regexp_replace(p_complemento, '[<>]', '', 'g'), 80)),
+      referencia = coalesce(nullif(referencia, ''), left(regexp_replace(p_referencia, '[<>]', '', 'g'), 150)),
+      cidade = coalesce(nullif(cidade, ''), left(regexp_replace(p_cidade, '[<>]', '', 'g'), 60))
+    where id = pac;
+  end if;
+
   -- No máximo 3 pedidos pendentes por pessoa
   select count(*) into pendentes from agendamentos
    where clinica_id = c.id and paciente_id = pac and status = 'solicitado' and data >= current_date;
@@ -2110,4 +2126,4 @@ begin
 
   return jsonb_build_object('ok', true);
 end $$;
-grant execute on function solicitar_agendamento(text, uuid, date, text, text, text, text, text, text, int) to anon, authenticated;
+grant execute on function solicitar_agendamento(text, uuid, date, text, text, text, text, text, text, int, text, text, text, text, text, text, text) to anon, authenticated;
