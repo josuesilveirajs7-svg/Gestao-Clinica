@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=51">
+  <link rel="stylesheet" href="estilo.css?v=52">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=51"></script>
-  <script src="comum.js?v=51"></script>
+  <script src="config.js?v=52"></script>
+  <script src="comum.js?v=52"></script>
 </head>
 <body>
   <header class="topo">
@@ -264,6 +264,7 @@
             href="https://wa.me/55${tel}?text=${encodeURIComponent(aviso)}">Avisar no WhatsApp</a>` : ""}
         <div class="botoes-janela">
           ${vende && v.situacao !== "cancelado" ? `<button type="button" class="secundario" onclick="cancelarPacote('${v.id}', this)">Cancelar pacote</button>` : ""}
+          ${vende && !v.usadas ? `<button type="button" class="secundario perigo-botao" onclick="excluirPacote('${v.id}')">Excluir pacote</button>` : ""}
           <span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           ${vende ? `<button type="button" onclick="abrirVenda('${v.paciente_id}', '${v.pacote_id || ""}')">Renovar</button>` : ""}
@@ -273,6 +274,25 @@
 
     // Link que o paciente usa para acompanhar e agendar as sessões do pacote
     function linkPacote(id) { return (MODO_DEMO ? location.href.replace(/[^/]*$/, "") : ENDERECO_PUBLICO) + "pacote.html?id=" + id; }
+
+    // Exclui o pacote e a cobrança dele no financeiro (só se ainda não teve sessão atendida)
+    async function excluirPacote(id) {
+      const v = vendidos.find((x) => x.id === id);
+      let pg = null;
+      if (v?.pagamento_id) { try { [pg] = await listarPor("pagamentos", "id", v.pagamento_id); } catch (e) { console.error(e); } }
+      const aviso = pg
+        ? (pg.status === "pago"
+          ? `A cobrança de ${dinheiro(pg.valor)} já está PAGA e também será removida do financeiro (os recibos dela deixam de existir). Se houve devolução, é só isso mesmo.`
+          : `A cobrança de ${dinheiro(pg.valor)} (a receber) também será removida do financeiro.`)
+        : "Este pacote não tem cobrança no financeiro.";
+      if (!confirm(`Excluir o pacote "${v?.nome || ""}"?\n\n${aviso}\n\nNão dá para desfazer.`)) return;
+      try {
+        const r = await excluirPacotePaciente(id);
+        fecharJanelas();
+        mostrarAviso(r?.cobranca_removida ? "Pacote e cobrança excluídos." : "Pacote excluído.");
+        await recarregar();
+      } catch (erro) { console.error(erro); mostrarAviso(erro.message || "Erro ao excluir.", "erro"); }
+    }
 
     async function cancelarPacote(id, botao) {
       if (!botao.dataset.confirmar) { botao.dataset.confirmar = "1"; botao.textContent = "Toque de novo para cancelar"; return; }

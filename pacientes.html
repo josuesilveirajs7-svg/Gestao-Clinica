@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de pacientes de um sistema para clínicas: busca por nome ou telefone, lista em ordem alfabética, resumo com atalhos para WhatsApp e mapa, e cadastro com endereço preenchido pelo CEP.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=51">
+  <link rel="stylesheet" href="estilo.css?v=52">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=51"></script>
-  <script src="comum.js?v=51"></script>
+  <script src="config.js?v=52"></script>
+  <script src="comum.js?v=52"></script>
 </head>
 <body>
   <header class="topo">
@@ -244,12 +244,39 @@
         <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
         <div id="pacotes-resumo"></div>
         ${usuario.perfil === "dono" ? `<button type="button" class="link" onclick="exportar('${p.id}')">Exportar dados do paciente (LGPD)</button>` : ""}
+        ${usuario.perfil === "dono" ? `<button type="button" class="link perigo" onclick="abrirExclusao('${p.id}')">Excluir cadastro deste paciente</button>` : ""}
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirFormulario('${p.id}')">Editar</button>
         </div>`;
       document.getElementById("janela-resumo").classList.remove("oculto");
       if (clinica.tipo === "loja") mostrarPedidosCliente(p.id); else mostrarPacotes(p.id);
+    }
+
+    // Excluir paciente: mostra o que será apagado e pede para digitar EXCLUIR
+    async function abrirExclusao(id) {
+      const p = pacientes.find((x) => x.id === id);
+      const contar = async (t) => { try { return (await listarPor(t, "paciente_id", id)).length; } catch { return 0; } };
+      const [ag, reg, ter, pac, pgs, fts] = await Promise.all(["agendamentos", "registros", "termos_assinados", "pacotes_paciente", "pagamentos", "fotos"].map(contar));
+      const itens = [[ag, "agendamento(s)"], [pac, "pacote(s)"], [pgs, "cobrança(s) do financeiro"], [reg, "registro(s) da ficha clínica"], [ter, "termo(s) e contrato(s) assinado(s)"], [fts, "foto(s)"]].filter(([n]) => n);
+      document.getElementById("resumo").innerHTML = `
+        <h2>Excluir ${escapar(p.nome)}?</h2>
+        <div class="alertas">${itens.length ? "Vai apagar também: " + itens.map(([n, t]) => `<strong>${n}</strong> ${t}`).join(", ") + "." : "Este cadastro não tem mais nada ligado a ele."}
+          Não dá para desfazer.</div>
+        ${reg || ter ? `<p class="dica">Atenção: o prontuário (ficha e termos) costuma ser guardado por <strong>no mínimo 5 anos</strong>. Antes de excluir, baixe uma cópia em “Exportar dados do paciente”. Se só quer tirar da lista, use <strong>Editar → Desativar</strong>.</p>` : ""}
+        <label for="conf-exclusao">Para confirmar, digite EXCLUIR</label>
+        <input id="conf-exclusao" autocomplete="off" placeholder="EXCLUIR">
+        <div class="botoes-janela"><span style="flex:1"></span>
+          <button type="button" class="secundario" onclick="abrirResumo('${id}')">Voltar</button>
+          <button type="button" id="botao-excluir-pac" class="perigo-botao" disabled onclick="excluirPacienteAgora('${id}', this)">Excluir de vez</button>
+        </div>`;
+      document.getElementById("conf-exclusao").addEventListener("input", (e) =>
+        (document.getElementById("botao-excluir-pac").disabled = e.target.value.trim().toUpperCase() !== "EXCLUIR"));
+    }
+    async function excluirPacienteAgora(id, botao) {
+      botao.disabled = true;
+      try { await excluirPaciente(id); fecharJanelas(); mostrarAviso("Paciente excluído."); await recarregar(); }
+      catch (erro) { console.error(erro); mostrarAviso(erro.message || "Erro ao excluir.", "erro"); botao.disabled = false; }
     }
 
     // Loja: últimos pedidos do cliente

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Próximos agendamentos</title>
+  <meta name="claude:search" content="Lista dos próximos agendamentos em ordem de data, sem precisar navegar dia a dia, com filtros de pendentes e cancelados e opção de excluir cancelados.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=52">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=52"></script>
+  <script src="comum.js?v=52"></script>
+</head>
+<body>
+  <header class="topo">
+    <a href="agenda.html" style="color:inherit;text-decoration:none;font-size:1.4rem">←</a>
+    <div class="logo" data-marca="logo"></div>
+    <div class="nome">Próximos agendamentos</div>
+  </header>
+
+  <main class="conteudo">
+    <input id="busca" type="search" placeholder="Buscar por nome..." aria-label="Buscar paciente">
+    <div class="filtros" id="filtros"></div>
+    <p class="resumo-dia" id="resumo"></p>
+    <div id="lista"></div>
+  </main>
+
+  <div class="barra-salvar">
+    <a class="botao secundario-link" href="agenda.html">Abrir agenda</a>
+    <a class="botao" href="agenda.html?novo=1" id="novo">+ Agendar</a>
+  </div>
+
+  <script>
+    const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const NOMES = { solicitado: "Pedido novo", agendado: "Agendado", confirmado: "Confirmado", atendido: "Atendido", faltou: "Faltou", cancelado: "Cancelado" };
+    const FILTROS = { proximos: "Próximos", pendentes: "Pedidos novos", cancelados: "Cancelados" };
+    let usuario, clinica, pacientes = [], servicos = [], agendamentos = [];
+    let filtro = "proximos";
+
+    async function iniciar() {
+      usuario = await exigirLogin();
+      if (!usuario) return;
+      clinica = await carregarClinica();
+      aplicarMarca(clinica);
+      await carregar();
+    }
+
+    async function carregar() {
+      const hoje = dataISO();
+      try {
+        [pacientes, servicos, agendamentos] = await Promise.all([listar("pacientes"), listar("servicos"),
+          listar("agendamentos", { campo: "data", de: somarDias(hoje, -120), ate: somarDias(hoje, 400) })]);
+      } catch (erro) { console.error(erro); mostrarAviso("Erro ao carregar.", "erro"); return; }
+      desenhar();
+    }
+
+    const nomePaciente = (id) => pacientes.find((p) => p.id === id)?.nome || "Paciente removido";
+    const nomeServico = (id) => servicos.find((s) => s.id === id)?.nome || "Atendimento";
+    function rotuloDia(iso) {
+      const hoje = dataISO();
+      const d = paraData(iso);
+      const texto = `${DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
+      if (iso === hoje) return "Hoje · " + texto;
+      if (iso === somarDias(hoje, 1)) return "Amanhã · " + texto;
+      return texto;
+    }
+
+    function listaFiltrada() {
+      const hoje = dataISO();
+      const busca = document.getElementById("busca").value.trim().toLowerCase();
+      let lista = agendamentos.filter((a) => !busca || nomePaciente(a.paciente_id).toLowerCase().includes(busca));
+      if (filtro === "proximos") lista = lista.filter((a) => a.data >= hoje && !["cancelado", "faltou"].includes(a.status));
+      else if (filtro === "pendentes") lista = lista.filter((a) => a.status === "solicitado");
+      else lista = lista.filter((a) => a.status === "cancelado");
+      return lista.sort((a, b) => filtro === "cancelados" ? (b.data + b.hora).localeCompare(a.data + a.hora) : (a.data + a.hora).localeCompare(b.data + b.hora));
+    }
+
+    function desenhar() {
+      const pendentes = agendamentos.filter((a) => a.status === "solicitado").length;
+      const cancelados = agendamentos.filter((a) => a.status === "cancelado").length;
+      document.getElementById("filtros").innerHTML = Object.entries(FILTROS).map(([k, v]) =>
+        `<button type="button" class="filtro ${filtro === k ? "ativo" : ""}" onclick="trocar('${k}')">${v}${k === "pendentes" && pendentes ? ` (${pendentes})` : ""}${k === "cancelados" && cancelados ? ` (${cancelados})` : ""}</button>`).join("");
+
+      const lista = listaFiltrada();
+      document.getElementById("resumo").innerHTML = filtro === "cancelados" && cancelados
+        ? `${cancelados} cancelado(s) <button type="button" class="link" onclick="excluirTodos()">Excluir todos os cancelados</button>`
+        : `${lista.length} agendamento(s)`;
+
+      if (!lista.length) {
+        document.getElementById("lista").innerHTML = `<div class="cartao vazio"><p>${filtro === "proximos" ? "Nenhum agendamento pela frente." : filtro === "pendentes" ? "Nenhum pedido novo." : "Nenhum agendamento cancelado."}</p></div>`;
+        return;
+      }
+      const dias = {};
+      lista.forEach((a) => (dias[a.data] = dias[a.data] || []).push(a));
+      document.getElementById("lista").innerHTML = Object.entries(dias).map(([dia, itens]) => `
+        <h3 class="prox-dia">${rotuloDia(dia)}</h3>
+        ${itens.map((a) => `
+          <div class="prox-item status-${a.status}">
+            <a class="prox-corpo" href="agenda.html?data=${a.data}&abrir=${a.id}">
+              <span class="prox-hora">${a.hora.slice(0, 5)}</span>
+              <span class="prox-info"><strong>${escapar(nomePaciente(a.paciente_id))}</strong>
+                <small>${escapar(nomeServico(a.servico_id))}${a.modalidade === "domicilio" ? " · domicílio" : ""}</small></span>
+              <span class="chip-status status-${a.status}">${NOMES[a.status] || a.status}</span>
+            </a>
+            ${a.status === "cancelado" ? `<button type="button" class="link perigo" onclick="excluir('${a.id}', this)">Excluir</button>` : ""}
+          </div>`).join("")}`).join("");
+    }
+
+    function trocar(f) { filtro = f; desenhar(); }
+    document.getElementById("busca").addEventListener("input", desenhar);
+
+    // Excluir pede dois toques: o primeiro vira "Confirmar?"
+    async function excluir(id, botao) {
+      if (!botao.dataset.confirmado) {
+        botao.dataset.confirmado = "1"; botao.textContent = "Confirmar exclusão?";
+        setTimeout(() => { if (botao.isConnected) { delete botao.dataset.confirmado; botao.textContent = "Excluir"; } }, 4000);
+        return;
+      }
+      try { await excluirAgendamento(id); mostrarAviso("Agendamento excluído."); await carregar(); }
+      catch (e) { console.error(e); mostrarAviso(e.message || "Erro ao excluir.", "erro"); }
+    }
+    async function excluirTodos() {
+      const n = agendamentos.filter((a) => a.status === "cancelado").length;
+      if (!confirm(`Excluir ${n} agendamento(s) cancelado(s)? Isso não dá para desfazer.`)) return;
+      try { const q = await excluirCancelados(); mostrarAviso(`${q} excluído(s).`); await carregar(); }
+      catch (e) { console.error(e); mostrarAviso(e.message || "Erro ao excluir.", "erro"); }
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>

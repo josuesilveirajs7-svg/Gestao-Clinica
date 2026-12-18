@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=51">
+  <link rel="stylesheet" href="estilo.css?v=52">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=51"></script>
-  <script src="comum.js?v=51"></script>
+  <script src="config.js?v=52"></script>
+  <script src="comum.js?v=52"></script>
 </head>
 <body>
   <header class="topo">
@@ -29,6 +29,7 @@
     </div>
     <div class="nav-opcoes">
       <button type="button" class="filtro" onclick="irPara(dataISO())">Hoje</button>
+      <a class="filtro" href="proximos.html" style="text-decoration:none">Lista de próximos</a>
       <input type="date" id="escolher-data" aria-label="Escolher data">
       <span style="flex:1"></span>
       <div class="alternador">
@@ -145,6 +146,9 @@
       await carregarPacotes();
       document.getElementById("f-duracao").innerHTML = DURACOES.map((m) => `<option value="${m}">${duracaoTexto(m)}</option>`).join("");
       await carregarPeriodo();
+      const abrir = new URLSearchParams(location.search).get("abrir");
+      if (abrir && agendamentos.some((a) => a.id === abrir)) { abrirDetalhe(abrir); history.replaceState(null, "", "?data=" + dataAtual); }
+      else if (new URLSearchParams(location.search).get("novo")) { history.replaceState(null, "", "?data=" + dataAtual); abrirAgendamento(); }
     }
 
     async function carregarPacotes() {
@@ -309,11 +313,23 @@ ${(() => {
             `<a class="botao largo secundario-link" href="financeiro.html?agendamento=${a.id}">Registrar pagamento</a>`;
         })()}
                 <dl class="dados">${linhas.map(([r, v]) => `<dt>${r}</dt><dd>${escapar(v)}</dd>`).join("")}</dl>
+        ${a.status === "cancelado" ? `<div class="excluir-zona"><button type="button" class="largo perigo-botao" onclick="excluirDoDetalhe('${a.id}', this)">Excluir este agendamento</button>
+          <small class="dica">Some da agenda de vez. Para só marcar como cancelado, não precisa fazer nada.</small></div>` : ""}
         <div class="botoes-janela"><span style="flex:1"></span>
           <button type="button" class="secundario" onclick="fecharJanelas()">Fechar</button>
           <button type="button" onclick="abrirAgendamento('${a.id}')">Editar / remarcar</button>
         </div>`;
       document.getElementById("janela-detalhe").classList.remove("oculto");
+    }
+
+    async function excluirDoDetalhe(id, botao) {
+      if (!botao.dataset.confirmado) {
+        botao.dataset.confirmado = "1"; botao.textContent = "Toque de novo para confirmar a exclusão";
+        setTimeout(() => { if (botao.isConnected) { delete botao.dataset.confirmado; botao.textContent = "Excluir este agendamento"; } }, 4000);
+        return;
+      }
+      try { await excluirAgendamento(id); fecharJanelas(); mostrarAviso("Agendamento excluído."); await carregarPeriodo(); }
+      catch (e) { console.error(e); mostrarAviso(e.message || "Erro ao excluir.", "erro"); }
     }
 
     async function mudarStatus(id, status) {

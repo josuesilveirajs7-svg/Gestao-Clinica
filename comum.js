@@ -764,6 +764,68 @@ async function apagar(tabela, id) {
   if (error) throw error;
 }
 
+
+// ---------------------------------------------------------------------
+// EXCLUSÕES (as funções do banco apagam também o que depende do registro)
+// ---------------------------------------------------------------------
+function demoLista(tabela) { return listar(tabela); }
+function demoSalvar(tabela, lista) { localStorage.setItem("demo_" + tabela, JSON.stringify(lista)); }
+
+// Agendamento cancelado
+async function excluirAgendamento(id) {
+  if (MODO_DEMO) {
+    demoSalvar("agendamentos", (await demoLista("agendamentos")).filter((a) => a.id !== id));
+    return;
+  }
+  const { error } = await banco.rpc("excluir_agendamento", { p_id: id });
+  if (error) throw error;
+}
+// Todos os cancelados; devolve quantos
+async function excluirCancelados() {
+  if (MODO_DEMO) {
+    const todos = await demoLista("agendamentos");
+    demoSalvar("agendamentos", todos.filter((a) => a.status !== "cancelado"));
+    return todos.filter((a) => a.status === "cancelado").length;
+  }
+  const { data, error } = await banco.rpc("excluir_agendamentos_cancelados");
+  if (error) throw error;
+  return data || 0;
+}
+// Paciente com tudo o que é dele (fichas, fotos, termos, pacotes, cobranças)
+async function excluirPaciente(id) {
+  if (MODO_DEMO) {
+    for (const t of ["agendamentos", "registros", "fotos", "termos_assinados", "pacotes_paciente", "pagamentos"])
+      demoSalvar(t, (await demoLista(t)).filter((r) => r.paciente_id !== id));
+    demoSalvar("pacientes", (await demoLista("pacientes")).filter((r) => r.id !== id));
+    return;
+  }
+  const { data, error } = await banco.rpc("excluir_paciente", { p_id: id });
+  if (error) throw error;
+  if (data?.length) await banco.storage.from("fotos").remove(data).catch((e) => console.error(e));
+}
+// Pacote vendido + a cobrança dele no financeiro
+async function excluirPacotePaciente(id) {
+  if (MODO_DEMO) {
+    const pacs = await demoLista("pacotes_paciente");
+    const pac = pacs.find((x) => x.id === id);
+    const ags = await demoLista("agendamentos");
+    if (ags.some((a) => a.pacote_paciente_id === id && a.status === "atendido")) throw new Error("Este pacote já tem sessões atendidas. Use Cancelar pacote para manter o histórico.");
+    demoSalvar("agendamentos", ags.map((a) => a.pacote_paciente_id === id ? { ...a, pacote_paciente_id: null } : a));
+    demoSalvar("pacotes_paciente", pacs.filter((x) => x.id !== id));
+    let estavaPaga = false, removida = false;
+    if (pac?.pagamento_id) {
+      const pgs = await demoLista("pagamentos");
+      estavaPaga = pgs.find((g) => g.id === pac.pagamento_id)?.status === "pago";
+      removida = pgs.some((g) => g.id === pac.pagamento_id);
+      demoSalvar("pagamentos", pgs.filter((g) => g.id !== pac.pagamento_id));
+    }
+    return { cobranca_removida: removida, estava_paga: estavaPaga };
+  }
+  const { data, error } = await banco.rpc("excluir_pacote_paciente", { p_id: id });
+  if (error) throw error;
+  return data;
+}
+
 // ---------------------------------------------------------------------
 // DATAS (sempre no horário local, nunca em UTC)
 // ---------------------------------------------------------------------
@@ -1004,6 +1066,7 @@ const MENU = [
   { href: "pedidos.html", nome: "Pedidos", icone: "sacola", tipos: ["loja"], dica: "Pedidos da loja online" },
   { href: "produtos.html", nome: "Produtos", icone: "etiqueta", tipos: ["loja"], dica: "Catálogo, preços e estoque" },
   { href: "agenda.html", nome: "Agenda", icone: "agenda", modulo: "agenda", semLoja: true, dica: "Atendimentos do dia e da semana" },
+  { href: "proximos.html", nome: "Próximos", icone: "lembretes", modulo: "agenda", semLoja: true, dica: "Lista dos próximos agendamentos" },
   { href: "pacientes.html", nome: "Pacientes", icone: "pacientes", modulo: "pacientes", dica: "Cadastro, ficha e termos" },
   { href: "servicos.html", nome: "Serviços", icone: "servicos", modulo: "servicos", semLoja: true, dica: "Preços, duração e categorias" },
   { href: "pacotes.html", nome: "Pacotes", icone: "pacotes", modulo: "pacotes", semLoja: true, dica: "Sessões usadas e restantes" },
