@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#042C60">
+  <title>Meu pacote</title>
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=48">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=48"></script>
+  <script src="comum.js?v=48"></script>
+</head>
+<body class="pagina-publica">
+  <header class="capa-publica capa-pacote">
+    <div class="logo grande" data-marca="logo"></div>
+    <h1 data-marca="nome"></h1>
+  </header>
+  <main class="conteudo conteudo-publico">
+    <div class="cartao pacote-publico" id="pacote"><p class="dica">Carregando seu pacote...</p></div>
+    <div data-rodape></div>
+  </main>
+  <script>
+    const id = new URLSearchParams(location.search).get("id");
+    const NOMES = { atendido: "Feita", faltou: "Falta", agendado: "Agendada", confirmado: "Confirmada", solicitado: "Aguardando confirmação" };
+
+    async function obter() {
+      if (MODO_DEMO) {
+        const v = (await carregarPacotesComUso(null, false)).find((x) => x.id === id);
+        if (!v) return null;
+        const c = await carregarClinica();
+        const ags = (await listarPor("agendamentos", "pacote_paciente_id", id)).filter((a) => a.status !== "cancelado")
+          .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+        const pac = (await listar("pacientes")).find((x) => x.id === v.paciente_id);
+        return { ...v, agendadas: ags.filter((a) => ["agendado", "confirmado", "solicitado"].includes(a.status)).length,
+          paciente: (pac?.nome || "").split(" ")[0], sessoes: ags.map((a) => ({ data: a.data, hora: String(a.hora).slice(0, 5), status: a.status })), clinica: c };
+      }
+      const { data, error } = await banco.rpc("pacote_publico", { p_id: id });
+      if (error) console.error(error);
+      return data;
+    }
+
+    async function iniciar() {
+      const p = id ? await obter() : null;
+      const caixa = document.getElementById("pacote");
+      if (!p) { aplicarMarca(MARCA_JP); caixa.innerHTML = `<h2>Pacote não encontrado</h2><p>Confira o link que você recebeu ou fale com quem te atende.</p>`; return; }
+      aplicarMarca(p.clinica);
+      document.title = "Meu pacote – " + p.clinica.nome;
+      const livres = Math.max(0, p.sessoes_total - p.usadas - p.agendadas);
+      const pct = Math.round((p.usadas / p.sessoes_total) * 100), pctAg = Math.round((p.agendadas / p.sessoes_total) * 100);
+      const vencido = p.validade && p.validade < dataISO();
+      const tel = String(p.clinica.whatsapp || "").replace(/\D/g, "");
+      const podeAgendar = !p.cancelado && !vencido && livres > 0 && p.clinica.online_ativo !== false;
+      const dataBR = (iso) => iso.split("-").reverse().join("/");
+      caixa.innerHTML = `
+        <p class="ola-pacote">${p.paciente ? "Olá, " + escapar(p.paciente) + "!" : "Seu pacote"}</p>
+        <h2>${escapar(p.nome)}</h2>
+        ${p.cancelado ? `<p class="aviso-loja">Este pacote foi cancelado.</p>` : vencido ? `<p class="aviso-loja">Este pacote venceu em ${dataBR(p.validade)}.</p>` : ""}
+        <div class="anel-pacote" style="--pct:${pct};--pct2:${Math.min(100, pct + pctAg)}">
+          <div><strong>${p.usadas}</strong><small>de ${p.sessoes_total} feitas</small></div>
+        </div>
+        <div class="indicadores">
+          <div><strong>${p.usadas}</strong><small>feitas</small></div>
+          <div><strong>${p.agendadas}</strong><small>agendadas</small></div>
+          <div><strong>${p.restantes}</strong><small>faltam</small></div>
+        </div>
+        <p class="dica centro">${p.restantes === 0 ? "Você concluiu todas as sessões. Que tal renovar?" :
+          livres > 0 ? `Você ainda pode agendar <strong>${livres} sessão(ões)</strong>.` : "Todas as sessões que faltam já estão agendadas."}
+          ${p.validade && !vencido ? `<br>Válido até ${dataBR(p.validade)}.` : ""}</p>
+        ${podeAgendar ? `<a class="botao largo" href="agendar.html?c=${encodeURIComponent(p.clinica.apelido)}&pacote=${encodeURIComponent(id)}">Agendar próxima sessão</a>` : ""}
+        ${tel ? `<a class="botao largo botao-whats" href="https://wa.me/55${tel}?text=${encodeURIComponent(p.restantes === 0 ? `Olá! Terminei meu ${p.nome} e quero renovar.` : `Olá! Tenho uma dúvida sobre meu ${p.nome}.`)}" target="_blank" rel="noopener">${icone("whatsapp")} ${p.restantes === 0 ? "Quero renovar" : "Falar no WhatsApp"}</a>` : ""}
+        <h3 class="subtitulo-form">Minhas sessões</h3>
+        ${p.sessoes.length ? `<ol class="lista-sessoes">${p.sessoes.map((a, i) => `<li class="s-${a.status}">
+            <span class="num">${i + 1}</span><span>${dataBR(a.data)} às ${a.hora}</span><em>${NOMES[a.status] || a.status}</em></li>`).join("")}</ol>`
+          : `<p class="dica">Nenhuma sessão marcada ainda.</p>`}
+        <p class="dica centro">Guarde este link para acompanhar seu pacote.</p>`;
+    }
+    iniciar();
+  </script>
+</body>
+</html>

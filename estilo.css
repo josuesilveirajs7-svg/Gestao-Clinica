@@ -763,3 +763,35 @@ button.resumo-item { border: 0; text-align: left; cursor: pointer; font: inherit
 .opcao-pacote em { position: absolute; top: -9px; font-style: normal; font-size: .62rem; font-weight: 700; background: var(--cor-destaque); color: #fff; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .pacote-resumo { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #dfe3e8; color: var(--cor-primaria); font-weight: 600; }
 .pacote-resumo small { color: #6b7785; font-weight: 400; }
+
+/* Pacote: acompanhamento pelo paciente e agendamento pelo pacote */
+.capa-pacote { padding-bottom: 60px; }
+.pacote-publico { text-align: left; }
+.ola-pacote { color: #6b7785; margin: 0; }
+.pacote-publico h2 { margin: 2px 0 10px; }
+.anel-pacote { width: 170px; height: 170px; margin: 10px auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--cor-primaria) calc(var(--pct) * 1%), var(--cor-clara) 0 calc(var(--pct2) * 1%), #e9edf2 0); }
+.anel-pacote > div { width: 128px; height: 128px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.anel-pacote strong { font-size: 2.6rem; color: var(--cor-primaria); font-family: var(--fonte-titulo); line-height: 1; }
+.anel-pacote small { color: #6b7785; }
+.centro { text-align: center; }
+.lista-sessoes { list-style: none; padding: 0; margin: 0 0 12px; }
+.lista-sessoes li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #eef0f3; }
+.lista-sessoes .num { width: 26px; height: 26px; border-radius: 50%; background: #eef1f5; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; }
+.lista-sessoes span:nth-child(2) { flex: 1; }
+.lista-sessoes em { font-style: normal; font-size: .75rem; padding: 3px 9px; border-radius: 999px; background: #eef1f5; color: #4b5663; }
+.lista-sessoes .s-atendido .num { background: var(--cor-primaria); color: #fff; }
+.lista-sessoes .s-atendido em { background: #e3f6ea; color: #1c6b3a; }
+.lista-sessoes .s-agendado em, .lista-sessoes .s-confirmado em { background: var(--cor-clara); color: var(--cor-secundaria); }
+.lista-sessoes .s-faltou em { background: #fde8e8; color: #9b1c1c; }
+.banner-pacote { display: flex; gap: 12px; align-items: center; background: color-mix(in srgb, var(--cor-clara) 55%, #fff); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+.banner-pacote div { display: flex; flex-direction: column; gap: 2px; }
+.banner-pacote span { color: #4b5663; font-size: .9rem; }
+.banner-pacote a { font-size: .85rem; color: var(--cor-primaria); }
+.ic-pacote { width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: var(--cor-primaria); color: #fff; display: flex; align-items: center; justify-content: center; }
+.ja-tenho-pacote { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; padding: 12px 14px; border: 1px dashed #cfd6de; border-radius: 14px; font-size: .9rem; }
+.ja-tenho-pacote span { color: #5d6774; }
+.ja-tenho-pacote a { color: var(--cor-primaria); font-weight: 600; }
+.pacote-publico .indicadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pacote-publico .indicadores > div { text-align: center; }
+.ic-pacote .ic { color: #fff; stroke: #fff; }

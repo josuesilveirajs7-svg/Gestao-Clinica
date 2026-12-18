@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=47">
+  <link rel="stylesheet" href="estilo.css?v=48">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=47"></script>
-  <script src="comum.js?v=47"></script>
+  <script src="config.js?v=48"></script>
+  <script src="comum.js?v=48"></script>
 </head>
 <body>
   <header class="topo">
@@ -214,7 +214,9 @@
       sessoes.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
       const vende = PERFIS_FINANCEIRO.includes(usuario.perfil);
       const tel = String(p?.telefone || "").replace(/\D/g, "");
-      const aviso = `Olá, ${(p?.nome || "").split(" ")[0]}! Passando para avisar que seu ${v.nome} está com ${v.restantes} sessão(ões) restante(s). Quer agendar as próximas ou renovar? ${clinica.nome}`;
+      const linkPac = linkPacote(v.id);
+      const aviso = `Olá, ${(p?.nome || "").split(" ")[0]}! Passando para avisar que seu ${v.nome} está com ${v.restantes} sessão(ões) restante(s). Quer agendar as próximas ou renovar? ${clinica.nome}\nAcompanhe: ${linkPac}`;
+      const msgLink = `Olá, ${(p?.nome || "").split(" ")[0]}! Este é o link do seu ${v.nome}. Por ele você vê as sessões feitas, quantas faltam e agenda as próximas sem pagar de novo:\n${linkPac}\n${clinica.nome}`;
       const nomesStatus = { agendado: "Agendado", confirmado: "Confirmado", atendido: "Atendido", faltou: "Faltou", cancelado: "Cancelado" };
 
       document.getElementById("detalhe").innerHTML = `
@@ -237,6 +239,10 @@
           if (ct) return `<a class="link-ficha" href="termo.html?id=${ct.id}">✓ Contrato assinado · imprimir</a>`;
           return vende && v.situacao !== "cancelado" ? `<a class="botao largo secundario-link" href="termos.html?paciente=${v.paciente_id}&pacote=${v.id}&novo=contrato">Assinar contrato</a>` : "";
         })()}
+        ${v.situacao !== "cancelado" ? `<div class="acoes-rapidas">
+          ${tel ? `<a class="botao" target="_blank" rel="noopener" href="https://wa.me/55${tel}?text=${encodeURIComponent(msgLink)}">Enviar link do pacote</a>` : ""}
+          <button type="button" class="secundario" onclick="copiarTexto('${linkPac}', 'Link do pacote copiado!')">Copiar link</button>
+          <a class="botao secundario-link" href="${linkPac}" target="_blank" rel="noopener">Ver como o paciente vê</a></div>` : ""}
         <h3 class="subtitulo-form">Sessões</h3>
         ${sessoes.length ? `<ol class="historico">${sessoes.map((a) => `<li>${dataBR(a.data)} às ${a.hora.slice(0, 5)} · ${nomesStatus[a.status]}</li>`).join("")}</ol>`
           : `<p class="dica">Nenhuma sessão agendada ainda. Na Agenda, ao marcar este paciente, escolha o pacote.</p>`}
@@ -250,6 +256,9 @@
         </div>`;
       document.getElementById("janela-detalhe").classList.remove("oculto");
     }
+
+    // Link que o paciente usa para acompanhar e agendar as sessões do pacote
+    function linkPacote(id) { return (MODO_DEMO ? location.href.replace(/[^/]*$/, "") : ENDERECO_PUBLICO) + "pacote.html?id=" + id; }
 
     async function cancelarPacote(id, botao) {
       if (!botao.dataset.confirmar) { botao.dataset.confirmar = "1"; botao.textContent = "Toque de novo para cancelar"; return; }
@@ -378,6 +387,7 @@
           <div class="pronto"><div class="icone-pronto">✓</div><h2>Pacote vendido!</h2>
           ${situacaoVenda === "pendente" ? `<p>O pagamento ficou a receber. Quer cobrar agora?</p>
           <button type="button" class="largo" id="botao-cobrar-pacote">Cobrar ${dinheiro(preco)} (Pix ou cartão)</button>` : ""}
+          ${p.telefone ? `<a class="botao largo" target="_blank" rel="noopener" href="https://wa.me/55${String(p.telefone).replace(/\D/g, "")}?text=${encodeURIComponent(`Olá, ${p.nome.split(" ")[0]}! Este é o link do seu ${nome}. Por ele você acompanha as sessões e agenda as próximas sem pagar de novo:\n${linkPacote(vendido.id)}\n${clinica.nome}`)}">Enviar link do pacote ao paciente</a>` : ""}
           <p>Quer colher a assinatura do contrato agora?</p>
           <a class="botao largo ${situacaoVenda === "pendente" ? "secundario-link" : ""}" href="termos.html?paciente=${p.id}&pacote=${vendido.id}&novo=contrato">Assinar contrato</a>
           <button type="button" class="secundario largo" onclick="fecharJanelas()">Depois</button></div>`;

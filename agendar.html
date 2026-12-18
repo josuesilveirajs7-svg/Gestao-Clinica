@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=47">
+  <link rel="stylesheet" href="estilo.css?v=48">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=47"></script>
-  <script src="comum.js?v=47"></script>
+  <script src="config.js?v=48"></script>
+  <script src="comum.js?v=48"></script>
 </head>
 <body class="pagina-publica">
   <header class="capa-publica">
@@ -32,11 +32,17 @@
         <li class="ativa">Serviço</li><li>Dia e hora</li><li>Seus dados</li>
       </ol>
 
+      <div class="banner-pacote oculto" id="banner-pacote"></div>
       <!-- 1. Serviço -->
       <section id="passo-1">
         <h2>Agende seu horário</h2>
         <p class="intro-agendar">Escolha o atendimento e veja os horários livres. Depois é só informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
         <div id="lista-servicos"></div>
+        <div class="ja-tenho-pacote oculto" id="ja-tenho-pacote">
+          <strong>Já comprou um pacote?</strong>
+          <span>Para marcar as próximas sessões sem pagar de novo, use o link do seu pacote que enviamos pelo WhatsApp.</span>
+          <a id="pedir-link-pacote" target="_blank" rel="noopener">Pedir meu link pelo WhatsApp ›</a>
+        </div>
       </section>
 
       <!-- 2. Dia e horário -->
@@ -64,10 +70,12 @@
         <button type="button" class="link voltar" onclick="irPasso(2)">‹ Trocar horário</button>
         <div class="cartao resumo-pedido" id="resumo-pedido"></div>
         <form id="form-dados" autocomplete="on">
+          <div id="bloco-identificacao">
           <label for="d-nome">Nome completo *</label>
           <input id="d-nome" required maxlength="100" autocomplete="name">
           <label for="d-telefone">WhatsApp *</label>
           <input id="d-telefone" required inputmode="tel" placeholder="(85) 90000-0000" maxlength="15" autocomplete="tel">
+          </div>
           <div id="bloco-endereco" class="oculto">
             <label for="d-endereco">Endereço do atendimento *</label>
             <textarea id="d-endereco" rows="2" maxlength="300" placeholder="Rua, número, bairro e ponto de referência"></textarea>
@@ -98,6 +106,8 @@
 
   <script>
     const apelido = new URLSearchParams(location.search).get("c") || "";
+    const pacoteId = new URLSearchParams(location.search).get("pacote");   // agendar sessão de um pacote já comprado
+    let meuPacote = null;
     const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
     let info = null;
@@ -114,8 +124,43 @@
       aplicarMarca(info);
       document.title = "Agendar – " + info.nome;
       montarApresentacao();
+      if (pacoteId) await prepararPacote();
       desenharServicos();
+      if (!pacoteId && info.online_pacotes !== false && info.whatsapp) {
+        const t = String(info.whatsapp).replace(/\D/g, "");
+        document.getElementById("pedir-link-pacote").href = `https://wa.me/55${t}?text=${encodeURIComponent("Olá! Comprei um pacote e queria o link para agendar minhas próximas sessões.")}`;
+        document.getElementById("ja-tenho-pacote").classList.remove("oculto");
+      }
       document.getElementById("passos").classList.remove("oculto");
+      if (meuPacote?.servico_id && info.servicos.some((x) => x.id === meuPacote.servico_id)) escolherServico(meuPacote.servico_id);
+    }
+
+    // ---------- Sessão de pacote já comprado ----------
+    async function prepararPacote() {
+      if (MODO_DEMO) {
+        const v = (await carregarPacotesComUso(null, info.falta_desconta)).find((x) => x.id === pacoteId);
+        if (v) { const ags = await listarPor("agendamentos", "pacote_paciente_id", v.id);
+          meuPacote = { ...v, agendadas: ags.filter((a) => ["agendado", "confirmado", "solicitado"].includes(a.status)).length }; }
+      } else {
+        const { data } = await banco.rpc("pacote_publico", { p_id: pacoteId });
+        meuPacote = data;
+      }
+      const b = document.getElementById("banner-pacote");
+      if (!meuPacote || meuPacote.cancelado) {
+        b.innerHTML = `<div><strong>Pacote não encontrado.</strong> <span>Fale pelo WhatsApp para agendar.</span></div>`; b.classList.remove("oculto"); meuPacote = null; return;
+      }
+      const livres = Math.max(0, meuPacote.sessoes_total - meuPacote.usadas - meuPacote.agendadas);
+      meuPacote.livres = livres;
+      b.innerHTML = `<span class="ic-pacote">${icone("pacotes")}</span><div><strong>Agendando pelo seu pacote</strong>
+        <span>${escapar(meuPacote.nome)} · ${meuPacote.usadas} de ${meuPacote.sessoes_total} feitas · ${livres} para agendar</span>
+        <a href="pacote.html?id=${encodeURIComponent(pacoteId)}">Ver meu pacote ›</a></div>`;
+      b.classList.remove("oculto");
+      if (meuPacote.servico_id) document.querySelector("#passo-2 .voltar")?.classList.add("oculto");
+      info.online_pacotes = false;   // não oferece comprar pacote de novo
+      info.mostrar_preco = false;    // sessão já paga
+      if (!livres) mostrarAviso("Todas as sessões deste pacote já estão feitas ou agendadas.", "erro");
+      document.getElementById("bloco-identificacao").classList.add("oculto");
+      ["d-nome", "d-telefone"].forEach((id) => (document.getElementById(id).required = false));
     }
 
     // ---------- Demonstração: monta tudo com os dados fictícios deste aparelho ----------
@@ -139,6 +184,13 @@
       for (let m = minutos(faixa[0]); m + dur <= minutos(faixa[1]); m += 30)
         if (m >= agora && !ocupados.some(([i, f]) => m < f && m + dur + folga > i)) livres.push(hora(m));
       return livres;
+    }
+    async function sessaoPacoteDemo(p) {
+      if (!meuPacote || meuPacote.livres <= 0) return { data: { ok: false, erro: "Todas as sessões deste pacote já estão feitas ou agendadas." } };
+      await gravar("agendamentos", { paciente_id: meuPacote.paciente_id, servico_id: p.p_servico, pacote_paciente_id: pacoteId, data: p.p_data, hora: p.p_hora,
+        duracao_min: escolha.servico.duracao_min, modalidade: p.p_modalidade, status: "solicitado", origem: "online",
+        observacoes: `Sessão do pacote "${meuPacote.nome}" pedida pelo link do pacote.` });
+      return { data: { ok: true }, error: null };
     }
     async function solicitarDemo(p) {
       const pac = await gravar("pacientes", { nome: p.p_nome, telefone: p.p_telefone, origem: "Agendamento online", ativo: true });
@@ -350,7 +402,13 @@
         p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
         p_obs: [pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
           document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
-      const { data, error } = MODO_DEMO ? await solicitarDemo(pedido) : await banco.rpc("solicitar_agendamento", pedido);
+      let resposta;
+      if (meuPacote) {
+        const dadosPacote = { p_pacote: pacoteId, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
+          p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value, p_obs: document.getElementById("d-obs").value };
+        resposta = MODO_DEMO ? await sessaoPacoteDemo(dadosPacote) : await banco.rpc("agendar_sessao_pacote", dadosPacote);
+      } else resposta = MODO_DEMO ? await solicitarDemo(pedido) : await banco.rpc("solicitar_agendamento", pedido);
+      const { data, error } = resposta;
       botao.disabled = false;
       botao.textContent = "Enviar pedido";
       if (error || !data?.ok) {
@@ -361,15 +419,18 @@
       }
       const dt = paraData(escolha.data);
       const quando = `${DIAS_SEMANA[dt.getDay()].toLowerCase()}, ${dt.getDate()} de ${MESES[dt.getMonth()]}, às ${escolha.hora}`;
-      document.getElementById("texto-pronto").textContent =
-        `Seu pedido de ${escolha.servico.nome} para ${quando} foi enviado. A clínica vai confirmar pelo WhatsApp.`;
+      document.getElementById("texto-pronto").textContent = meuPacote
+        ? `Sua sessão do pacote para ${quando} foi pedida. A clínica vai confirmar pelo WhatsApp.`
+        : `Seu pedido de ${escolha.servico.nome} para ${quando} foi enviado. A clínica vai confirmar pelo WhatsApp.`;
       if (MODO_DEMO) {
         const l = document.getElementById("link-demo-agenda");
         l.href = "agenda.html?data=" + escolha.data; l.classList.remove("oculto");
       }
       const tel = String(info.whatsapp || "").replace(/\D/g, "");
       const link = document.getElementById("link-whats");
-      if (tel) link.href = `https://wa.me/55${tel}?text=${encodeURIComponent(`Olá! Sou ${nome} e acabei de pedir pelo site um horário de ${escolha.servico.nome} para ${quando}.`)}`;
+      if (tel) link.href = `https://wa.me/55${tel}?text=${encodeURIComponent(meuPacote
+        ? `Olá! Sou ${meuPacote.paciente || ""} e acabei de pedir uma sessão do meu pacote (${meuPacote.nome}) para ${quando}.`
+        : `Olá! Sou ${nome} e acabei de pedir pelo site um horário de ${escolha.servico.nome} para ${quando}.`)}`;
       else link.classList.add("oculto");
       irPasso(4);
     });
