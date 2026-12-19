@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=82">
+  <link rel="stylesheet" href="estilo.css?v=83">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=82"></script>
-  <script src="comum.js?v=82"></script>
+  <script src="config.js?v=83"></script>
+  <script src="comum.js?v=83"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -348,7 +348,7 @@
       document.getElementById("modalidades").innerHTML = mods.map((m) =>
         `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(s, m) ? " · " + precoTexto(s, m) : ""}</button>`).join("");
       escolha.pacote = null;
-      escolha.upgrade = null;
+      escolha.upgrade = null; escolha.upgradeTipo = null;
       desenharUpgrade();
       desenharPacotes();
       desenharDias();
@@ -356,22 +356,33 @@
       irPasso(2);
     }
     // ---------- Upgrade (complemento opcional, não vale para fisioterapia) ----------
+    // Tipos que podem virar upgrade: todos os atendimentos, menos os 3 primeiros de fisioterapia
+    function tiposDeUpgrade() {
+      const fisio = info.servicos.filter((x) => !ehUpgrade(x) && /fisio/i.test(x.categoria || "")).slice(0, 3).map((x) => x.id);
+      return info.servicos.filter((x) => !ehUpgrade(x) && !fisio.includes(x.id));
+    }
     function desenharUpgrade() {
       const bloco = document.getElementById("bloco-upgrade");
       bloco.classList.toggle("oculto", !aceitaUpgrade(escolha.servico));
       if (!aceitaUpgrade(escolha.servico)) return;
-      document.getElementById("opcoes-upgrade").innerHTML = upgrades.map((u, i) => {
-        const on = escolha.upgrade?.id === u.id, preco = precoTexto(u, escolha.modalidade) || "";
-        return `<button type="button" class="opcao-upgrade ${on ? "marcada" : ""}" onclick="alternarUpgrade(${i})" aria-pressed="${on}">
+      const u = upgrades[0], on = !!escolha.upgrade, preco = precoTexto(u, escolha.modalidade) || "";
+      document.getElementById("opcoes-upgrade").innerHTML = `
+        <button type="button" class="opcao-upgrade ${on ? "marcada" : ""}" onclick="alternarUpgrade()" aria-pressed="${on}">
           <span class="up-caixa">${on ? "✓" : "+"}</span>
-          <span class="up-texto"><strong>Adicionar ${escapar(u.nome)}</strong><small>+${duracaoTexto(u.duracao_min)}${preco ? " · " + preco : ""}${u.descricao ? " · " + escapar(u.descricao) : ""}</small></span></button>`;
-      }).join("");
+          <span class="up-texto"><strong>Quero um upgrade</strong><small>+${duracaoTexto(u.duracao_min)}${preco ? " · " + preco : ""}</small></span></button>
+        ${on ? `<p class="dica" style="margin:12px 0 6px">Qual upgrade você quer?</p>
+          <div class="opcoes">${tiposDeUpgrade().map((t) => `<button type="button" class="opcao ${escolha.upgradeTipo?.id === t.id ? "marcada" : ""}" onclick="escolherTipoUpgrade('${t.id}')">${escapar(t.nome)}</button>`).join("")}</div>` : ""}`;
     }
-    function alternarUpgrade(i) {
-      escolha.upgrade = escolha.upgrade?.id === upgrades[i].id ? null : upgrades[i];
+    function alternarUpgrade() {
+      escolha.upgrade = escolha.upgrade ? null : upgrades[0];
+      escolha.upgradeTipo = null;
       desenharUpgrade();
     }
-    const upgradeObs = () => escolha.upgrade ? `Quer ${escolha.upgrade.nome} (+${escolha.upgrade.duracao_min} min; tipo escolhido na hora)` : "";
+    function escolherTipoUpgrade(id) {
+      escolha.upgradeTipo = info.servicos.find((x) => x.id === id);
+      desenharUpgrade();
+    }
+    const upgradeObs = () => escolha.upgrade ? `Quer upgrade${escolha.upgradeTipo ? " de " + escolha.upgradeTipo.nome : ""} (+${escolha.upgrade.duracao_min} min)` : "";
 
     // ---------- Pacotes: sessão avulsa ou pacote (5, 10 sessões...) ----------
     function opcoesPacote(s) {
@@ -442,13 +453,14 @@
     }
 
     function escolherHora(h) {
+      if (escolha.upgrade && !escolha.upgradeTipo) { mostrarAviso("Escolha qual upgrade você quer.", "erro"); document.getElementById("bloco-upgrade").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       escolha.hora = h;
       const s = escolha.servico, dt = paraData(escolha.data);
       document.getElementById("resumo-pedido").innerHTML = `
         <strong>${escapar(s.nome)}</strong>
         <span>${DIAS_SEMANA[dt.getDay()]}, ${dt.getDate()} de ${MESES[dt.getMonth()]} às ${h}</span>
         <small>${MODALIDADES[escolha.modalidade]} · ${duracaoTexto(s.duracao_min)}${!pacoteEscolhido() && precoTexto(s, escolha.modalidade) ? " · " + precoTexto(s, escolha.modalidade) : ""}</small>
-        ${escolha.upgrade ? `<span class="pacote-resumo">${escapar(escolha.upgrade.nome)} (+${escolha.upgrade.duracao_min} min)${precoTexto(escolha.upgrade, escolha.modalidade) ? " · " + precoTexto(escolha.upgrade, escolha.modalidade) : ""}<br><small>O tipo de upgrade é escolhido na hora do atendimento.</small></span>` : ""}
+        ${escolha.upgrade ? `<span class="pacote-resumo">Upgrade${escolha.upgradeTipo ? ": " + escapar(escolha.upgradeTipo.nome) : ""} (+${escolha.upgrade.duracao_min} min)${precoTexto(escolha.upgrade, escolha.modalidade) ? " · " + precoTexto(escolha.upgrade, escolha.modalidade) : ""}</span>` : ""}
         ${pacoteEscolhido() ? `<span class="pacote-resumo">${escapar(pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões")}${info.mostrar_preco && pacoteEscolhido().preco != null ? " · " + dinheiro(pacoteEscolhido().preco) : ""}<br><small>Esta é a 1ª sessão. O pacote é confirmado com a profissional.</small></span>` : ""}`;
       const domicilio = escolha.modalidade === "domicilio";
       document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
