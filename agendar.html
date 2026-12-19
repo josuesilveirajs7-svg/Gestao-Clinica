@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=84">
+  <link rel="stylesheet" href="estilo.css?v=85">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=84"></script>
-  <script src="comum.js?v=84"></script>
+  <script src="config.js?v=85"></script>
+  <script src="comum.js?v=85"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -48,13 +48,12 @@
       <div class="sheet-caixa" id="sheet-caixa">
       <button type="button" class="sheet-fechar" onclick="irPasso(1)" aria-label="Fechar">×</button>
       <ol class="etapas" id="etapas">
-        <li class="ativa">Serviço</li><li>Dia e hora</li><li>Seus dados</li>
+        <li class="ativa">Opções</li><li>Dia e hora</li><li>Seus dados</li>
       </ol>
-      <!-- 2. Dia e horário -->
-      <section id="passo-2" class="oculto">
-        <button type="button" class="link voltar" onclick="irPasso(1)">‹ Trocar serviço</button>
-        <h2 id="titulo-servico"></h2>
-        <p class="intro-agendar">Escolha o dia e o horário que ficam melhor para você.</p>
+      <!-- 2. Opções: onde, pacote e upgrade -->
+      <section id="passo-op" class="oculto">
+        <button type="button" class="link voltar" onclick="irPasso(1)">‹ Trocar atendimento</button>
+        <h2 id="titulo-servico-op"></h2>
         <div id="bloco-modalidade" class="oculto">
           <label>Onde?</label>
           <div class="opcoes" id="modalidades"></div>
@@ -68,16 +67,29 @@
           <label>Quer turbinar seu atendimento?</label>
           <div id="opcoes-upgrade"></div>
         </div>
+        <button type="button" class="largo oculto" id="btn-op" onclick="seguirParaDia()">Escolher dia e horário ›</button>
+        <button type="button" class="link recomecar" onclick="recomecar()">Começar de novo</button>
+      </section>
+
+      <!-- 3. Dia e horário -->
+      <section id="passo-2" class="oculto">
+        <button type="button" class="link voltar" onclick="voltarDoDia()">‹ Voltar</button>
+        <h2 id="titulo-servico"></h2>
+        <div class="resumo-escolha" id="resumo-escolha"></div>
         <label>Escolha o dia</label>
         <div class="dias" id="dias"></div>
-        <label>Horários livres</label>
-        <div class="opcoes horarios" id="horarios"><p class="dica">Escolha um dia.</p></div>
+        <div id="area-horarios">
+          <label>Horários livres</label>
+          <div id="horarios"><p class="dica">Toque em um dia para ver os horários.</p></div>
+        </div>
+        <button type="button" class="link recomecar" onclick="recomecar()">Começar de novo</button>
       </section>
 
       <!-- 3. Dados -->
       <section id="passo-3" class="oculto">
         <button type="button" class="link voltar" onclick="irPasso(2)">‹ Trocar horário</button>
         <div class="cartao resumo-pedido" id="resumo-pedido"></div>
+        <button type="button" class="link recomecar" onclick="recomecar()">Escolhi errado, começar de novo</button>
         <form id="form-dados" autocomplete="on">
           <div id="bloco-identificacao">
           <label for="d-nome">Nome completo *</label>
@@ -270,17 +282,36 @@
       if (MODO_DEMO) document.getElementById("msg-indisponivel").textContent = "Esta página funciona quando o sistema está ligado ao banco de dados.";
     }
 
+    const ORDEM_PASSOS = { op: 0, 2: 1, 3: 2, 4: 3 };
     function irPasso(n) {
-      [2, 3, 4].forEach((i) => document.getElementById("passo-" + i).classList.toggle("oculto", i !== n));
+      ["op", 2, 3, 4].forEach((i) => document.getElementById("passo-" + i).classList.toggle("oculto", i !== n));
+      const k = ORDEM_PASSOS[n] ?? -1;
       document.querySelectorAll("#etapas li").forEach((li, i) => {
-        li.classList.toggle("ativa", i === n - 1);
-        li.classList.toggle("feita", i < n - 1);
+        li.classList.toggle("ativa", i === k);
+        li.classList.toggle("feita", i < k);
       });
       document.getElementById("etapas").classList.toggle("oculto", n === 4);
-      // Do passo 2 em diante, tudo acontece numa janelinha (popup) sobre a lista de serviços
+      // As etapas seguintes acontecem numa janelinha (popup) sobre a lista de serviços
       document.getElementById("sheet").classList.toggle("oculto", n === 1);
       document.body.classList.toggle("sheet-aberta", n !== 1);
       document.getElementById("sheet-caixa").scrollTop = 0;
+    }
+    // Recomeçar: fecha a janelinha e volta para a escolha do tipo de atendimento
+    function recomecar() {
+      Object.assign(escolha, { servico: null, modalidade: null, data: null, hora: null, pacote: null, upgrade: null, upgradeTipo: null });
+      irPasso(1);
+      if (categoriasLista.length > 1) mostrarCategorias();
+      scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function voltarDoDia() { irPasso(escolha.pulouOpcoes ? 1 : "op"); }
+    function seguirParaDia() {
+      desenharResumoEscolha();
+      irPasso(2);
+    }
+    function desenharResumoEscolha() {
+      const partes = [MODALIDADES[escolha.modalidade], pacoteEscolhido() && (pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões"),
+        escolha.upgrade && ("Upgrade" + (escolha.upgradeTipo ? ": " + escolha.upgradeTipo.nome : ""))].filter(Boolean);
+      document.getElementById("resumo-escolha").innerHTML = partes.map((t) => `<span>${escapar(t)}</span>`).join("");
     }
 
     const duracaoTexto = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? " " + r + "min" : ""}` : `${r} min`; };
@@ -340,22 +371,26 @@
     }
 
     function escolherServico(id) {
-      const s = info.servicos.find((x) => x.id === id);
-      escolha.servico = s;
+      const sv = info.servicos.find((x) => x.id === id);
+      escolha.servico = sv;
       escolha.data = escolha.hora = null;
-      document.getElementById("titulo-servico").textContent = s.nome;
-      const mods = modsDoServico(s);
+      document.getElementById("titulo-servico").textContent = sv.nome;
+      document.getElementById("titulo-servico-op").textContent = sv.nome;
+      const mods = modsDoServico(sv);
       escolha.modalidade = mods[0];
       document.getElementById("bloco-modalidade").classList.toggle("oculto", mods.length < 2);
       document.getElementById("modalidades").innerHTML = mods.map((m) =>
-        `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(s, m) ? " · " + precoTexto(s, m) : ""}</button>`).join("");
+        `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(sv, m) ? " · " + precoTexto(sv, m) : ""}</button>`).join("");
       escolha.pacote = null;
       escolha.upgrade = null; escolha.upgradeTipo = null;
-      desenharUpgrade();
       desenharPacotes();
+      desenharUpgrade();
       desenharDias();
-      document.getElementById("horarios").innerHTML = `<p class="dica">Escolha um dia.</p>`;
-      irPasso(2);
+      document.getElementById("horarios").innerHTML = `<p class="dica">Toque em um dia para ver os horários.</p>`;
+      // Se não há nada a escolher (um só local, sem pacote e sem upgrade), vai direto para o dia e a hora
+      const nada = mods.length < 2 && document.getElementById("bloco-pacote").classList.contains("oculto") && !aceitaUpgrade(sv);
+      escolha.pulouOpcoes = nada;
+      if (nada) seguirParaDia(); else irPasso("op");
     }
     // ---------- Upgrade (complemento opcional, não vale para fisioterapia) ----------
     // Tipos que podem virar upgrade: os marcados em Serviços
@@ -364,21 +399,33 @@
       return info.servicos.filter((x) => !ehUpgrade(x) && !/fisio/i.test(x.categoria || ""));
     }
     function desenharUpgrade() {
-      const bloco = document.getElementById("bloco-upgrade");
-      bloco.classList.toggle("oculto", !aceitaUpgrade(escolha.servico));
-      if (!aceitaUpgrade(escolha.servico)) return;
+      const bloco = document.getElementById("bloco-upgrade"), btn = document.getElementById("btn-op");
+      const aceita = aceitaUpgrade(escolha.servico);
+      bloco.classList.toggle("oculto", !aceita);
+      // Sem upgrade para oferecer: botão normal. Com upgrade: o cliente decide primeiro (quero / não quero)
+      btn.classList.toggle("oculto", aceita && !(escolha.upgrade && escolha.upgradeTipo));
+      btn.textContent = escolha.upgrade ? "Continuar com o upgrade ›" : "Escolher dia e horário ›";
+      if (!aceita) return;
       const u = upgrades[0], on = !!escolha.upgrade, preco = precoTexto(u, escolha.modalidade) || "";
       document.getElementById("opcoes-upgrade").innerHTML = `
-        <button type="button" class="opcao-upgrade ${on ? "marcada" : ""}" onclick="alternarUpgrade()" aria-pressed="${on}">
-          <span class="up-caixa">${on ? "✓" : "+"}</span>
-          <span class="up-texto"><strong>Quero um upgrade</strong><small>+${duracaoTexto(u.duracao_min)}${preco ? " · " + preco : ""}</small></span></button>
-        ${on ? `<p class="dica" style="margin:12px 0 6px">Qual upgrade você quer?</p>
+        <div class="upgrade-botoes">
+          <button type="button" class="opcao-upgrade ${on ? "marcada" : ""}" onclick="alternarUpgrade()" aria-pressed="${on}">
+            <span class="up-caixa">${on ? "✓" : "+"}</span>
+            <span class="up-texto"><strong>Quero um upgrade</strong><small>+${duracaoTexto(u.duracao_min)}${preco ? " · " + preco : ""}</small></span></button>
+          <button type="button" class="nao-upgrade" onclick="semUpgrade()">Não quero upgrade, seguir para o agendamento ›</button>
+        </div>
+        ${on ? `<p class="dica" style="margin:14px 0 6px">Qual upgrade você quer?</p>
           <div class="opcoes">${tiposDeUpgrade().map((t) => `<button type="button" class="opcao ${escolha.upgradeTipo?.id === t.id ? "marcada" : ""}" onclick="escolherTipoUpgrade('${t.id}')">${escapar(t.nome)}</button>`).join("")}</div>` : ""}`;
     }
     function alternarUpgrade() {
       escolha.upgrade = escolha.upgrade ? null : upgrades[0];
       escolha.upgradeTipo = null;
       desenharUpgrade();
+    }
+    function semUpgrade() {
+      escolha.upgrade = null; escolha.upgradeTipo = null;
+      desenharUpgrade();
+      seguirParaDia();
     }
     function escolherTipoUpgrade(id) {
       escolha.upgradeTipo = info.servicos.find((x) => x.id === id);
@@ -450,7 +497,8 @@
         : await banco.rpc("horarios_livres", { p_apelido: apelido, p_data: d, p_servico: escolha.servico.id });
       if (error) { console.error(error); caixa.innerHTML = `<p class="dica">Erro ao buscar horários. Tente de novo.</p>`; return; }
       const horas = (data || []).map((x) => typeof x === "string" ? x : Object.values(x)[0]);
-      caixa.innerHTML = horas.length ? horas.map((h) => `<button type="button" class="opcao" onclick="escolherHora('${h}')">${h}</button>`).join("")
+      const periodos = [["Manhã", (h) => +h.slice(0, 2) < 12], ["Tarde", (h) => +h.slice(0, 2) >= 12 && +h.slice(0, 2) < 18], ["Noite", (h) => +h.slice(0, 2) >= 18]];
+      caixa.innerHTML = horas.length ? periodos.map(([nome, ok]) => { const l = horas.filter(ok); return l.length ? `<p class="periodo">${nome}</p><div class="opcoes horarios">${l.map((h) => `<button type="button" class="opcao" onclick="escolherHora('${h}')">${h}</button>`).join("")}</div>` : ""; }).join("")
         : `<p class="dica">Sem horários livres neste dia. Tente outro.</p>`;
     }
 

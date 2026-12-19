@@ -1007,3 +1007,12 @@ body.sheet-aberta { overflow: hidden; }
 .up-caixa { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--cor-destaque); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; }
 .up-texto { display: flex; flex-direction: column; gap: 2px; }
 .up-texto small { color: #5d6774; font-weight: 400; line-height: 1.35; }
+/* Fluxo em popup: opções, dia e hora */
+.upgrade-botoes { display: flex; flex-direction: column; gap: 10px; }
+.nao-upgrade { background: #fff; color: var(--cor-secundaria); border: 2px solid var(--cor-clara); border-radius: 20px; padding: 14px; font-size: .95rem; }
+#btn-op, #passo-op .largo { margin-top: 18px; }
+.recomecar { display: block; margin: 18px auto 0; font-size: .9rem; color: #6b7785; text-decoration: underline; }
+.resumo-escolha { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 6px; }
+.resumo-escolha span { background: var(--cor-clara); color: var(--cor-secundaria); font-size: .8rem; font-weight: 700; padding: 5px 12px; border-radius: 99px; }
+.periodo { margin: 14px 0 6px; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6b7785; }
+#area-horarios label { margin-top: 10px; }
