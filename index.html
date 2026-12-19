@@ -15,10 +15,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=93">
+  <link rel="stylesheet" href="estilo.css?v=94">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=93"></script>
-  <script src="comum.js?v=93"></script>
+  <script src="config.js?v=94"></script>
+  <script src="comum.js?v=94"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -243,7 +243,7 @@
         const curto = (n) => n.split(" ").slice(0, 2).join(" ");
         document.getElementById("resumo-dia").innerHTML = `
           <a class="resumo-item" href="agenda.html"><strong>${hoje.length}</strong><small>atendimento(s) hoje</small></a>
-          <a class="resumo-item" href="agenda.html"><strong>${proximo ? String(proximo.hora).slice(0, 5) : "—"}</strong><small>${proximo ? "próximo · " + escapar(curto(nomeP(proximo.paciente_id))) : "nenhum outro hoje"}</small></a>
+          <a class="resumo-item" href="agenda.html"><strong>${proximo ? String(proximo.hora).slice(0, 5) : "—"}</strong><small>${proximo ? "próximo · " + escapar(curto(nomeP(proximo.paciente_id))) : (hoje.length ? "sem mais atendimentos hoje" : "próximo atendimento: nenhum hoje")}</small></a>
           <a class="resumo-item" href="agenda.html"><strong>${feitos}</strong><small>já atendido(s)</small></a>`;
         document.getElementById("lista-hoje").innerHTML = hoje.length ? hoje.map((a) => `
           <a class="linha-hoje ${a === proximo ? "proximo" : ""}" href="agenda.html?data=${a.data}">
