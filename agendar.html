@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=77">
+  <link rel="stylesheet" href="estilo.css?v=78">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=77"></script>
-  <script src="comum.js?v=77"></script>
+  <script src="config.js?v=78"></script>
+  <script src="comum.js?v=78"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -29,9 +29,6 @@
     </div>
 
     <div id="passos" class="oculto">
-      <ol class="etapas" id="etapas">
-        <li class="ativa">Serviço</li><li>Dia e hora</li><li>Seus dados</li>
-      </ol>
 
       <div class="banner-pacote oculto" id="banner-pacote"></div>
       <!-- 1. Serviço -->
@@ -46,6 +43,13 @@
         </div>
       </section>
 
+      <div id="sheet" class="sheet oculto" role="dialog" aria-modal="true" aria-label="Agendar atendimento">
+      <div class="sheet-fundo" onclick="irPasso(1)"></div>
+      <div class="sheet-caixa" id="sheet-caixa">
+      <button type="button" class="sheet-fechar" onclick="irPasso(1)" aria-label="Fechar">×</button>
+      <ol class="etapas" id="etapas">
+        <li class="ativa">Serviço</li><li>Dia e hora</li><li>Seus dados</li>
+      </ol>
       <!-- 2. Dia e horário -->
       <section id="passo-2" class="oculto">
         <button type="button" class="link voltar" onclick="irPasso(1)">‹ Trocar serviço</button>
@@ -110,6 +114,7 @@
           <a class="botao largo secundario oculto" id="link-demo-agenda" href="agenda.html" style="margin-top:10px">Ver o pedido na agenda do sistema</a>
         </div>
       </section>
+      </div></div>
     </div>
       <!-- Apresentação e informações (aparecem na primeira etapa) -->
     <section class="cartao sobre-publico oculto" id="sobre"></section>
@@ -262,16 +267,16 @@
     }
 
     function irPasso(n) {
-      [1, 2, 3, 4].forEach((i) => document.getElementById("passo-" + i).classList.toggle("oculto", i !== n));
+      [2, 3, 4].forEach((i) => document.getElementById("passo-" + i).classList.toggle("oculto", i !== n));
       document.querySelectorAll("#etapas li").forEach((li, i) => {
         li.classList.toggle("ativa", i === n - 1);
         li.classList.toggle("feita", i < n - 1);
       });
       document.getElementById("etapas").classList.toggle("oculto", n === 4);
-      // Apresentação só na primeira etapa, para não atrapalhar o agendamento
-      document.getElementById("sobre").classList.toggle("oculto", n !== 1 || !info?.sobre?.texto);
-      document.getElementById("info-publica").classList.toggle("oculto", n !== 1 || !document.getElementById("info-publica").innerHTML.trim());
-      scrollTo({ top: 0, behavior: "smooth" });
+      // Do passo 2 em diante, tudo acontece numa janelinha (popup) sobre a lista de serviços
+      document.getElementById("sheet").classList.toggle("oculto", n === 1);
+      document.body.classList.toggle("sheet-aberta", n !== 1);
+      document.getElementById("sheet-caixa").scrollTop = 0;
     }
 
     const duracaoTexto = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? " " + r + "min" : ""}` : `${r} min`; };
