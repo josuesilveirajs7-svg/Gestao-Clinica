@@ -3069,3 +3069,17 @@ insert into storage.buckets (id, name, public) values ('comprovantes', 'comprova
 drop policy if exists "comprovantes: equipe envia" on storage.objects;
 create policy "comprovantes: equipe envia" on storage.objects for insert to authenticated
   with check (bucket_id = 'comprovantes' and (storage.foldername(name))[1] = minha_clinica()::text);
+
+-- ################ travar_pacote_servico.sql ################
+-- =====================================================================
+-- PACOTE TRAVADO NO SERVIÇO: pacotes antigos sem serviço ganham o serviço
+-- cujo nome aparece no nome do pacote (só quando existe um único igual).
+-- Na agenda, escolhendo o pacote o serviço fica travado nele.
+-- Pode rodar quantas vezes quiser.
+-- =====================================================================
+update pacotes_paciente pk set servico_id = s.id
+  from servicos s
+ where pk.servico_id is null and s.clinica_id = pk.clinica_id
+   and pk.nome ilike '%' || s.nome || '%'
+   and (select count(*) from servicos s2 where s2.clinica_id = pk.clinica_id and pk.nome ilike '%' || s2.nome || '%') = 1;
+

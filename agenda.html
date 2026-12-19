@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=92">
+  <link rel="stylesheet" href="estilo.css?v=93">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=92"></script>
-  <script src="comum.js?v=92"></script>
+  <script src="config.js?v=93"></script>
+  <script src="comum.js?v=93"></script>
 </head>
 <body>
   <header class="topo">
@@ -62,6 +62,7 @@
 
       <label for="f-servico">Serviço *</label>
       <select id="f-servico" required></select>
+      <small id="dica-travado" class="dica oculto">🔒 Serviço travado pelo pacote. Para fazer outro atendimento, escolha "Não usar pacote (atendimento à parte)".</small>
       <div id="bloco-prof" class="oculto"><label for="f-prof">Profissional</label><select id="f-prof"></select></div>
 
       <div id="bloco-pacote" class="oculto">
@@ -438,13 +439,20 @@ ${(() => {
       const texto = document.getElementById("f-paciente").value.trim();
       return pacientes.find((x) => rotuloPaciente(x) === texto) || pacientes.find((x) => x.nome.toLowerCase() === texto.toLowerCase());
     }
+    // Serviço do pacote: o gravado, ou (pacote antigo sem serviço) o serviço cujo nome aparece no nome do pacote
+    function servicoDoPacote(pp) {
+      if (pp.servico_id) return pp.servico_id;
+      const achados = servicos.filter((x) => x.nome && semAcento(pp.nome).includes(semAcento(x.nome)));
+      return achados.length === 1 ? achados[0].id : null;
+    }
+    let travandoServico = false;
     function atualizarPacotes(escolhido) {
       const p = pacienteDoCampo();
       const servicoId = document.getElementById("f-servico").value;
       const opcoes = p ? pacotesPac.filter((pp) => pp.paciente_id === p.id && !pp.cancelado &&
-        (pp.restantes > 0 || pp.id === escolhido) && (!pp.servico_id || !servicoId || pp.servico_id === servicoId)) : [];
+        (pp.restantes > 0 || pp.id === escolhido) && (!servicoDoPacote(pp) || !servicoId || servicoDoPacote(pp) === servicoId)) : [];
       const sel = document.getElementById("f-pacote");
-      sel.innerHTML = `<option value="">Não usar pacote</option>` + opcoes.map((pp) =>
+      sel.innerHTML = `<option value="">Não usar pacote (atendimento à parte)</option>` + opcoes.map((pp) =>
         `<option value="${pp.id}">${escapar(pp.nome)} · ${pp.livres} livre(s)${pp.situacao === "vencido" ? " · VENCIDO" : ""}</option>`).join("");
       document.getElementById("bloco-pacote").classList.toggle("oculto", !opcoes.length);
       // Sugere sozinho o pacote quando há só um com sessão livre
@@ -456,6 +464,15 @@ ${(() => {
     }
     function aplicarPacoteNoPreco() {
       const usa = !!document.getElementById("f-pacote").value;
+      // Com pacote escolhido, o serviço fica travado no serviço do pacote
+      const pp = usa ? pacotesPac.find((x) => x.id === document.getElementById("f-pacote").value) : null;
+      const svPacote = pp ? servicoDoPacote(pp) : null;
+      const campoServ = document.getElementById("f-servico");
+      if (svPacote && campoServ.value !== svPacote) {
+        campoServ.value = svPacote; travandoServico = true; campoServ.dispatchEvent(new Event("change")); travandoServico = false;
+      }
+      campoServ.disabled = !!svPacote;
+      document.getElementById("dica-travado").classList.toggle("oculto", !svPacote);
       const preco = document.getElementById("f-preco");
       const gratis = document.getElementById("f-gratis");
       gratis.disabled = usa; if (usa) gratis.checked = false;
@@ -499,7 +516,7 @@ ${(() => {
       if (!DURACOES.includes(s.duracao_min)) dur.insertAdjacentHTML("beforeend", `<option value="${s.duracao_min}">${duracaoTexto(s.duracao_min)}</option>`);
       dur.value = s.duracao_min || 60;
       atualizarPreco();
-      atualizarPacotes("auto");
+      if (!travandoServico) atualizarPacotes("auto");
     });
     document.getElementById("f-modalidade").addEventListener("change", atualizarPreco);
     function atualizarPreco() {
@@ -559,6 +576,11 @@ ${(() => {
         pacote_paciente_id: document.getElementById("f-pacote").value || null
       };
       if (usaProf()) registro.profissional_id = document.getElementById("f-prof").value || null;
+      if (registro.pacote_paciente_id) {
+        const ppSel = pacotesPac.find((x) => x.id === registro.pacote_paciente_id);
+        const svp = ppSel ? servicoDoPacote(ppSel) : null;
+        if (svp && svp !== registro.servico_id) { mostrarAviso("Este pacote só vale para " + (servico(svp)?.nome || "o serviço do pacote") + ". Para outro serviço, escolha \"Não usar pacote\".", "erro"); return; }
+      }
       if (registro.pacote_paciente_id) registro.preco = null;
       // Remarcou para outro dia/hora: volta para "agendado"
       if (editando.id && (registro.data !== editando.data || registro.hora !== editando.hora.slice(0, 5)) && registro.status !== "cancelado")

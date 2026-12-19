@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=92">
+  <link rel="stylesheet" href="estilo.css?v=93">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=92"></script>
-  <script src="comum.js?v=92"></script>
+  <script src="config.js?v=93"></script>
+  <script src="comum.js?v=93"></script>
 </head>
 <body>
   <header class="topo">
@@ -56,7 +56,7 @@
       <select id="v-modelo"></select>
       <label for="v-nome">Nome no pacote do paciente *</label>
       <input id="v-nome" required maxlength="100">
-      <label for="v-servico">Serviço</label>
+      <label for="v-servico">Serviço do pacote *</label>
       <select id="v-servico"></select>
       <div class="duas-colunas">
         <div><label for="v-sessoes">Sessões *</label><input id="v-sessoes" type="number" min="1" max="200" required></div>
@@ -143,7 +143,8 @@
       servicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       const opcoesServico = `<option value="">Qualquer serviço</option>` +
         servicos.filter((s) => s.ativo !== false).map((s) => `<option value="${s.id}">${escapar(s.nome)}</option>`).join("");
-      document.getElementById("v-servico").innerHTML = opcoesServico;
+      document.getElementById("v-servico").innerHTML = opcoesServico.replace("Qualquer serviço", "Escolha o serviço...");
+      document.getElementById("v-servico").required = true;
       document.getElementById("c-servico").innerHTML = opcoesServico;
       await recarregar();
       if (params.get("paciente") && vende) {
