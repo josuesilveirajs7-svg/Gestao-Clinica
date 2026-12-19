@@ -1002,3 +1002,8 @@ body.sheet-aberta { overflow: hidden; }
 .lista-vit .cartao-servico { width: 100%; max-width: none; }
 .lista-vit .cartao-servico .cs-corpo { min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .cartao-categoria::before { animation: none !important; } }
+.opcao-upgrade { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; color: var(--cor-texto); border: 2px dashed var(--cor-destaque); border-radius: 20px; padding: 12px 14px; transition: all .2s; }
+.opcao-upgrade.marcada { border-style: solid; background: color-mix(in srgb, var(--cor-destaque) 14%, #fff); }
+.up-caixa { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--cor-destaque); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; }
+.up-texto { display: flex; flex-direction: column; gap: 2px; }
+.up-texto small { color: #5d6774; font-weight: 400; line-height: 1.35; }

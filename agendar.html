@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=81">
+  <link rel="stylesheet" href="estilo.css?v=82">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=81"></script>
-  <script src="comum.js?v=81"></script>
+  <script src="config.js?v=82"></script>
+  <script src="comum.js?v=82"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -63,6 +63,10 @@
           <label>Quantas sessões?</label>
           <div class="opcoes-pacote" id="opcoes-pacote"></div>
           <p class="dica" id="dica-pacote">No pacote, você agenda agora a primeira sessão; as próximas são combinadas depois.</p>
+        </div>
+        <div id="bloco-upgrade" class="oculto">
+          <label>Quer turbinar seu atendimento?</label>
+          <div id="opcoes-upgrade"></div>
         </div>
         <label>Escolha o dia</label>
         <div class="dias" id="dias"></div>
@@ -290,10 +294,13 @@
     // ---------- 1. Serviços ----------
     const CORES = ["var(--cor-primaria)", "var(--cor-destaque)", "var(--cor-secundaria)", "var(--cor-destaque2)"];
     const TEXTOS = ["var(--sobre-primaria)", "#fff", "var(--sobre-secundaria)", "#3b2a00"];
-    let categoriasLista = [];
+    let categoriasLista = [], upgrades = [];
+    const ehUpgrade = (x) => /^upgrade/i.test(x.categoria || "") || /^upgrade/i.test(x.nome || "");
+    const aceitaUpgrade = (x) => upgrades.length && !ehUpgrade(x) && !/fisio/i.test(x.categoria || "");
     function desenharServicos() {
       const grupos = {};
-      info.servicos.forEach((s) => (grupos[s.categoria || "Outros"] ||= []).push(s));
+      upgrades = info.servicos.filter((x) => ehUpgrade(x));
+      info.servicos.filter((x) => !ehUpgrade(x)).forEach((x) => (grupos[x.categoria || "Outros"] ||= []).push(x));
       categoriasLista = Object.entries(grupos).map(([nome, lista], i) => ({ nome, lista, cor: CORES[i % 4], tx: TEXTOS[i % 4] }));
       if (!categoriasLista.length) { document.getElementById("lista-servicos").innerHTML = `<p class="vazio">Nenhum serviço disponível no momento.</p>`; return; }
       if (categoriasLista.length === 1) abrirCategoria(0, true); else mostrarCategorias();
@@ -304,7 +311,6 @@
       document.getElementById("lista-servicos").innerHTML = `<div class="grade-categorias">${categoriasLista.map((c, i) => `
         <button type="button" class="cartao-categoria" style="--cc:${c.cor};--ct:${c.tx};animation-delay:${i * 0.09}s" onclick="abrirCategoria(${i})">
           <span class="cc-nome">${escapar(c.nome)}</span>
-          <span class="cc-qtd">${c.lista.length} ${c.lista.length === 1 ? "atendimento" : "atendimentos"}</span>
           <span class="cc-seta">›</span>
         </button>`).join("")}</div>`;
     }
@@ -342,11 +348,31 @@
       document.getElementById("modalidades").innerHTML = mods.map((m) =>
         `<button type="button" class="opcao ${m === escolha.modalidade ? "marcada" : ""}" onclick="escolherModalidade('${m}', this)">${MODALIDADES[m]}${precoTexto(s, m) ? " · " + precoTexto(s, m) : ""}</button>`).join("");
       escolha.pacote = null;
+      escolha.upgrade = null;
+      desenharUpgrade();
       desenharPacotes();
       desenharDias();
       document.getElementById("horarios").innerHTML = `<p class="dica">Escolha um dia.</p>`;
       irPasso(2);
     }
+    // ---------- Upgrade (complemento opcional, não vale para fisioterapia) ----------
+    function desenharUpgrade() {
+      const bloco = document.getElementById("bloco-upgrade");
+      bloco.classList.toggle("oculto", !aceitaUpgrade(escolha.servico));
+      if (!aceitaUpgrade(escolha.servico)) return;
+      document.getElementById("opcoes-upgrade").innerHTML = upgrades.map((u, i) => {
+        const on = escolha.upgrade?.id === u.id, preco = precoTexto(u, escolha.modalidade) || "";
+        return `<button type="button" class="opcao-upgrade ${on ? "marcada" : ""}" onclick="alternarUpgrade(${i})" aria-pressed="${on}">
+          <span class="up-caixa">${on ? "✓" : "+"}</span>
+          <span class="up-texto"><strong>Adicionar ${escapar(u.nome)}</strong><small>+${duracaoTexto(u.duracao_min)}${preco ? " · " + preco : ""}${u.descricao ? " · " + escapar(u.descricao) : ""}</small></span></button>`;
+      }).join("");
+    }
+    function alternarUpgrade(i) {
+      escolha.upgrade = escolha.upgrade?.id === upgrades[i].id ? null : upgrades[i];
+      desenharUpgrade();
+    }
+    const upgradeObs = () => escolha.upgrade ? `Quer ${escolha.upgrade.nome} (+${escolha.upgrade.duracao_min} min; tipo escolhido na hora)` : "";
+
     // ---------- Pacotes: sessão avulsa ou pacote (5, 10 sessões...) ----------
     function opcoesPacote(s) {
       if (info.online_pacotes === false) return [];
@@ -381,6 +407,7 @@
 
     function escolherModalidade(m, botao) {
       escolha.modalidade = m;
+      desenharUpgrade();
       document.querySelectorAll("#modalidades .opcao").forEach((b) => b.classList.toggle("marcada", b === botao));
       desenharPacotes();
     }
@@ -421,6 +448,7 @@
         <strong>${escapar(s.nome)}</strong>
         <span>${DIAS_SEMANA[dt.getDay()]}, ${dt.getDate()} de ${MESES[dt.getMonth()]} às ${h}</span>
         <small>${MODALIDADES[escolha.modalidade]} · ${duracaoTexto(s.duracao_min)}${!pacoteEscolhido() && precoTexto(s, escolha.modalidade) ? " · " + precoTexto(s, escolha.modalidade) : ""}</small>
+        ${escolha.upgrade ? `<span class="pacote-resumo">${escapar(escolha.upgrade.nome)} (+${escolha.upgrade.duracao_min} min)${precoTexto(escolha.upgrade, escolha.modalidade) ? " · " + precoTexto(escolha.upgrade, escolha.modalidade) : ""}<br><small>O tipo de upgrade é escolhido na hora do atendimento.</small></span>` : ""}
         ${pacoteEscolhido() ? `<span class="pacote-resumo">${escapar(pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões")}${info.mostrar_preco && pacoteEscolhido().preco != null ? " · " + dinheiro(pacoteEscolhido().preco) : ""}<br><small>Esta é a 1ª sessão. O pacote é confirmado com a profissional.</small></span>` : ""}`;
       const domicilio = escolha.modalidade === "domicilio";
       document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
@@ -470,7 +498,7 @@
         p_apelido: apelido, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
         p_nome: nome, p_telefone: document.getElementById("d-telefone").value,
         p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value,
-        p_obs: [pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
+        p_obs: [upgradeObs(), pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
           document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
       if (pacoteEscolhido()) pedido.p_pacote_sessoes = pacoteEscolhido().sessoes;
       if (escolha.modalidade === "domicilio") Object.assign(pedido, {
@@ -479,7 +507,7 @@
       let resposta;
       if (meuPacote) {
         const dadosPacote = { p_pacote: pacoteId, p_servico: escolha.servico.id, p_data: escolha.data, p_hora: escolha.hora,
-          p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value, p_obs: document.getElementById("d-obs").value };
+          p_modalidade: escolha.modalidade, p_endereco: document.getElementById("d-endereco").value, p_obs: [upgradeObs(), document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
         resposta = MODO_DEMO ? await sessaoPacoteDemo(dadosPacote) : await banco.rpc("agendar_sessao_pacote", dadosPacote);
       } else resposta = MODO_DEMO ? await solicitarDemo(pedido) : await banco.rpc("solicitar_agendamento", pedido);
       const { data, error } = resposta;
