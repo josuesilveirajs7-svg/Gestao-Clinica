@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de configurações de um sistema para clínicas: nome, logo, paletas de cores, fontes e contatos, com prévia ao vivo do app. Parecida com um editor de tema de marca.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=88">
+  <link rel="stylesheet" href="estilo.css?v=89">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=88"></script>
-  <script src="comum.js?v=88"></script>
+  <script src="config.js?v=89"></script>
+  <script src="comum.js?v=89"></script>
 </head>
 <body>
   <header class="topo">
@@ -249,6 +249,15 @@
         <input id="documento" data-campo="documento" maxlength="18" inputmode="numeric">
         <label for="cidade">Cidade</label>
         <input id="cidade" data-campo="cidade" maxlength="60" placeholder="Fortaleza">
+        <div id="bloco-assinatura" class="oculto">
+          <label>Assinatura no recibo</label>
+          <p class="dica">Foto da assinatura (e carimbo) em fundo claro. Aparece no recibo acima do nome. Até 1 MB.</p>
+          <div id="ass-previa" style="background:#fff;border:1px dashed #c9d2dc;border-radius:10px;min-height:70px;display:flex;align-items:center;justify-content:center;padding:8px;margin-bottom:8px"></div>
+          <div class="duas-colunas">
+            <label class="botao secundario" style="text-align:center;cursor:pointer">Enviar assinatura<input type="file" id="arquivo-ass" accept="image/*" hidden></label>
+            <button type="button" class="secundario" id="remover-ass">Remover</button>
+          </div>
+        </div>
       </section>
       <!-- ===== Nota fiscal ===== -->
       <section class="cartao so-dono-config so-servicos">
@@ -732,7 +741,23 @@
     document.querySelectorAll("[data-campo]").forEach((el) =>
       el.addEventListener("input", () => mudar(el.dataset.campo, el.value.trim())));
 
+    function atualizarAssinatura() {
+      document.getElementById("ass-previa").innerHTML = rascunho.assinatura_url
+        ? `<img src="${escapar(rascunho.assinatura_url)}" alt="Assinatura" style="max-height:110px;max-width:100%">`
+        : `<small class="dica">Sem assinatura cadastrada</small>`;
+    }
+    document.getElementById("arquivo-ass").addEventListener("change", async (e) => {
+      const arquivo = e.target.files[0];
+      if (!arquivo) return;
+      if (arquivo.size > 1024 * 1024) { mostrarAviso("A assinatura deve ter até 1 MB.", "erro"); return; }
+      try { mudar("assinatura_url", await enviarLogo(clinica.id, arquivo)); mostrarAviso("Assinatura carregada. Toque em Salvar para confirmar."); }
+      catch (erro) { console.error(erro); mostrarAviso("Não foi possível enviar a assinatura.", "erro"); }
+      e.target.value = "";
+    });
+    document.getElementById("remover-ass").addEventListener("click", () => mudar("assinatura_url", ""));
+
     function atualizarPrevia() {
+      if (clinica && "assinatura_url" in clinica) { document.getElementById("bloco-assinatura").classList.remove("oculto"); atualizarAssinatura(); }
       aplicarMarca(rascunho, document.getElementById("previa"));
       document.getElementById("logo-atual").innerHTML = rascunho.logo_url
         ? `<img src="${rascunho.logo_url}" alt="Logo">`
@@ -809,7 +834,7 @@
       // Só os campos editáveis vão para o banco
       const dados = {};
       ["nome", "slogan", "logo_url", "fonte_titulo", "fonte_texto", "whatsapp", "instagram", "email", "endereco", "registro",
-       "responsavel", "documento", "cidade"]
+       "responsavel", "documento", "cidade"].concat("assinatura_url" in clinica ? ["assinatura_url"] : [])
         .concat(CORES.map(([c]) => c))
         .forEach((campo) => (dados[campo] = rascunho[campo] || null));
       dados.modalidades = rascunho.modalidades;

@@ -1965,6 +1965,8 @@ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 -- pacote (longo e impossível de adivinhar). Não mostra nada clínico.
 -- Pode rodar quantas vezes quiser.
 -- =====================================================================
+alter table pacotes_paciente add column if not exists sessoes_anteriores int not null default 0;
+
 create or replace function pacote_publico(p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v pacotes_paciente; c clinicas; pac pacientes; usadas int; agendadas int;
@@ -1977,6 +1979,7 @@ begin
   select count(*) filter (where a.status = 'atendido' or (coalesce(c.falta_desconta, false) and a.status = 'faltou')),
          count(*) filter (where a.status in ('agendado', 'confirmado', 'solicitado'))
     into usadas, agendadas from agendamentos a where a.pacote_paciente_id = v.id;
+  usadas := usadas + coalesce(v.sessoes_anteriores, 0);
   return jsonb_build_object('servico_id', v.servico_id,
     'nome', v.nome, 'sessoes_total', v.sessoes_total, 'usadas', usadas, 'agendadas', agendadas,
     'restantes', greatest(v.sessoes_total - usadas, 0), 'validade', v.validade, 'data_compra', v.data_compra,
@@ -2017,6 +2020,7 @@ begin
   select count(*) filter (where a.status = 'atendido' or (coalesce(c.falta_desconta, false) and a.status = 'faltou')),
          count(*) filter (where a.status in ('agendado', 'confirmado', 'solicitado'))
     into usadas, agendadas from agendamentos a where a.pacote_paciente_id = v.id;
+  usadas := usadas + coalesce(v.sessoes_anteriores, 0);
   if usadas + agendadas >= v.sessoes_total then
     return jsonb_build_object('ok', false, 'erro', 'Todas as sessões deste pacote já estão feitas ou agendadas.'); end if;
   select count(*) into pendentes from agendamentos where pacote_paciente_id = v.id and status = 'solicitado';
@@ -3005,3 +3009,6 @@ update servicos s set
 from clinicas k, categorias c
 where s.clinica_id = k.id and k.apelido = 'patricia-castro' and c.id = s.categoria_id
   and s.nome <> 'Upgrade';
+
+-- ################ assinatura_recibo ################
+alter table clinicas add column if not exists assinatura_url text;

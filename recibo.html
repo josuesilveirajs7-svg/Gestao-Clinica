@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Recibo</title>
   <meta name="claude:search" content="Recibo de pagamento para imprimir ou salvar em PDF, com a marca da clínica, valor por extenso, dados do paciente e assinatura do profissional.">
-  <link rel="stylesheet" href="estilo.css?v=88">
+  <link rel="stylesheet" href="estilo.css?v=89">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=88"></script>
-  <script src="comum.js?v=88"></script>
+  <script src="config.js?v=89"></script>
+  <script src="comum.js?v=89"></script>
   <style>
     .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
     .barra-recibo .botao, .barra-recibo button { flex: 1; }
@@ -23,6 +23,7 @@
     .titulo-recibo strong { font-size: 1.5rem; color: var(--cor-secundaria); }
     .texto-recibo { line-height: 1.8; text-align: justify; }
     .assinatura { margin-top: 60px; text-align: center; }
+    .assinatura .ass-img { display: block; margin: 0 auto -26px; max-height: 150px; max-width: 80%; position: relative; z-index: 1; }
     .assinatura .linha { border-top: 1px solid #333; width: 70%; margin: 0 auto 6px; }
     .assinatura small { color: #6b7785; display: block; }
     @media print {
@@ -84,6 +85,7 @@
         <p class="texto-recibo">Para clareza, firmo o presente recibo.</p>
         <p style="text-align:right;margin-top:30px">${escapar(clinica.cidade || "")}${clinica.cidade ? ", " : ""}${dataExtenso}.</p>
         <div class="assinatura">
+          ${clinica.assinatura_url ? `<img class="ass-img" src="${escapar(clinica.assinatura_url)}" alt="Assinatura">` : ""}
           <div class="linha"></div>
           <strong>${quemRecebe}</strong>
           ${clinica.registro ? `<small>${escapar(clinica.registro)}</small>` : ""}
