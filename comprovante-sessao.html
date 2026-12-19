@@ -6,10 +6,10 @@
   <title>Comprovante de atendimento</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=91">
+  <link rel="stylesheet" href="estilo.css?v=92">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=91"></script>
-  <script src="comum.js?v=91"></script>
+  <script src="config.js?v=92"></script>
+  <script src="comum.js?v=92"></script>
   <style>
     .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
     .barra-recibo button { flex: 1; }
@@ -97,27 +97,38 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name;
       document.body.appendChild(a); a.click(); a.remove();
     }
+    // Guarda o PDF no Storage e devolve o link para abrir direto no celular do paciente
+    async function guardarPdf(arquivo) {
+      if (MODO_DEMO) return ENDERECO_PUBLICO + "comprovante-sessao.pdf";
+      const u = await usuarioAtual();
+      const caminho = `${u.clinica_id}/${id}-${Date.now()}.pdf`;
+      const { error } = await banco.storage.from("comprovantes").upload(caminho, arquivo, { contentType: "application/pdf" });
+      if (error) throw error;
+      return banco.storage.from("comprovantes").getPublicUrl(caminho).data.publicUrl;
+    }
     async function prepararEnvio() {
       const enviar = document.getElementById("b-enviar"), baixarB = document.getElementById("b-baixar");
       enviar.classList.remove("oculto"); baixarB.classList.remove("oculto"); document.getElementById("b-voltar").classList.remove("oculto");
       try {
         await gerarPdf();
-        enviar.disabled = false; baixarB.disabled = false;
-        enviar.textContent = "Enviar PDF pelo WhatsApp";
-        baixarB.onclick = () => baixar(arquivoPdf);
-        enviar.onclick = async () => {
-          const dados = { files: [arquivoPdf], text: textoEnvio() };
-          if (navigator.canShare && navigator.canShare(dados)) {
-            try { await navigator.share(dados); } catch (e) { if (e.name !== "AbortError") console.error(e); }
-          } else {
-            // Computador: baixa o PDF e abre a conversa para anexar
-            baixar(arquivoPdf);
-            window.open(`https://wa.me/${telEnvio.length <= 11 ? "55" : ""}${telEnvio}?text=${encodeURIComponent(textoEnvio())}`, "_blank");
-            alert("O PDF foi baixado. Na conversa do WhatsApp, toque no clipe e anexe o arquivo.");
-          }
+        baixarB.disabled = false; baixarB.onclick = () => baixar(arquivoPdf);
+        if (telEnvio.length < 10) { enviar.textContent = "Paciente sem WhatsApp cadastrado"; return; }
+        enviar.textContent = "Guardando PDF...";
+        const link = await guardarPdf(arquivoPdf);
+        enviar.disabled = false;
+        enviar.textContent = "Enviar no WhatsApp do paciente";
+        enviar.onclick = () => {
+          const numero = telEnvio.length <= 11 ? "55" + telEnvio : telEnvio;
+          const texto = textoEnvio().replace("\n\nObrigado", `\n\nSeu comprovante em PDF: ${link}\n\nObrigado`);
+          window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
         };
-      } catch (e) { console.error(e); enviar.textContent = "Não foi possível gerar o PDF"; }
+      } catch (e) {
+        console.error(e);
+        enviar.textContent = "Não foi possível preparar o envio";
+        mostrarAviso?.("Rode o arquivo comprovante_sessao.sql no Supabase (parte do PDF).", "erro");
+      }
     }
+
     const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
     const ONDE = { domicilio: "no seu domicílio", clinica: "na clínica", online: "online", loja: "no local" };
 

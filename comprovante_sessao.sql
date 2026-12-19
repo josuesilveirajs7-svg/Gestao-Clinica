@@ -47,3 +47,9 @@ begin
       'fonte_titulo', c.fonte_titulo, 'fonte_texto', c.fonte_texto));
 end $$;
 grant execute on function sessao_publica(uuid) to anon, authenticated;
+
+-- PDF do comprovante: fica guardado e o link abre direto no celular do paciente
+insert into storage.buckets (id, name, public) values ('comprovantes', 'comprovantes', true) on conflict (id) do nothing;
+drop policy if exists "comprovantes: equipe envia" on storage.objects;
+create policy "comprovantes: equipe envia" on storage.objects for insert to authenticated
+  with check (bucket_id = 'comprovantes' and (storage.foldername(name))[1] = minha_clinica()::text);
