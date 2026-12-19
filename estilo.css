@@ -1016,3 +1016,7 @@ body.sheet-aberta { overflow: hidden; }
 .resumo-escolha span { background: var(--cor-clara); color: var(--cor-secundaria); font-size: .8rem; font-weight: 700; padding: 5px 12px; border-radius: 99px; }
 .periodo { margin: 14px 0 6px; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #6b7785; }
 #area-horarios label { margin-top: 10px; }
+.btn-voltar { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--cor-secundaria); border: 2px solid var(--cor-clara); border-radius: 999px;
+  padding: 9px 18px 9px 14px; font-weight: 700; font-size: .92rem; margin: 0 0 14px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.btn-voltar span { font-size: 1.3rem; line-height: 1; margin-top: -2px; }
+.etapas li.feita { cursor: pointer; color: var(--cor-primaria); font-weight: 700; }
