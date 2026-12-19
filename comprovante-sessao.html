@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprovante de atendimento</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="estilo.css?v=90">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=90"></script>
+  <script src="comum.js?v=90"></script>
+  <style>
+    .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
+    .barra-recibo button { flex: 1; }
+    .folha { background: #fff; max-width: 760px; margin: 0 auto 40px; padding: 36px 40px; box-shadow: var(--sombra);
+             border-top: 8px solid var(--cor-primaria); font-size: 15px; }
+    .folha-topo { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #e1e6ec; padding-bottom: 18px; }
+    .folha-topo .logo { width: 72px; height: 72px; box-shadow: none; border: 1px solid #e1e6ec; }
+    .folha-topo h1 { margin: 0; font-size: 1.4rem; }
+    .folha-topo small { color: #6b7785; display: block; }
+    .titulo-recibo { margin: 24px 0 14px; }
+    .titulo-recibo h2 { margin: 0; letter-spacing: .04em; font-size: 1.25rem; }
+    .texto-recibo { line-height: 1.8; text-align: justify; }
+    .destaque-sessao { display: flex; align-items: center; gap: 16px; background: var(--cor-clara); border-radius: 14px; padding: 14px 18px; margin: 18px 0; }
+    .destaque-sessao .num { font-size: 2.2rem; font-weight: 800; color: var(--cor-secundaria); line-height: 1; }
+    .destaque-sessao small { display: block; color: #4a5866; }
+    .dados-sessao { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+    .dados-sessao td { padding: 7px 0; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+    .dados-sessao td:first-child { color: #6b7785; width: 34%; }
+    .feito { background: #f7f9fb; border-left: 4px solid var(--cor-destaque, var(--cor-primaria)); border-radius: 8px; padding: 10px 14px; margin: 12px 0; white-space: pre-line; line-height: 1.6; }
+    .assinatura { margin-top: 40px; text-align: center; }
+    .assinatura .ass-img { display: block; margin: 0 auto -26px; max-height: 150px; max-width: 80%; position: relative; z-index: 1; }
+    .assinatura .linha { border-top: 1px solid #333; width: 70%; margin: 0 auto 6px; }
+    .assinatura small { color: #6b7785; display: block; }
+    @media print {
+      body { background: #fff; }
+      .barra-recibo, .faixa-demo { display: none !important; }
+      .folha { box-shadow: none; margin: 0; max-width: none; padding: 10mm 6mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-recibo"><button type="button" onclick="window.print()">Salvar em PDF / imprimir</button></div>
+  <article class="folha" id="folha"><p class="dica">Carregando...</p></article>
+  <script>
+    const id = new URLSearchParams(location.search).get("id");
+    const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const ONDE = { domicilio: "no seu domicílio", clinica: "na clínica", online: "online", loja: "no local" };
+
+    async function obter() {
+      if (MODO_DEMO) {
+        const a = (await listarPor("agendamentos", "id", id))[0];
+        if (!a || a.status !== "atendido") return null;
+        const c = await carregarClinica();
+        const pac = (await listar("pacientes")).find((x) => x.id === a.paciente_id);
+        const sv = (await listar("servicos")).find((x) => x.id === a.servico_id);
+        const pr = (await listar("profissionais").catch(() => [])).find((x) => x.id === a.profissional_id);
+        let pacote = null;
+        if (a.pacote_paciente_id) {
+          const v = (await carregarPacotesComUso(null, !!c.falta_desconta)).find((x) => x.id === a.pacote_paciente_id);
+          const ags = await listarPor("agendamentos", "pacote_paciente_id", v.id);
+          pacote = { nome: v.nome, total: v.sessoes_total, numero: numeroDaSessao(v, ags, a, !!c.falta_desconta), restantes: v.restantes };
+        }
+        return { paciente: pac?.nome, servico: sv?.nome, descricao: sv?.descricao, data: a.data, hora: String(a.hora).slice(0, 5),
+                 duracao_min: a.duracao_min, modalidade: a.modalidade, profissional: pr?.nome, resumo: a.resumo_sessao, pacote, clinica: c };
+      }
+      const { data, error } = await banco.rpc("sessao_publica", { p_id: id });
+      if (error) console.error(error);
+      return data;
+    }
+
+    async function iniciar() {
+      const s = id ? await obter() : null;
+      const folha = document.getElementById("folha");
+      if (!s) { aplicarMarca(MARCA_JP); folha.innerHTML = `<h2>Comprovante não encontrado</h2><p>Confira o link que você recebeu ou fale com quem te atende.</p>`; return; }
+      const c = s.clinica;
+      aplicarMarca(c);
+      document.title = "Comprovante – " + c.nome;
+      const d = paraData(s.data);
+      const dataExtenso = `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+      const contato = [c.registro, c.whatsapp].filter(Boolean).map(escapar).join(" · ");
+      const p = s.pacote;
+      const faltam = p ? (p.restantes === 0 ? "Este foi o último atendimento do pacote. Pacote concluído!" : p.restantes === 1 ? "Resta 1 sessão no pacote." : `Restam ${p.restantes} sessões no pacote.`) : "";
+      folha.innerHTML = `
+        <div class="folha-topo">
+          <div class="logo" data-marca="logo"></div>
+          <div><h1>${escapar(c.nome)}</h1><small>${contato}</small>${c.endereco ? `<small>${escapar(c.endereco)}</small>` : ""}</div>
+        </div>
+        <div class="titulo-recibo"><h2>COMPROVANTE DE ATENDIMENTO</h2></div>
+        <p class="texto-recibo">Declaramos que <strong>${escapar(s.paciente)}</strong> realizou o atendimento de
+          <strong>${escapar(s.servico)}</strong> em <strong>${dataExtenso}</strong>, às ${escapar(s.hora)}${s.duracao_min ? `, com duração de ${s.duracao_min} minutos` : ""}${s.modalidade && ONDE[s.modalidade] ? `, ${ONDE[s.modalidade]}` : ""}${s.profissional ? `, com ${escapar(s.profissional)}` : ""}.</p>
+        ${p ? `<div class="destaque-sessao"><div class="num">${p.numero}/${p.total}</div>
+          <div><strong>${p.numero}ª sessão do pacote</strong><small>${escapar(p.nome)}</small><small>${faltam}</small></div></div>` : ""}
+        ${s.resumo || s.descricao ? `<h3 class="subtitulo-form">O que foi realizado</h3><div class="feito">${escapar(s.resumo || s.descricao)}</div>` : ""}
+        <p style="text-align:right;margin-top:26px">${escapar(c.cidade || "")}${c.cidade ? ", " : ""}${dataExtenso}.</p>
+        <div class="assinatura">
+          ${c.assinatura_url ? `<img class="ass-img" src="${escapar(c.assinatura_url)}" alt="Assinatura">` : ""}
+          <div class="linha"></div>
+          <strong>${escapar(c.responsavel || c.nome)}</strong>
+          ${c.registro ? `<small>${escapar(c.registro)}</small>` : ""}
+        </div>`;
+      aplicarMarca(c);
+    }
+    iniciar();
+  </script>
+</body>
+</html>

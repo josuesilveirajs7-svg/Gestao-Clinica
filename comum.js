@@ -368,7 +368,8 @@ const DEMO_DADOS = {
   agendamentos: [
     { id: "a1", paciente_id: "p1", servico_id: "s1", data: HOJE_DEMO, hora: "13:00", duracao_min: 60, modalidade: "domicilio", preco: 180, status: "confirmado" },
     { id: "a2", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "15:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "agendado" },
-    { id: "a3", paciente_id: "p2", servico_id: "s2", data: somarDiasDemo(1), hora: "10:00", duracao_min: 60, modalidade: "clinica", preco: 110, status: "solicitado", origem: "online" }
+    { id: "a3", paciente_id: "p2", servico_id: "s2", data: somarDiasDemo(1), hora: "10:00", duracao_min: 60, modalidade: "clinica", preco: 110, status: "solicitado", origem: "online" },
+    { id: "a9", paciente_id: "p2", servico_id: "s3", data: HOJE_DEMO, hora: "08:00", duracao_min: 60, modalidade: "domicilio", preco: null, status: "atendido", pacote_paciente_id: "pp1" }
   ],
   bloqueios: [],
   registros: [],
@@ -388,7 +389,7 @@ const DEMO_DADOS = {
   ],
   pacotes_paciente: [
     { id: "pp1", paciente_id: "p2", pacote_id: "pc1", nome: "Pacote 10 sessões – Drenagem", servico_id: "s3",
-      sessoes_total: 10, preco: 900, data_compra: HOJE_DEMO, validade: null, pagamento_id: "pg2", cancelado: false }
+      sessoes_total: 10, sessoes_anteriores: 2, preco: 900, data_compra: HOJE_DEMO, validade: null, pagamento_id: "pg2", cancelado: false }
   ],
   pagamentos: [
     { id: "pg1", paciente_id: "p1", agendamento_id: "a1", descricao: "Fisioterapia traumato-ortopédica", valor: 180,
@@ -896,6 +897,12 @@ function calcularUso(p, ags, faltaDesconta) {
   else if (p.validade && p.validade < dataISO()) situacao = "vencido";
   else if ((restantes <= 2 && p.sessoes_total > 2) || (p.validade && p.validade <= somarDias(dataISO(), 7))) situacao = "acabando";
   return { ...p, usadas, agendadas, restantes, livres, situacao };
+}
+// Número da sessão dentro do pacote (contando as feitas antes do sistema), até o atendimento "a"
+function numeroDaSessao(pacote, ags, a, faltaDesconta) {
+  const conta = (x) => x.status === "atendido" || (faltaDesconta && x.status === "faltou");
+  const chave = (x) => `${x.data} ${String(x.hora).slice(0, 5)} ${x.id}`;
+  return (Number(pacote.sessoes_anteriores) || 0) + ags.filter((x) => conta(x) && chave(x) <= chave(a)).length;
 }
 const SITUACAO_PACOTE = { ativo: "Ativo", acabando: "Acabando", vencido: "Vencido", concluido: "Concluído", cancelado: "Cancelado" };
 
