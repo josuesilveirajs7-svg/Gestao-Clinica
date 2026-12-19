@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Financeiro de um sistema para clínicas: resumo do mês com recebido, a receber e atrasado, recebimentos por forma de pagamento, lista de contas a receber e recibo para imprimir.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=86">
+  <link rel="stylesheet" href="estilo.css?v=88">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=86"></script>
-  <script src="comum.js?v=86"></script>
+  <script src="config.js?v=88"></script>
+  <script src="comum.js?v=88"></script>
 </head>
 <body>
   <header class="topo">
@@ -103,6 +103,7 @@
       await carregar();
       // Veio da agenda: já abre o recebimento preenchido
       if (params.get("agendamento")) await abrirDaAgenda(params.get("agendamento"));
+      if (params.get("nota") && [...pagamentos, ...atrasados].some((x) => x.id === params.get("nota"))) { abrirNota(params.get("nota")); history.replaceState(null, "", "financeiro.html"); }
     }
 
     // ---------- Carregar o mês ----------
@@ -208,20 +209,33 @@
       document.getElementById("janela-detalhe").classList.remove("oculto");
     }
 
-    async function salvar(registro, mensagem) {
+    async function salvar(registro, mensagem, oferecerDocumento) {
       try {
-        await gravar("pagamentos", registro);
+        const salvo = await gravar("pagamentos", registro);
         fecharJanelas();
         mostrarAviso(mensagem);
         await carregar();
+        const idPago = salvo?.id || registro.id;
+        if (oferecerDocumento && registro.status === "pago" && idPago) perguntarDocumento(idPago);
       } catch (erro) { console.error(erro); mostrarAviso("Erro ao salvar. Tente de novo.", "erro"); }
+    }
+    // Logo depois de registrar um pagamento: gerar recibo, nota fiscal ou deixar para depois
+    function perguntarDocumento(id) {
+      document.getElementById("detalhe").innerHTML = `
+        <div class="pronto"><div class="icone-pronto">✓</div><h2>Pagamento registrado!</h2>
+        <p>Quer gerar o documento agora?</p>
+        <a class="botao largo" href="recibo.html?id=${id}">Gerar recibo</a>
+        <button type="button" class="largo" onclick="abrirNota('${id}')">Gerar nota fiscal (NFS-e)</button>
+        <button type="button" class="secundario largo" onclick="fecharJanelas()">Gerar depois</button>
+        <p class="dica">Você também pode gerar depois, abrindo o recebimento aqui no Financeiro.</p></div>`;
+      document.getElementById("janela-detalhe").classList.remove("oculto");
     }
     function cobrar(id) {
       const p = [...pagamentos, ...atrasados].find((x) => x.id === id);
       const pac = pacientes.find((x) => x.id === p.paciente_id);
       abrirCobranca({ valor: p.valor, descricao: p.descricao, telefone: pac?.telefone, nome: pac?.nome, txid: "PG" + String(p.id).replace(/\W/g, "").slice(0, 10) });
     }
-    const marcarPago = (id) => salvar({ id, status: "pago", data_pagamento: dataISO() }, "Marcado como pago!");
+    const marcarPago = (id) => salvar({ id, status: "pago", data_pagamento: dataISO() }, "Marcado como pago!", true);
     function cancelar(id, botao) {
       // Confirmação dentro da própria janela (sem caixas do navegador)
       if (botao.dataset.confirmar) return salvar({ id, status: "cancelado" }, "Recebimento cancelado.");
@@ -293,7 +307,7 @@
       };
       const botao = document.getElementById("botao-salvar");
       botao.disabled = true;
-      await salvar(registro, "Recebimento salvo!");
+      await salvar(registro, "Recebimento salvo!", !editando.id || editando.status !== "pago");
       botao.disabled = false;
       if (params.get("agendamento")) history.replaceState(null, "", "financeiro.html");
     });

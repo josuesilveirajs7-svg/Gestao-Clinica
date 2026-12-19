@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Pacotes de sessões de um sistema para clínicas: pacotes vendidos com barra de progresso de sessões usadas, alertas de pacote acabando ou vencido, catálogo de pacotes e venda com registro do pagamento.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=86">
+  <link rel="stylesheet" href="estilo.css?v=88">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=86"></script>
-  <script src="comum.js?v=86"></script>
+  <script src="config.js?v=88"></script>
+  <script src="comum.js?v=88"></script>
 </head>
 <body>
   <header class="topo">
@@ -429,6 +429,10 @@
           ${situacaoVenda === "pendente" ? `<p>O pagamento ficou a receber. Quer cobrar agora?</p>
           <button type="button" class="largo" id="botao-cobrar-pacote">Cobrar ${dinheiro(preco)} (Pix ou cartão)</button>` : ""}
           ${p.telefone ? `<a class="botao largo" target="_blank" rel="noopener" href="https://wa.me/55${String(p.telefone).replace(/\D/g, "")}?text=${encodeURIComponent(`Olá, ${p.nome.split(" ")[0]}! Este é o link do seu ${nome}. Por ele você acompanha as sessões e agenda as próximas sem pagar de novo:\n${linkPacote(vendido.id)}\n${clinica.nome}`)}">Enviar link do pacote ao paciente</a>` : ""}
+          ${situacaoVenda === "pago" && pagamentoId ? `<p>Pagamento registrado. Quer gerar o documento agora?</p>
+          <a class="botao largo" href="recibo.html?id=${pagamentoId}">Gerar recibo</a>
+          <a class="botao largo secundario-link" href="financeiro.html?nota=${pagamentoId}">Gerar nota fiscal (NFS-e)</a>
+          <p class="dica">Ou gere depois, pelo Financeiro.</p>` : ""}
           <p>Quer colher a assinatura do contrato agora?</p>
           <a class="botao largo ${situacaoVenda === "pendente" ? "secundario-link" : ""}" href="termos.html?paciente=${p.id}&pacote=${vendido.id}&novo=contrato">Assinar contrato</a>
           <button type="button" class="secundario largo" onclick="fecharJanelas()">Depois</button></div>`;
