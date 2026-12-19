@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=90">
+  <link rel="stylesheet" href="estilo.css?v=91">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=90"></script>
-  <script src="comum.js?v=90"></script>
+  <script src="config.js?v=91"></script>
+  <script src="comum.js?v=91"></script>
 </head>
 <body>
   <header class="topo">
@@ -309,10 +309,10 @@
         </div>
         ${a.status === "atendido" ? `<div class="bloco-comprovante">
           <label for="resumo-sessao">Comprovante da sessão</label>
-          <p class="dica">${a.pacote_paciente_id ? "Mostra a sessão do pacote (ex.: 3 de 10), " : "Mostra "}a data, o serviço e a sua assinatura. Escreva abaixo o que foi feito (sem dados clínicos).</p>
+          <p class="dica">${a.pacote_paciente_id ? "Gera um PDF com a sessão do pacote (ex.: 3 de 10), " : "Gera um PDF com "}a data, o serviço e a sua assinatura. Escreva abaixo o que foi feito (sem dados clínicos).</p>
           <textarea id="resumo-sessao" rows="3" maxlength="400" placeholder="Ex.: Sessão de fisioterapia com exercícios de fortalecimento e orientações para casa.">${escapar(a.resumo_sessao || "")}</textarea>
           <div class="acoes-rapidas">
-            <button type="button" ${tel ? "" : "disabled"} onclick="enviarComprovante('${a.id}', this)">Enviar comprovante no WhatsApp</button>
+            <button type="button" ${tel ? "" : "disabled"} onclick="enviarComprovante('${a.id}', this)">Enviar comprovante (PDF)</button>
             <button type="button" class="secundario" onclick="enviarComprovante('${a.id}', this, true)">Ver</button>
           </div>${tel ? "" : `<small class="dica">Cadastre o telefone do paciente para enviar.</small>`}
         </div>` : ""}
@@ -377,20 +377,10 @@ ${(() => {
       try {
         if (resumo !== (a.resumo_sessao || "")) { await gravar("agendamentos", { id, resumo_sessao: resumo || null }); a.resumo_sessao = resumo || null; }
       } catch (erro) { console.error(erro); mostrarAviso("Não consegui guardar o texto. Rode o arquivo comprovante_sessao.sql no Supabase.", "erro"); botao.disabled = false; return; }
-      const base = (ENDERECO_PUBLICO || location.href.replace(/[^/]*$/, ""));
-      const link = base + "comprovante-sessao.html?id=" + id + (MODO_DEMO ? "&demo=" + (DEMO_LINK || 1) : "");
       botao.disabled = false;
-      if (soVer) { window.open(link, "_blank"); return; }
-      let sessao = "";
-      if (a.pacote_paciente_id) {
-        try {
-          const pk = pacotesPac.find((x) => x.id === a.pacote_paciente_id);
-          const ags = await listarPor("agendamentos", "pacote_paciente_id", a.pacote_paciente_id);
-          sessao = ` Foi a ${numeroDaSessao(pk, ags, a, !!clinica?.falta_desconta)}ª sessão do seu pacote de ${pk.sessoes_total}.`;
-        } catch (e) { console.warn(e); }
-      }
-      const msg = `Olá, ${p.nome.split(" ")[0]}! Segue o comprovante do seu atendimento de ${s.nome} do dia ${a.data.split("-").reverse().join("/")}.${sessao}\n\n${link}\n\nObrigado(a) pela confiança!`;
-      window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`, "_blank");
+      const demo = MODO_DEMO ? "&demo=" + (DEMO_LINK || 1) : "";
+      // A página do comprovante monta o PDF e oferece o envio para o WhatsApp
+      location.href = "comprovante-sessao.html?id=" + id + (soVer ? "" : "&whats=" + (tel || "1")) + demo;
     }
 
     async function mudarStatus(id, status) {

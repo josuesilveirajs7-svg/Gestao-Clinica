@@ -6,10 +6,10 @@
   <title>Comprovante de atendimento</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=90">
+  <link rel="stylesheet" href="estilo.css?v=91">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=90"></script>
-  <script src="comum.js?v=90"></script>
+  <script src="config.js?v=91"></script>
+  <script src="comum.js?v=91"></script>
   <style>
     .barra-recibo { display: flex; gap: 8px; max-width: 760px; margin: 16px auto; padding: 0 16px; }
     .barra-recibo button { flex: 1; }
@@ -42,10 +42,82 @@
   </style>
 </head>
 <body>
-  <div class="barra-recibo"><button type="button" onclick="window.print()">Salvar em PDF / imprimir</button></div>
+  <div class="barra-recibo" id="barra">
+    <button type="button" id="b-enviar" class="oculto" disabled>Preparando PDF...</button>
+    <button type="button" id="b-baixar" class="secundario oculto" disabled>Baixar PDF</button>
+    <button type="button" id="b-imprimir" class="secundario" onclick="window.print()">Imprimir</button>
+    <button type="button" id="b-voltar" class="secundario oculto" onclick="history.back()">Voltar</button>
+  </div>
   <article class="folha" id="folha"><p class="dica">Carregando...</p></article>
   <script>
-    const id = new URLSearchParams(location.search).get("id");
+    const parametros = new URLSearchParams(location.search);
+    const id = parametros.get("id");
+    const telEnvio = (parametros.get("whats") || "").replace(/\D/g, "");   // só quando a clínica abre para enviar
+    let dadosSessao = null, arquivoPdf = null;
+
+    function carregarScript(url) {
+      return new Promise((ok, erro) => {
+        const el = document.createElement("script"); el.src = url; el.onload = ok; el.onerror = () => erro(new Error("Não carregou " + url));
+        document.head.appendChild(el);
+      });
+    }
+    // Troca as imagens por cópias embutidas (evita falha de segurança ao desenhar)
+    async function embutirImagens(raiz) {
+      for (const img of raiz.querySelectorAll("img")) {
+        if (img.src.startsWith("data:")) continue;
+        try {
+          const blob = await (await fetch(img.src, { mode: "cors" })).blob();
+          img.src = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsDataURL(blob); });
+          await img.decode().catch(() => {});
+        } catch (e) { console.warn("Imagem não embutida:", e); }
+      }
+    }
+    async function gerarPdf() {
+      if (arquivoPdf) return arquivoPdf;
+      await carregarScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+      await carregarScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
+      const folha = document.getElementById("folha");
+      await embutirImagens(folha);
+      const canvas = await html2canvas(folha, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: "mm", format: "a4" });
+      const largura = 190, altura = canvas.height * largura / canvas.width;
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 10, 10, largura, Math.min(altura, 277));
+      const nome = `Comprovante - ${(dadosSessao.paciente || "atendimento").split(" ")[0]} - ${dadosSessao.data}.pdf`;
+      arquivoPdf = new File([pdf.output("blob")], nome, { type: "application/pdf" });
+      return arquivoPdf;
+    }
+    function textoEnvio() {
+      const s = dadosSessao, p = s.pacote;
+      const dia = s.data.split("-").reverse().join("/");
+      return `Olá, ${(s.paciente || "").split(" ")[0]}! Segue o comprovante do seu atendimento de ${s.servico} do dia ${dia}.` +
+        (p ? ` Foi a ${p.numero}ª sessão do seu pacote de ${p.total}.` : "") + `\n\nObrigado(a) pela confiança!`;
+    }
+    function baixar(arquivo) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    async function prepararEnvio() {
+      const enviar = document.getElementById("b-enviar"), baixarB = document.getElementById("b-baixar");
+      enviar.classList.remove("oculto"); baixarB.classList.remove("oculto"); document.getElementById("b-voltar").classList.remove("oculto");
+      try {
+        await gerarPdf();
+        enviar.disabled = false; baixarB.disabled = false;
+        enviar.textContent = "Enviar PDF pelo WhatsApp";
+        baixarB.onclick = () => baixar(arquivoPdf);
+        enviar.onclick = async () => {
+          const dados = { files: [arquivoPdf], text: textoEnvio() };
+          if (navigator.canShare && navigator.canShare(dados)) {
+            try { await navigator.share(dados); } catch (e) { if (e.name !== "AbortError") console.error(e); }
+          } else {
+            // Computador: baixa o PDF e abre a conversa para anexar
+            baixar(arquivoPdf);
+            window.open(`https://wa.me/${telEnvio.length <= 11 ? "55" : ""}${telEnvio}?text=${encodeURIComponent(textoEnvio())}`, "_blank");
+            alert("O PDF foi baixado. Na conversa do WhatsApp, toque no clipe e anexe o arquivo.");
+          }
+        };
+      } catch (e) { console.error(e); enviar.textContent = "Não foi possível gerar o PDF"; }
+    }
     const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
     const ONDE = { domicilio: "no seu domicílio", clinica: "na clínica", online: "online", loja: "no local" };
 
@@ -76,6 +148,7 @@
       const folha = document.getElementById("folha");
       if (!s) { aplicarMarca(MARCA_JP); folha.innerHTML = `<h2>Comprovante não encontrado</h2><p>Confira o link que você recebeu ou fale com quem te atende.</p>`; return; }
       const c = s.clinica;
+      dadosSessao = s;
       aplicarMarca(c);
       document.title = "Comprovante – " + c.nome;
       const d = paraData(s.data);
@@ -102,6 +175,7 @@
           ${c.registro ? `<small>${escapar(c.registro)}</small>` : ""}
         </div>`;
       aplicarMarca(c);
+      if (parametros.has("whats")) prepararEnvio();
     }
     iniciar();
   </script>
