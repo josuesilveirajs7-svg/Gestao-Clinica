@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=80">
+  <link rel="stylesheet" href="estilo.css?v=81">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=80"></script>
-  <script src="comum.js?v=80"></script>
+  <script src="config.js?v=81"></script>
+  <script src="comum.js?v=81"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -33,8 +33,8 @@
       <div class="banner-pacote oculto" id="banner-pacote"></div>
       <!-- 1. Serviço -->
       <section id="passo-1">
-        <h2>Escolha o seu atendimento</h2>
-        <p class="intro-agendar">Toque no que você quer. Depois é só escolher o dia e informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
+        <h2 id="titulo-passo1">Escolha o seu atendimento</h2>
+        <p class="intro-agendar" id="intro-passo1">Toque no que você quer. Depois é só escolher o dia e informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
         <div id="lista-servicos"></div>
         <div class="ja-tenho-pacote oculto" id="ja-tenho-pacote">
           <strong>Já comprou um pacote?</strong>
@@ -284,24 +284,42 @@
     function precoTexto(s, m) {
       if (!info.mostrar_preco) return "";
       const p = s["preco_" + m];
-      return p != null ? textoPreco(p) : "";
+      return p != null ? textoPreco(p) : "Valor a combinar";
     }
 
     // ---------- 1. Serviços ----------
+    const CORES = ["var(--cor-primaria)", "var(--cor-destaque)", "var(--cor-secundaria)", "var(--cor-destaque2)"];
+    const TEXTOS = ["var(--sobre-primaria)", "#fff", "var(--sobre-secundaria)", "#3b2a00"];
+    let categoriasLista = [];
     function desenharServicos() {
       const grupos = {};
       info.servicos.forEach((s) => (grupos[s.categoria || "Outros"] ||= []).push(s));
-      let n = 0, g = 0;
-      const CORES = ["var(--cor-primaria)", "var(--cor-destaque)", "var(--cor-secundaria)", "var(--cor-destaque2)"];
-      const TEXTOS = ["var(--sobre-primaria)", "#fff", "var(--sobre-secundaria)", "#3b2a00"];
-      document.getElementById("lista-servicos").innerHTML = info.servicos.length ? Object.entries(grupos).map(([cat, lista]) => { const cor = CORES[g % 4], tx = TEXTOS[g++ % 4]; return `
-        <h3 class="titulo-grupo grupo-vit" style="--cc:${cor};--ct:${tx}"><span class="grupo-marca"></span>${escapar(cat)}</h3>
-        <div class="trilho-servicos" style="--cc:${cor};--ct:${tx}">
-        ${lista.map((s) => {
+      categoriasLista = Object.entries(grupos).map(([nome, lista], i) => ({ nome, lista, cor: CORES[i % 4], tx: TEXTOS[i % 4] }));
+      if (!categoriasLista.length) { document.getElementById("lista-servicos").innerHTML = `<p class="vazio">Nenhum serviço disponível no momento.</p>`; return; }
+      if (categoriasLista.length === 1) abrirCategoria(0, true); else mostrarCategorias();
+    }
+    function mostrarCategorias() {
+      document.getElementById("titulo-passo1").textContent = "O que você procura?";
+      document.getElementById("intro-passo1").textContent = "Escolha o tipo de atendimento para ver as opções.";
+      document.getElementById("lista-servicos").innerHTML = `<div class="grade-categorias">${categoriasLista.map((c, i) => `
+        <button type="button" class="cartao-categoria" style="--cc:${c.cor};--ct:${c.tx};animation-delay:${i * 0.09}s" onclick="abrirCategoria(${i})">
+          <span class="cc-nome">${escapar(c.nome)}</span>
+          <span class="cc-qtd">${c.lista.length} ${c.lista.length === 1 ? "atendimento" : "atendimentos"}</span>
+          <span class="cc-seta">›</span>
+        </button>`).join("")}</div>`;
+    }
+    function abrirCategoria(i, semVoltar) {
+      const c = categoriasLista[i];
+      document.getElementById("titulo-passo1").textContent = semVoltar ? "Escolha o seu atendimento" : c.nome;
+      document.getElementById("intro-passo1").textContent = "Toque no que você quer. Depois é só escolher o dia e informar seus dados: a confirmação chega pelo seu WhatsApp.";
+      document.getElementById("lista-servicos").innerHTML = `
+        ${semVoltar ? "" : `<button type="button" class="link voltar" onclick="mostrarCategorias()">‹ Voltar aos tipos de atendimento</button>`}
+        <div class="lista-vit" style="--cc:${c.cor};--ct:${c.tx}">
+        ${c.lista.map((s, n) => {
           const preco = precoTexto(s, modsDoServico(s)[0]);
           const ms = modsDoServico(s);
-          return `<button type="button" class="cartao-servico" style="animation-delay:${(n++ % 6) * 0.09}s" onclick="escolherServico('${s.id}')">
-            <span class="cs-faixa">${escapar(cat)}</span>
+          return `<button type="button" class="cartao-servico" style="animation-delay:${n * 0.07}s" onclick="escolherServico('${s.id}')">
+            <span class="cs-faixa">${escapar(c.nome)}</span>
             <span class="cs-corpo"><strong>${escapar(s.nome)}</strong>
               ${s.descricao ? `<span class="servico-desc">${escapar(s.descricao)}</span>` : ""}
               <span class="servico-meta"><span>${icone("relogio")}${duracaoTexto(s.duracao_min)}</span>
@@ -309,7 +327,8 @@
               <span class="cs-rodape">${preco ? `<span class="servico-preco">${preco}</span>` : "<span></span>"}<span class="cs-quero">Quero ›</span></span></span>
           </button>`;
         }).join("")}
-        </div>`; }).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
+        </div>`;
+      scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function escolherServico(id) {

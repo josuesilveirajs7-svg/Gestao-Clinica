@@ -986,3 +986,19 @@ body.sheet-aberta { overflow: hidden; }
 .titulo-grupo.grupo-vit { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; margin-top: 26px; }
 .grupo-marca { width: 8px; height: 26px; border-radius: 99px; background: var(--cc); flex: none; }
 .agenda-vitrine .trilho-servicos { border-bottom: 2px dashed color-mix(in srgb, var(--cc) 35%, transparent); }
+/* Tipos de atendimento (primeira tela) */
+.grade-categorias { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 8px; }
+@media (min-width: 560px) { .grade-categorias { grid-template-columns: 1fr 1fr; } }
+.cartao-categoria { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 120px; padding: 18px 20px; text-align: left;
+  background: var(--cc); color: var(--ct); border-radius: 26px; box-shadow: 0 14px 28px color-mix(in srgb, var(--cc) 40%, transparent);
+  animation: vit-desliza .6s both; transition: transform .2s; }
+.cartao-categoria::before { content: ""; position: absolute; top: -40px; right: -30px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.2); animation: vit-flutua 6s ease-in-out infinite; }
+.cartao-categoria:hover { transform: translateY(-4px); }
+.cartao-categoria:active { transform: scale(.97); }
+.cc-nome { position: relative; font-family: var(--fonte-titulo); font-size: 1.5rem; font-weight: 700; line-height: 1.15; padding-right: 40px; }
+.cc-qtd { position: relative; font-size: .9rem; opacity: .9; font-weight: 600; }
+.cc-seta { position: absolute; right: 18px; bottom: 16px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+.lista-vit { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.lista-vit .cartao-servico { width: 100%; max-width: none; }
+.lista-vit .cartao-servico .cs-corpo { min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .cartao-categoria::before { animation: none !important; } }
