@@ -7,13 +7,14 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=76">
+  <link rel="stylesheet" href="estilo.css?v=77">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=76"></script>
-  <script src="comum.js?v=76"></script>
+  <script src="config.js?v=77"></script>
+  <script src="comum.js?v=77"></script>
 </head>
-<body class="pagina-publica">
+<body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
+    <span class="bolha b1"></span><span class="bolha b2"></span><span class="bolha b3"></span>
     <div class="logo grande" data-marca="logo"></div>
     <h1 data-marca="nome"></h1>
     <p class="slogan" data-marca="slogan"></p>
@@ -35,8 +36,8 @@
       <div class="banner-pacote oculto" id="banner-pacote"></div>
       <!-- 1. Serviço -->
       <section id="passo-1">
-        <h2>Agende seu horário</h2>
-        <p class="intro-agendar">Escolha o atendimento e veja os horários livres. Depois é só informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
+        <h2>Escolha o seu atendimento</h2>
+        <p class="intro-agendar">Toque no que você quer. Depois é só escolher o dia e informar seus dados: a confirmação chega pelo seu WhatsApp.</p>
         <div id="lista-servicos"></div>
         <div class="ja-tenho-pacote oculto" id="ja-tenho-pacote">
           <strong>Já comprou um pacote?</strong>
@@ -285,21 +286,23 @@
     function desenharServicos() {
       const grupos = {};
       info.servicos.forEach((s) => (grupos[s.categoria || "Outros"] ||= []).push(s));
+      let n = 0;
       document.getElementById("lista-servicos").innerHTML = info.servicos.length ? Object.entries(grupos).map(([cat, lista]) => `
         <h3 class="titulo-grupo">${escapar(cat)}</h3>
+        <div class="trilho-servicos">
         ${lista.map((s) => {
           const preco = precoTexto(s, modsDoServico(s)[0]);
           const ms = modsDoServico(s);
-          return `<button type="button" class="opcao-servico" onclick="escolherServico('${s.id}')">
-            ${s.foto ? `<span class="mini-foto"><img src="${escapar(s.foto)}" alt=""></span>` : ""}
-            <span class="servico-texto"><strong>${escapar(s.nome)}</strong>
+          return `<button type="button" class="cartao-servico" style="animation-delay:${(n++ % 6) * 0.09}s" onclick="escolherServico('${s.id}')">
+            <span class="cs-foto">${s.foto ? `<img src="${escapar(s.foto)}" alt="" loading="lazy">` : `<span class="cs-inicial">${escapar(String(s.nome).trim().charAt(0).toUpperCase())}</span>`}</span>
+            <span class="cs-corpo"><strong>${escapar(s.nome)}</strong>
               ${s.descricao ? `<span class="servico-desc">${escapar(s.descricao)}</span>` : ""}
               <span class="servico-meta"><span>${icone("relogio")}${duracaoTexto(s.duracao_min)}</span>
-                ${ms.includes("domicilio") ? `<span>${icone("casa")}${ms.length > 1 ? "Em casa ou no local" : "Em casa"}</span>` : ""}
-                ${preco ? `<span class="servico-preco">${preco}</span>` : ""}</span></span>
-            <span class="servico-seta">›</span>
+                ${ms.includes("domicilio") ? `<span>${icone("casa")}${ms.length > 1 ? "Em casa ou no local" : "Em casa"}</span>` : ""}</span>
+              <span class="cs-rodape">${preco ? `<span class="servico-preco">${preco}</span>` : "<span></span>"}<span class="cs-quero">Quero ›</span></span></span>
           </button>`;
-        }).join("")}`).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
+        }).join("")}
+        </div>`).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
     }
 
     function escolherServico(id) {
