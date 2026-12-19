@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=94">
+  <link rel="stylesheet" href="estilo.css?v=95">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=94"></script>
-  <script src="comum.js?v=94"></script>
+  <script src="config.js?v=95"></script>
+  <script src="comum.js?v=95"></script>
 </head>
 <body>
   <header class="topo">
@@ -62,7 +62,12 @@
 
       <label for="f-servico">Serviço *</label>
       <select id="f-servico" required></select>
-      <small id="dica-travado" class="dica oculto">🔒 Serviço travado pelo pacote. Para fazer outro atendimento, escolha "Não usar pacote (atendimento à parte)".</small>
+      <div id="bloco-troca" class="oculto">
+        <small id="dica-travado" class="dica">🔒 Serviço travado pelo pacote. Outro atendimento cobrado à parte: escolha "Não usar pacote".</small>
+        <label class="opcao-simples" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px">
+          <input type="checkbox" id="f-troca" style="width:auto;flex:none;margin:3px 0 0;padding:0;border:0"><span>Trocar o serviço desta sessão e <strong>descontar do pacote</strong> mesmo assim (ex.: o cliente pediu outra coisa e a profissional concordou)</span>
+        </label>
+      </div>
       <div id="bloco-prof" class="oculto"><label for="f-prof">Profissional</label><select id="f-prof"></select></div>
 
       <div id="bloco-pacote" class="oculto">
@@ -430,6 +435,11 @@ ${(() => {
       document.getElementById("f-preco").value = editando.preco ?? "";
       document.getElementById("f-gratis").checked = editando.preco != null && Number(editando.preco) === 0 && !editando.pacote_paciente_id;
       document.getElementById("f-obs").value = editando.observacoes || "";
+      document.getElementById("f-troca").checked = false;
+      if (editando.pacote_paciente_id) {
+        const ppE = pacotesPac.find((x) => x.id === editando.pacote_paciente_id), svE = ppE ? servicoDoPacote(ppE) : null;
+        if (svE && editando.servico_id && svE !== editando.servico_id) document.getElementById("f-troca").checked = true;
+      }
       atualizarPacotes(editando.pacote_paciente_id || "auto");
       document.getElementById("janela-form").classList.remove("oculto");
     }
@@ -450,13 +460,14 @@ ${(() => {
       const p = pacienteDoCampo();
       const servicoId = document.getElementById("f-servico").value;
       const opcoes = p ? pacotesPac.filter((pp) => pp.paciente_id === p.id && !pp.cancelado &&
-        (pp.restantes > 0 || pp.id === escolhido) && (!servicoDoPacote(pp) || !servicoId || servicoDoPacote(pp) === servicoId)) : [];
+        (pp.restantes > 0 || pp.id === escolhido) && (document.getElementById("f-troca").checked || !servicoDoPacote(pp) || !servicoId || servicoDoPacote(pp) === servicoId)) : [];
       const sel = document.getElementById("f-pacote");
       sel.innerHTML = `<option value="">Não usar pacote (atendimento à parte)</option>` + opcoes.map((pp) =>
         `<option value="${pp.id}">${escapar(pp.nome)} · ${pp.livres} livre(s)${pp.situacao === "vencido" ? " · VENCIDO" : ""}</option>`).join("");
       document.getElementById("bloco-pacote").classList.toggle("oculto", !opcoes.length);
       // Sugere sozinho o pacote quando há só um com sessão livre
-      if (escolhido === "auto") {
+      if (escolhido === "auto" && document.getElementById("f-troca").checked && sel.querySelector(`option[value="${sel.dataset.antes}"]`)) sel.value = sel.dataset.antes;
+      else if (escolhido === "auto") {
         const livres = opcoes.filter((pp) => pp.livres > 0 && pp.situacao !== "vencido");
         sel.value = livres.length === 1 ? livres[0].id : "";
       } else sel.value = escolhido || "";
@@ -468,11 +479,15 @@ ${(() => {
       const pp = usa ? pacotesPac.find((x) => x.id === document.getElementById("f-pacote").value) : null;
       const svPacote = pp ? servicoDoPacote(pp) : null;
       const campoServ = document.getElementById("f-servico");
-      if (svPacote && campoServ.value !== svPacote) {
+      const troca = document.getElementById("f-troca");
+      if (!svPacote) troca.checked = false;
+      if (svPacote && !troca.checked && campoServ.value !== svPacote) {
         campoServ.value = svPacote; travandoServico = true; campoServ.dispatchEvent(new Event("change")); travandoServico = false;
       }
-      campoServ.disabled = !!svPacote;
-      document.getElementById("dica-travado").classList.toggle("oculto", !svPacote);
+      campoServ.disabled = !!svPacote && !troca.checked;
+      document.getElementById("bloco-troca").classList.toggle("oculto", !svPacote);
+      document.getElementById("dica-travado").classList.toggle("oculto", troca.checked);
+      document.getElementById("f-pacote").dataset.antes = document.getElementById("f-pacote").value;
       const preco = document.getElementById("f-preco");
       const gratis = document.getElementById("f-gratis");
       gratis.disabled = usa; if (usa) gratis.checked = false;
@@ -486,6 +501,7 @@ ${(() => {
     });
     document.getElementById("f-paciente").addEventListener("change", () => atualizarPacotes("auto"));
     document.getElementById("f-pacote").addEventListener("change", aplicarPacoteNoPreco);
+    document.getElementById("f-troca").addEventListener("change", aplicarPacoteNoPreco);
 
     // Próximo horário livre do dia (depois do último atendimento + folga)
     function sugerirHora(dia) {
@@ -579,7 +595,7 @@ ${(() => {
       if (registro.pacote_paciente_id) {
         const ppSel = pacotesPac.find((x) => x.id === registro.pacote_paciente_id);
         const svp = ppSel ? servicoDoPacote(ppSel) : null;
-        if (svp && svp !== registro.servico_id) { mostrarAviso("Este pacote só vale para " + (servico(svp)?.nome || "o serviço do pacote") + ". Para outro serviço, escolha \"Não usar pacote\".", "erro"); return; }
+        if (svp && svp !== registro.servico_id && !document.getElementById("f-troca").checked) { mostrarAviso("Este pacote só vale para " + (servico(svp)?.nome || "o serviço do pacote") + ". Para outro serviço, escolha \"Não usar pacote\".", "erro"); return; }
       }
       if (registro.pacote_paciente_id) registro.preco = null;
       // Remarcou para outro dia/hora: volta para "agendado"
