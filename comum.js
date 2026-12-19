@@ -423,7 +423,7 @@ const DEMO_DADOS = {
     { id: "cat3", nome: "Estética facial", ordem: 3 }
   ],
   servicos: [
-    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 120, preco_domicilio: 180, ativo: true },
+    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 50, modalidades: ["clinica", "domicilio"], preco_clinica: 120, preco_domicilio: 180, ativo: true },
     { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 110, preco_domicilio: 150, ativo: true },
     { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 100, preco_domicilio: 140, ativo: true },
     { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["clinica"], preco_clinica: 160, ativo: true }

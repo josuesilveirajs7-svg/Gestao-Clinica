@@ -976,3 +976,13 @@ body.sheet-aberta { overflow: hidden; }
   background: var(--cor-clara); color: var(--cor-secundaria); z-index: 2; }
 @media (min-width: 700px) { .sheet { align-items: center; } .sheet-caixa { border-radius: 28px; max-height: 88vh; animation-name: vit-sobe; } .sheet-caixa::before { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sheet-caixa, .sheet-fundo { animation: none !important; } }
+/* Serviços sem foto: cada categoria tem a sua cor */
+.cs-faixa { display: block; background: var(--cc); color: var(--ct); font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 9px 16px; }
+.cartao-servico { width: 240px; border-color: transparent; }
+.cartao-servico:hover, .cartao-servico:focus-visible { border-color: var(--cc); }
+.cartao-servico .cs-corpo { min-height: 150px; }
+.cartao-servico .cs-quero { background: var(--cc); color: var(--ct); }
+.cartao-servico .servico-preco { color: var(--cor-secundaria); }
+.titulo-grupo.grupo-vit { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; margin-top: 26px; }
+.grupo-marca { width: 8px; height: 26px; border-radius: 99px; background: var(--cc); flex: none; }
+.agenda-vitrine .trilho-servicos { border-bottom: 2px dashed color-mix(in srgb, var(--cc) 35%, transparent); }

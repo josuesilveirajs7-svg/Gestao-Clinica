@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=78">
+  <link rel="stylesheet" href="estilo.css?v=79">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=78"></script>
-  <script src="comum.js?v=78"></script>
+  <script src="config.js?v=79"></script>
+  <script src="comum.js?v=79"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -291,15 +291,17 @@
     function desenharServicos() {
       const grupos = {};
       info.servicos.forEach((s) => (grupos[s.categoria || "Outros"] ||= []).push(s));
-      let n = 0;
-      document.getElementById("lista-servicos").innerHTML = info.servicos.length ? Object.entries(grupos).map(([cat, lista]) => `
-        <h3 class="titulo-grupo">${escapar(cat)}</h3>
-        <div class="trilho-servicos">
+      let n = 0, g = 0;
+      const CORES = ["var(--cor-primaria)", "var(--cor-destaque)", "var(--cor-secundaria)", "var(--cor-destaque2)"];
+      const TEXTOS = ["var(--sobre-primaria)", "#fff", "var(--sobre-secundaria)", "#3b2a00"];
+      document.getElementById("lista-servicos").innerHTML = info.servicos.length ? Object.entries(grupos).map(([cat, lista]) => { const cor = CORES[g % 4], tx = TEXTOS[g++ % 4]; return `
+        <h3 class="titulo-grupo grupo-vit" style="--cc:${cor};--ct:${tx}"><span class="grupo-marca"></span>${escapar(cat)}</h3>
+        <div class="trilho-servicos" style="--cc:${cor};--ct:${tx}">
         ${lista.map((s) => {
           const preco = precoTexto(s, modsDoServico(s)[0]);
           const ms = modsDoServico(s);
           return `<button type="button" class="cartao-servico" style="animation-delay:${(n++ % 6) * 0.09}s" onclick="escolherServico('${s.id}')">
-            <span class="cs-foto">${s.foto ? `<img src="${escapar(s.foto)}" alt="" loading="lazy">` : `<span class="cs-inicial">${escapar(String(s.nome).trim().charAt(0).toUpperCase())}</span>`}</span>
+            <span class="cs-faixa">${escapar(cat)}</span>
             <span class="cs-corpo"><strong>${escapar(s.nome)}</strong>
               ${s.descricao ? `<span class="servico-desc">${escapar(s.descricao)}</span>` : ""}
               <span class="servico-meta"><span>${icone("relogio")}${duracaoTexto(s.duracao_min)}</span>
@@ -307,7 +309,7 @@
               <span class="cs-rodape">${preco ? `<span class="servico-preco">${preco}</span>` : "<span></span>"}<span class="cs-quero">Quero ›</span></span></span>
           </button>`;
         }).join("")}
-        </div>`).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
+        </div>`; }).join("") : `<p class="vazio">Nenhum serviço disponível no momento.</p>`;
     }
 
     function escolherServico(id) {
