@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=83">
+  <link rel="stylesheet" href="estilo.css?v=84">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=83"></script>
-  <script src="comum.js?v=83"></script>
+  <script src="config.js?v=84"></script>
+  <script src="comum.js?v=84"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -296,7 +296,9 @@
     const TEXTOS = ["var(--sobre-primaria)", "#fff", "var(--sobre-secundaria)", "#3b2a00"];
     let categoriasLista = [], upgrades = [];
     const ehUpgrade = (x) => /^upgrade/i.test(x.categoria || "") || /^upgrade/i.test(x.nome || "");
-    const aceitaUpgrade = (x) => upgrades.length && !ehUpgrade(x) && !/fisio/i.test(x.categoria || "");
+    // Com as opções configuradas em Serviços, vale o que a clínica marcou; senão, a regra padrão (sem fisioterapia)
+    const temConfigUpgrade = () => info.servicos.some((x) => "aceita_upgrade" in x);
+    const aceitaUpgrade = (x) => upgrades.length && !ehUpgrade(x) && (temConfigUpgrade() ? !!x.aceita_upgrade : !/fisio/i.test(x.categoria || ""));
     function desenharServicos() {
       const grupos = {};
       upgrades = info.servicos.filter((x) => ehUpgrade(x));
@@ -356,10 +358,10 @@
       irPasso(2);
     }
     // ---------- Upgrade (complemento opcional, não vale para fisioterapia) ----------
-    // Tipos que podem virar upgrade: todos os atendimentos, menos os 3 primeiros de fisioterapia
+    // Tipos que podem virar upgrade: os marcados em Serviços
     function tiposDeUpgrade() {
-      const fisio = info.servicos.filter((x) => !ehUpgrade(x) && /fisio/i.test(x.categoria || "")).slice(0, 3).map((x) => x.id);
-      return info.servicos.filter((x) => !ehUpgrade(x) && !fisio.includes(x.id));
+      if (temConfigUpgrade()) return info.servicos.filter((x) => !ehUpgrade(x) && x.opcao_upgrade);
+      return info.servicos.filter((x) => !ehUpgrade(x) && !/fisio/i.test(x.categoria || ""));
     }
     function desenharUpgrade() {
       const bloco = document.getElementById("bloco-upgrade");

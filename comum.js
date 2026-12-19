@@ -424,11 +424,11 @@ const DEMO_DADOS = {
     { id: "cat4", nome: "Upgrade", ordem: 99 }
   ],
   servicos: [
-    { id: "s1", categoria_id: "cat1", nome: "Fisioterapia traumato-ortopédica", duracao_min: 50, modalidades: ["clinica", "domicilio"], preco_clinica: 120, preco_domicilio: 180, ativo: true },
-    { id: "s2", categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 110, preco_domicilio: 150, ativo: true },
-    { id: "s3", categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 100, preco_domicilio: 140, ativo: true },
-    { id: "s4", categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["clinica"], preco_clinica: 160, ativo: true },
-    { id: "s5", categoria_id: "cat4", nome: "Upgrade", descricao: "Complemento para o seu atendimento.", duracao_min: 20, modalidades: ["clinica", "domicilio"], ativo: true }
+    { id: "s1", categoria_id: "cat1", aceita_upgrade: false, opcao_upgrade: false, nome: "Fisioterapia traumato-ortopédica", duracao_min: 50, modalidades: ["clinica", "domicilio"], preco_clinica: 120, preco_domicilio: 180, ativo: true },
+    { id: "s2", aceita_upgrade: true, opcao_upgrade: true, categoria_id: "cat2", nome: "Massagem relaxante", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 110, preco_domicilio: 150, ativo: true },
+    { id: "s3", aceita_upgrade: true, opcao_upgrade: true, categoria_id: "cat2", nome: "Drenagem linfática", duracao_min: 60, modalidades: ["clinica", "domicilio"], preco_clinica: 100, preco_domicilio: 140, ativo: true },
+    { id: "s4", aceita_upgrade: true, opcao_upgrade: false, categoria_id: "cat3", nome: "Limpeza de pele", duracao_min: 90, modalidades: ["clinica"], preco_clinica: 160, ativo: true },
+    { id: "s5", aceita_upgrade: false, opcao_upgrade: false, categoria_id: "cat4", nome: "Upgrade", descricao: "Complemento para o seu atendimento.", duracao_min: 20, modalidades: ["clinica", "domicilio"], ativo: true }
   ],
   pacientes: [
     { id: "p1", nome: "Maria Exemplo da Silva", telefone: "(85) 90000-0001", data_nascimento: "1968-04-12",

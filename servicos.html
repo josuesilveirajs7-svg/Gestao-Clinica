@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Tela de serviços de um sistema para clínicas: lista de serviços por categoria com duração, preço por modalidade e status, e formulário para cadastrar e editar.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=83">
+  <link rel="stylesheet" href="estilo.css?v=84">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=83"></script>
-  <script src="comum.js?v=83"></script>
+  <script src="config.js?v=84"></script>
+  <script src="comum.js?v=84"></script>
 </head>
 <body>
   <header class="topo">
@@ -68,6 +68,10 @@
         <small class="dica">Preço total do pacote. Aparece na venda de pacotes e no agendamento online (se "Mostrar preços" estiver ligado). Vazio = a combinar.</small>
       </div>
 
+      <div id="bloco-upgrade-form" class="oculto">
+        <label class="interruptor"><input type="checkbox" id="f-aceita-upgrade"> O cliente pode adicionar um upgrade a este atendimento</label>
+        <label class="interruptor"><input type="checkbox" id="f-opcao-upgrade"> Este serviço pode ser escolhido como upgrade</label>
+      </div>
       <label for="f-descricao">Descrição (opcional)</label>
       <textarea id="f-descricao" rows="2" maxlength="300"></textarea>
 
@@ -193,6 +197,10 @@
       document.getElementById("titulo-form").textContent = id ? "Editar serviço" : "Novo serviço";
       document.getElementById("f-nome").value = editando.nome;
       document.getElementById("f-descricao").value = editando.descricao || "";
+      const temUpgrade = servicos.some((x) => "aceita_upgrade" in x) && !/^upgrade/i.test(editando.nome || "");
+      document.getElementById("bloco-upgrade-form").classList.toggle("oculto", !temUpgrade);
+      document.getElementById("f-aceita-upgrade").checked = !!editando.aceita_upgrade;
+      document.getElementById("f-opcao-upgrade").checked = !!editando.opcao_upgrade;
       document.getElementById("f-categoria").innerHTML =
         `<option value="">Sem categoria</option>` +
         categorias.map((c) => `<option value="${c.id}">${escapar(c.nome)}</option>`).join("");
@@ -245,6 +253,10 @@
         modalidades,
         ativo: editando.ativo !== false
       };
+      if (!document.getElementById("bloco-upgrade-form").classList.contains("oculto")) {
+        registro.aceita_upgrade = document.getElementById("f-aceita-upgrade").checked;
+        registro.opcao_upgrade = document.getElementById("f-opcao-upgrade").checked;
+      }
       // Preço só das modalidades que a clínica atende (as outras ficam como estavam)
       modalidadesDaClinica().forEach((m) => {
         const v = document.querySelector(`[data-preco="${m}"]`).value;
