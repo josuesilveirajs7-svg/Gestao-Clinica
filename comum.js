@@ -437,7 +437,7 @@ const DEMO_DADOS = {
       cep: "60000-000", rua: "Rua Exemplo", numero: "100", bairro: "Aldeota", cidade: "Fortaleza",
       referencia: "Prédio azul, apto 302", origem: "Indicação", ativo: true },
     { id: "p2", nome: "João Exemplo Souza", telefone: "(85) 90000-0002", data_nascimento: "1990-09-30",
-      bairro: "Messejana", cidade: "Fortaleza", origem: "Instagram", ativo: true }
+      cep: "60840-000", rua: "Rua das Palmeiras", numero: "45", bairro: "Messejana", cidade: "Fortaleza", origem: "Instagram", ativo: true }
   ]
 };
 

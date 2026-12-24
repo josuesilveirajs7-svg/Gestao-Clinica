@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=95">
+  <link rel="stylesheet" href="estilo.css?v=96">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=95"></script>
-  <script src="comum.js?v=95"></script>
+  <script src="config.js?v=96"></script>
+  <script src="comum.js?v=96"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -93,6 +93,9 @@
           <input id="d-nome" required maxlength="100" autocomplete="name">
           <label for="d-telefone">WhatsApp *</label>
           <input id="d-telefone" required inputmode="tel" placeholder="(85) 90000-0000" maxlength="15" autocomplete="tel">
+          <label for="d-cpf">CPF (opcional)</label>
+          <input id="d-cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off">
+          <div id="aviso-cadastro" class="cartao oculto" style="margin-top:10px;padding:12px 14px"></div>
           </div>
           <div id="bloco-endereco" class="oculto">
             <h3 class="subtitulo-form">Endereço do atendimento</h3>
@@ -511,15 +514,58 @@
         ${escolha.upgrade ? `<span class="pacote-resumo">Upgrade${escolha.upgradeTipo ? ": " + escapar(escolha.upgradeTipo.nome) : ""} (+${escolha.upgrade.duracao_min} min)${precoTexto(escolha.upgrade, escolha.modalidade) ? " · " + precoTexto(escolha.upgrade, escolha.modalidade) : ""}</span>` : ""}
         ${pacoteEscolhido() ? `<span class="pacote-resumo">${escapar(pacoteEscolhido().nome || pacoteEscolhido().sessoes + " sessões")}${info.mostrar_preco && pacoteEscolhido().preco != null ? " · " + dinheiro(pacoteEscolhido().preco) : ""}<br><small>Esta é a 1ª sessão. O pacote é confirmado com a profissional.</small></span>` : ""}`;
       const domicilio = escolha.modalidade === "domicilio";
-      document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio);
-      ["d-cep", "d-numero", "d-rua", "d-bairro"].forEach((id) => (document.getElementById(id).required = domicilio));
+      atualizarBlocoEndereco();
       irPasso(3);
     }
+
+    // ---------- Cliente que já tem cadastro: reconhece pelo WhatsApp ou CPF ----------
+    let cadastro = null, outroEndereco = false, timerCadastro = null;
+    const enderecoPeloCadastro = () => escolha.modalidade === "domicilio" && !outroEndereco &&
+      ((cadastro?.existe && cadastro.tem_endereco) || (meuPacote && meuPacote.tem_endereco));
+    function atualizarBlocoEndereco() {
+      const domicilio = escolha.modalidade === "domicilio", usaCadastro = enderecoPeloCadastro();
+      document.getElementById("bloco-endereco").classList.toggle("oculto", !domicilio || usaCadastro);
+      ["d-cep", "d-numero", "d-rua", "d-bairro"].forEach((id) => (document.getElementById(id).required = domicilio && !usaCadastro));
+      const aviso = document.getElementById("aviso-cadastro");
+      let html = "";
+      if (cadastro?.existe) {
+        html = `<strong>Olá, ${escapar(cadastro.primeiro_nome)}! Já temos seu cadastro.</strong>` +
+          (domicilio && cadastro.tem_endereco && !outroEndereco ? `<br><small>Vamos usar o seu endereço${cadastro.bairro ? " (bairro " + escapar(cadastro.bairro) + ")" : ""}. <a href="#" id="outro-end">Usar outro endereço</a></small>`
+            : domicilio && cadastro.tem_endereco ? `<br><small>Informe abaixo o endereço desta vez. <a href="#" id="outro-end">Voltar a usar o cadastrado</a></small>` : "");
+      } else if (cadastro?.nome_igual) {
+        html = `<small>Já existe um cadastro com esse nome. Digite seu WhatsApp ou CPF para reconhecermos você e não pedir o endereço de novo.</small>`;
+      }
+      aviso.innerHTML = html;
+      aviso.classList.toggle("oculto", !html);
+      document.getElementById("outro-end")?.addEventListener("click", (e) => { e.preventDefault(); outroEndereco = !outroEndereco; atualizarBlocoEndereco(); });
+    }
+    async function procurarCadastro() {
+      if (meuPacote) return;
+      const tel = document.getElementById("d-telefone").value.replace(/\D/g, ""), cpf = document.getElementById("d-cpf").value.replace(/\D/g, ""),
+            nome = document.getElementById("d-nome").value.trim();
+      if (tel.length < 10 && cpf.length !== 11 && !(nome.includes(" ") && nome.length >= 8)) { cadastro = null; atualizarBlocoEndereco(); return; }
+      let r = null;
+      try {
+        if (MODO_DEMO) {
+          const pacs = await listar("pacientes");
+          const ach = pacs.find((x) => (tel.length >= 10 && String(x.telefone || "").replace(/\D/g, "") === tel) || (cpf.length === 11 && String(x.cpf || "").replace(/\D/g, "") === cpf));
+          r = ach ? { existe: true, primeiro_nome: ach.nome.split(" ")[0], bairro: ach.bairro || null, tem_endereco: !!(ach.rua && ach.numero) } : { existe: false };
+        } else r = (await banco.rpc("cliente_publico", { p_apelido: apelido, p_telefone: tel || null, p_cpf: cpf || null, p_nome: nome || null })).data;
+      } catch (e) { console.warn(e); }
+      cadastro = r; if (!r?.existe) outroEndereco = false;
+      atualizarBlocoEndereco();
+    }
+    const agendarBusca = () => { clearTimeout(timerCadastro); timerCadastro = setTimeout(procurarCadastro, 450); };
+    ["d-telefone", "d-cpf", "d-nome"].forEach((id) => document.getElementById(id).addEventListener("input", agendarBusca));
+    document.getElementById("d-cpf").addEventListener("input", (e) => {
+      const n = e.target.value.replace(/\D/g, "").slice(0, 11);
+      e.target.value = n.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+    });
 
     // ---------- Endereço pelo CEP ----------
     const v = (id) => document.getElementById(id).value.trim();
     function montarEndereco() {
-      document.getElementById("d-endereco").value = escolha.modalidade !== "domicilio" ? "" :
+      document.getElementById("d-endereco").value = escolha.modalidade !== "domicilio" || enderecoPeloCadastro() ? "" :
         [[v("d-rua"), v("d-numero")].filter(Boolean).join(", "), v("d-complemento"), v("d-bairro"), v("d-cidade"),
          v("d-cep") && "CEP " + v("d-cep"), v("d-referencia") && "Ref.: " + v("d-referencia")].filter(Boolean).join(" – ");
     }
@@ -561,7 +607,9 @@
         p_obs: [upgradeObs(), pacoteEscolhido() && `Quer fechar o ${pacoteEscolhido().nome || "pacote de " + pacoteEscolhido().sessoes + " sessões"} (${pacoteEscolhido().sessoes} sessões${info.mostrar_preco && pacoteEscolhido().preco != null ? ", " + dinheiro(pacoteEscolhido().preco) : ""})`,
           document.getElementById("d-obs").value.trim()].filter(Boolean).join(" · ") };
       if (pacoteEscolhido()) pedido.p_pacote_sessoes = pacoteEscolhido().sessoes;
-      if (escolha.modalidade === "domicilio") Object.assign(pedido, {
+      const cpfDigitado = document.getElementById("d-cpf").value.replace(/\D/g, "");
+      if (cpfDigitado.length === 11) pedido.p_cpf = cpfDigitado;
+      if (escolha.modalidade === "domicilio" && !enderecoPeloCadastro()) Object.assign(pedido, {
         p_cep: v("d-cep"), p_rua: v("d-rua"), p_numero: v("d-numero"), p_bairro: v("d-bairro"),
         p_complemento: v("d-complemento"), p_referencia: v("d-referencia"), p_cidade: v("d-cidade") || info.cidade || null });
       let resposta;
