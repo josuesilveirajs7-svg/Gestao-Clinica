@@ -1025,3 +1025,70 @@ body.sheet-aberta { overflow: hidden; }
 .abas button.ativo::before, .abas button.ativa::before { content: "✓ "; }
 .filtro.ativo { font-weight: 700; box-shadow: 0 3px 8px rgba(0,0,0,.18); }
 .opcao.marcada { font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+
+/* ---------- Tema Spa (relaxante): areia, terra e sálvia, como no catálogo ---------- */
+.spa-ramo, .spa-pedras { display: none; }
+.tema-spa { background: #F3ECE2; font-weight: 300; }
+.tema-spa .spa-ramo, .tema-spa .spa-pedras { display: block; position: absolute; pointer-events: none; z-index: 0; }
+.tema-spa .spa-ramo { width: 92px; left: -6px; top: 14px; transform: rotate(-14deg); opacity: .95; }
+.tema-spa .spa-ramo.dir { left: auto; right: -6px; top: 30px; transform: scaleX(-1) rotate(-10deg); opacity: .75; }
+.tema-spa .spa-pedras { width: 78px; left: 50%; bottom: 8px; margin-left: -39px; opacity: .85; }
+.tema-spa .bolha { display: none !important; }
+.tema-spa .capa-publica { background: radial-gradient(ellipse at 50% 0%, #FBF7F0 0%, #F3ECE2 62%); color: #3B2F27; border-radius: 0 0 50% 50% / 0 0 34px 34px; padding: 34px 16px 78px; }
+.tema-spa .capa-publica .logo.grande { width: 118px; height: 118px; border-radius: 50%; background: #fff; border: 1px solid #CDBBA4; box-shadow: 0 0 0 9px #F3ECE2, 0 0 0 10px #CDBBA4, 0 18px 36px rgba(140,90,60,.14); margin-bottom: 20px; }
+.tema-spa .capa-publica .logo.grande img { border-radius: 50%; padding: 14px; }
+.tema-spa .capa-publica h1 { font-family: var(--fonte-titulo); font-weight: 500; font-size: 2.1rem; line-height: 1.05; letter-spacing: .01em; color: #3B2F27; }
+.tema-spa .capa-publica .slogan { font-size: .78rem; letter-spacing: .24em; text-transform: uppercase; color: #6F7D64; opacity: 1; margin-top: 10px; font-weight: 400; }
+.tema-spa .capa-icones .icone-contato { background: transparent; border: 1px solid #B9A58C; color: #5A4A3D; box-shadow: none; }
+.tema-spa .capa-destaques { color: #6F7D64; letter-spacing: .06em; }
+.tema-spa .conteudo-publico { margin-top: -36px; }
+.tema-spa h2 { font-family: var(--fonte-titulo); font-weight: 500; font-size: 1.9rem; color: #3B2F27; line-height: 1.1; }
+.tema-spa .intro-agendar { color: #5A4A3D; font-size: .98rem; line-height: 1.65; }
+.tema-spa .cartao { background: #FBF7F0; border: 1px solid #E1D3BF; box-shadow: 0 10px 30px rgba(140,90,60,.07); border-radius: 28px; }
+/* Tipos de atendimento: cartões claros com número em serifa */
+.tema-spa .grade-categorias { counter-reset: tipo; gap: 16px; }
+.tema-spa .cartao-categoria { counter-increment: tipo; background: #FBF7F0; color: #3B2F27; border: 1px solid #E1D3BF; border-radius: 32px; min-height: 132px; padding: 22px 24px;
+  box-shadow: 0 12px 30px rgba(140,90,60,.08); justify-content: center; }
+.tema-spa .cartao-categoria::before { content: counter(tipo, decimal-leading-zero); position: absolute; top: 18px; right: 24px; left: auto; width: auto; height: auto; background: none;
+  border-radius: 0; animation: none; font-family: var(--fonte-titulo); font-size: 1.8rem; color: var(--cc); filter: brightness(.82); }
+.tema-spa .cartao-categoria::after { content: ""; position: absolute; left: 24px; bottom: 0; width: 46px; height: 3px; border-radius: 3px; background: var(--cc); }
+.tema-spa .cartao-categoria:hover { transform: translateY(-3px); border-color: var(--cc); }
+.tema-spa .cc-nome { font-weight: 500; font-size: 2rem; padding-right: 50px; }
+.tema-spa .cc-qtd { color: #6F7D64; letter-spacing: .06em; }
+.tema-spa .cc-seta { background: transparent; border: 1px solid var(--cc); color: #5A4A3D; }
+/* Serviços */
+.tema-spa .cartao-servico { background: #FBF7F0; border: 1px solid #E1D3BF; border-radius: 28px; box-shadow: 0 10px 26px rgba(140,90,60,.07); }
+.tema-spa .cartao-servico:hover, .tema-spa .cartao-servico:focus-visible { border-color: var(--cc); }
+.tema-spa .cs-faixa { background: transparent; color: #6F7D64; font-weight: 500; letter-spacing: .22em; padding: 16px 20px 0; position: relative; }
+.tema-spa .cs-faixa::before { content: ""; display: inline-block; width: 22px; height: 1px; background: var(--cc); vertical-align: middle; margin-right: 8px; filter: brightness(.85); }
+.tema-spa .cs-corpo { padding: 8px 20px 20px; gap: 8px; }
+.tema-spa .cs-corpo > strong { font-weight: 500; font-size: 1.55rem; line-height: 1.1; color: #3B2F27; }
+.tema-spa .cs-corpo p, .tema-spa .cs-corpo span { color: #5A4A3D; }
+.tema-spa .cartao-servico .cs-quero { background: transparent; color: #8C5A3C; border: 1px solid #8C5A3C; font-weight: 400; letter-spacing: .08em; }
+.tema-spa .cartao-servico:hover .cs-quero { background: #8C5A3C; color: #fff; }
+.tema-spa .cartao-servico .servico-preco { color: #8C5A3C; font-family: var(--fonte-titulo); font-size: 1.15rem; font-weight: 500; }
+.tema-spa .titulo-grupo.grupo-vit { font-family: var(--fonte-titulo); font-weight: 500; font-size: 1.5rem; }
+.tema-spa .grupo-marca { width: 26px; height: 1px; border-radius: 0; }
+/* Popup */
+.tema-spa .sheet-fundo { background: rgba(59, 47, 39, .5); }
+.tema-spa .sheet-caixa { background: #F3ECE2; border-radius: 34px 34px 0 0; }
+.tema-spa .sheet-caixa::before { background: #CDBBA4; }
+.tema-spa .sheet-fechar { background: #E9DFD0; color: #5A4A3D; }
+.tema-spa .etapas li { border-top-width: 2px; font-weight: 400; letter-spacing: .08em; }
+.tema-spa .btn-voltar { background: transparent; border: 1px solid #B9A58C; color: #5A4A3D; font-weight: 400; }
+.tema-spa .resumo-escolha span { background: #E9DFD0; color: #5A4A3D; font-weight: 400; border: 1px solid #D9C9B2; }
+.tema-spa label { color: #5A4A3D; font-weight: 400; letter-spacing: .04em; }
+.tema-spa input, .tema-spa select, .tema-spa textarea { background: #FBF7F0; border: 1px solid #D9C9B2; border-radius: 16px; font-family: var(--fonte-texto); }
+.tema-spa .agenda-vitrine .dia, .tema-spa.agenda-vitrine .dia { background: #FBF7F0; border: 1px solid #E1D3BF; box-shadow: none; border-radius: 26px; color: #3B2F27; }
+.tema-spa.agenda-vitrine .dia.marcada { background: #8C5A3C; color: #fff; border-color: #8C5A3C; box-shadow: 0 10px 22px rgba(140,90,60,.3); }
+.tema-spa.agenda-vitrine .horarios .opcao, .tema-spa.agenda-vitrine .opcoes .opcao { background: #FBF7F0; border: 1px solid #D9C9B2; font-weight: 400; color: #3B2F27; }
+.tema-spa.agenda-vitrine .opcao.marcada { background: #8C5A3C; border-color: #8C5A3C; color: #fff; font-weight: 500; }
+.tema-spa .periodo { color: #6F7D64; letter-spacing: .22em; font-weight: 500; }
+.tema-spa.agenda-vitrine form button.largo, .tema-spa.agenda-vitrine .botao.largo, .tema-spa #btn-op { background: #8C5A3C; color: #fff; font-weight: 400; letter-spacing: .1em; box-shadow: 0 12px 26px rgba(140,90,60,.28); }
+.tema-spa.agenda-vitrine form button.largo::after { display: none; }
+.tema-spa .nao-upgrade { background: transparent; border: 1px solid #B9A58C; color: #5A4A3D; }
+.tema-spa .opcao-upgrade { background: #FBF7F0; border: 1px dashed #6F7D64; }
+.tema-spa .opcao-upgrade.marcada { background: #EDEFE6; border-style: solid; }
+.tema-spa .up-caixa { background: #6F7D64; }
+.tema-spa .ja-tenho-pacote, .tema-spa .banner-pacote { background: #EDEFE6; border: 1px solid #C9D0BE; border-radius: 24px; color: #3B2F27; }
+@media (prefers-reduced-motion: reduce) { .tema-spa .cartao-categoria, .tema-spa .cartao-servico { animation: none !important; } }

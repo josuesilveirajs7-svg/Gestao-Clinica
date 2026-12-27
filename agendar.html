@@ -7,14 +7,15 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=96">
+  <link rel="stylesheet" href="estilo.css?v=97">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=96"></script>
-  <script src="comum.js?v=96"></script>
+  <script src="config.js?v=97"></script>
+  <script src="comum.js?v=97"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
     <span class="bolha b1"></span><span class="bolha b2"></span><span class="bolha b3"></span>
+    <svg class="spa-ramo" viewBox="0 0 110 160" aria-hidden="true"><path d="M10 150 C 40 110, 62 70, 70 8" fill="none" stroke="#8E9A82" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="5.2" cy="136.0" rx="10.6" ry="8.3" fill="#8E9A82" transform="rotate(-52 5.2 136.0)" opacity=".92"/><ellipse cx="40.2" cy="123.8" rx="10.2" ry="8.0" fill="#A8B39C" transform="rotate(52 40.2 123.8)" opacity=".92"/><ellipse cx="21.9" cy="111.4" rx="9.8" ry="7.6" fill="#8E9A82" transform="rotate(-52 21.9 111.4)" opacity=".92"/><ellipse cx="54.2" cy="98.6" rx="9.4" ry="7.3" fill="#A8B39C" transform="rotate(52 54.2 98.6)" opacity=".92"/><ellipse cx="36.2" cy="85.2" rx="9.0" ry="7.0" fill="#8E9A82" transform="rotate(-52 36.2 85.2)" opacity=".92"/><ellipse cx="65.7" cy="71.2" rx="8.6" ry="6.7" fill="#A8B39C" transform="rotate(52 65.7 71.2)" opacity=".92"/><ellipse cx="48.0" cy="56.5" rx="8.2" ry="6.4" fill="#8E9A82" transform="rotate(-52 48.0 56.5)" opacity=".92"/><ellipse cx="74.4" cy="40.7" rx="7.8" ry="6.1" fill="#A8B39C" transform="rotate(52 74.4 40.7)" opacity=".92"/><ellipse cx="56.8" cy="24.0" rx="7.4" ry="5.8" fill="#8E9A82" transform="rotate(-52 56.8 24.0)" opacity=".92"/><ellipse cx="70" cy="6" rx="6" ry="4.5" fill="#8E9A82" transform="rotate(-20 70 6)"/></svg><svg class="spa-ramo dir" viewBox="0 0 110 160" aria-hidden="true"><path d="M10 150 C 40 110, 62 70, 70 8" fill="none" stroke="#8E9A82" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="5.2" cy="136.0" rx="10.6" ry="8.3" fill="#8E9A82" transform="rotate(-52 5.2 136.0)" opacity=".92"/><ellipse cx="40.2" cy="123.8" rx="10.2" ry="8.0" fill="#A8B39C" transform="rotate(52 40.2 123.8)" opacity=".92"/><ellipse cx="21.9" cy="111.4" rx="9.8" ry="7.6" fill="#8E9A82" transform="rotate(-52 21.9 111.4)" opacity=".92"/><ellipse cx="54.2" cy="98.6" rx="9.4" ry="7.3" fill="#A8B39C" transform="rotate(52 54.2 98.6)" opacity=".92"/><ellipse cx="36.2" cy="85.2" rx="9.0" ry="7.0" fill="#8E9A82" transform="rotate(-52 36.2 85.2)" opacity=".92"/><ellipse cx="65.7" cy="71.2" rx="8.6" ry="6.7" fill="#A8B39C" transform="rotate(52 65.7 71.2)" opacity=".92"/><ellipse cx="48.0" cy="56.5" rx="8.2" ry="6.4" fill="#8E9A82" transform="rotate(-52 48.0 56.5)" opacity=".92"/><ellipse cx="74.4" cy="40.7" rx="7.8" ry="6.1" fill="#A8B39C" transform="rotate(52 74.4 40.7)" opacity=".92"/><ellipse cx="56.8" cy="24.0" rx="7.4" ry="5.8" fill="#8E9A82" transform="rotate(-52 56.8 24.0)" opacity=".92"/><ellipse cx="70" cy="6" rx="6" ry="4.5" fill="#8E9A82" transform="rotate(-20 70 6)"/></svg><svg class="spa-pedras" viewBox="0 0 120 70" aria-hidden="true"><ellipse cx="60" cy="58" rx="50" ry="11" fill="#CDBBA4"/><ellipse cx="62" cy="40" rx="36" ry="10" fill="#B9A58C"/><ellipse cx="58" cy="24" rx="22" ry="8" fill="#8C5A3C" opacity=".85"/></svg>
     <div class="logo grande" data-marca="logo"></div>
     <h1 data-marca="nome"></h1>
     <p class="slogan" data-marca="slogan"></p>
@@ -141,6 +142,9 @@
   <script>
     const apelido = new URLSearchParams(location.search).get("c") || "";
     const pacoteId = new URLSearchParams(location.search).get("pacote");   // agendar sessão de um pacote já comprado
+    // Estilo "Spa": tons de areia, terra e sálvia, letras elegantes (igual ao catálogo)
+    const PALETA_SPA = { cor_primaria: "#8C5A3C", cor_secundaria: "#4A382C", cor_clara: "#E9DFD0", cor_fundo: "#F3ECE2",
+      cor_texto: "#3B2F27", cor_destaque: "#6F7D64", cor_destaque2: "#B9A58C", fonte_titulo: "Cormorant Garamond", fonte_texto: "Jost" };
     let meuPacote = null;
     const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -155,7 +159,9 @@
         if (error || !data) { console.error(error); indisponivel(); return; }
         info = data;
       }
-      aplicarMarca(info);
+      const tema = new URLSearchParams(location.search).get("tema") || info.tema_publico;
+      if (tema === "spa") { document.body.classList.add("tema-spa"); aplicarMarca({ ...info, ...PALETA_SPA }); }
+      else aplicarMarca(info);
       document.title = "Agendar – " + info.nome;
       montarApresentacao();
       if (pacoteId) await prepararPacote();
