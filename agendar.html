@@ -7,10 +7,10 @@
   <title>Agendar atendimento</title>
   <meta name="claude:search" content="Página pública de agendamento online de uma clínica: o paciente escolhe o serviço, o dia e um horário livre, informa nome e WhatsApp e envia o pedido para a clínica confirmar.">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=98">
+  <link rel="stylesheet" href="estilo.css?v=99">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=98"></script>
-  <script src="comum.js?v=98"></script>
+  <script src="config.js?v=99"></script>
+  <script src="comum.js?v=99"></script>
 </head>
 <body class="pagina-publica agenda-vitrine">
   <header class="capa-publica">
@@ -346,6 +346,7 @@
       if (categoriasLista.length === 1) abrirCategoria(0, true); else mostrarCategorias();
     }
     function mostrarCategorias() {
+      naCategoria = false;
       document.getElementById("titulo-passo1").textContent = "O que você procura?";
       document.getElementById("intro-passo1").textContent = "Escolha o tipo de atendimento para ver as opções.";
       document.getElementById("lista-servicos").innerHTML = `<div class="grade-categorias">${categoriasLista.map((c, i) => `
@@ -354,12 +355,19 @@
           <span class="cc-seta">›</span>
         </button>`).join("")}</div>`;
     }
+    let naCategoria = false;
+    function voltarAosTipos() { if (naCategoria) history.back(); else mostrarCategorias(); }
+    window.addEventListener("popstate", () => {
+      // gesto/botão "voltar" do celular: fecha o popup ou volta aos tipos, em vez de sair da página
+      if (naCategoria) { naCategoria = false; if (!document.getElementById("sheet").classList.contains("oculto")) irPasso(1); mostrarCategorias(); scrollTo({ top: 0 }); }
+    });
     function abrirCategoria(i, semVoltar) {
+      if (!semVoltar && !naCategoria) { history.pushState({ cat: i }, ""); naCategoria = true; }
       const c = categoriasLista[i];
       document.getElementById("titulo-passo1").textContent = semVoltar ? "Escolha o seu atendimento" : c.nome;
       document.getElementById("intro-passo1").textContent = "Toque no que você quer. Depois é só escolher o dia e informar seus dados: a confirmação chega pelo seu WhatsApp.";
       document.getElementById("lista-servicos").innerHTML = `
-        ${semVoltar ? "" : `<button type="button" class="link voltar" onclick="mostrarCategorias()">‹ Voltar aos tipos de atendimento</button>`}
+        ${semVoltar ? "" : `<button type="button" class="btn-voltar" onclick="voltarAosTipos()"><span aria-hidden="true">‹</span> Voltar aos tipos de atendimento</button>`}
         <div class="lista-vit" style="--cc:${c.cor};--ct:${c.tx}">
         ${c.lista.map((s, n) => {
           const preco = precoTexto(s, modsDoServico(s)[0]);
