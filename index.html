@@ -15,10 +15,10 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
   <link rel="apple-touch-icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=99">
+  <link rel="stylesheet" href="estilo.css?v=100">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=99"></script>
-  <script src="comum.js?v=99"></script>
+  <script src="config.js?v=100"></script>
+  <script src="comum.js?v=100"></script>
 </head>
 <body>
   <div id="faixa-demo" class="faixa-demo oculto">Modo demonstração: os dados ficam só neste aparelho.</div>
@@ -70,6 +70,7 @@
         </div>
       </section>
       <a class="alerta-inicio oculto" id="alerta-pedidos" href="agenda.html"></a>
+      <a class="alerta-inicio oculto" id="alerta-lembretes" href="lembretes.html"></a>
       <a class="alerta-inicio oculto" id="alerta-pacotes" href="pacotes.html"></a>
       <a class="alerta-inicio oculto" id="alerta-copia" href="configuracoes.html#exportar"></a>
       <a class="alerta-inicio oculto" id="alerta-estoque" href="produtos.html"></a>
@@ -134,6 +135,7 @@
       document.getElementById("tela-inicio").classList.remove("oculto");
       if (moduloAtivo(clinica, "pacotes")) avisarPacotes(clinica);
       if (moduloAtivo(clinica, "online")) avisarPedidos();
+      avisarLembretes();
     }
 
     // ---------- Início da loja: vendas do dia, pedidos a fazer, estoque ----------
@@ -277,6 +279,22 @@
         const el = document.getElementById("alerta-pedidos");
         el.href = "agenda.html?data=" + pedidos[0].data;
         el.textContent = `${pedidos.length} pedido(s) de agendamento online para confirmar ›`;
+        el.classList.remove("oculto");
+      } catch (e) { console.error(e); }
+    }
+
+    // Véspera: lembra de pedir a confirmação de presença dos atendimentos de amanhã
+    async function avisarLembretes() {
+      try {
+        const amanha = somarDias(dataISO(), 1);
+        const ags = (await listar("agendamentos", { campo: "data", de: amanha, ate: amanha })).filter((a) => ["agendado", "confirmado", "solicitado"].includes(a.status));
+        if (!ags.length) return;
+        let enviados = [];
+        try { enviados = await listarEm("lembretes_enviados", "agendamento_id", ags.map((a) => a.id)); } catch (e) {}
+        const faltam = ags.filter((a) => !enviados.some((e) => e.agendamento_id === a.id)).length;
+        if (!faltam) return;
+        const el = document.getElementById("alerta-lembretes");
+        el.textContent = `Amanhã: ${faltam} lembrete(s) para pedir confirmação de presença ›`;
         el.classList.remove("oculto");
       } catch (e) { console.error(e); }
     }
