@@ -8,10 +8,10 @@
   <meta name="claude:search" content="Agenda de um sistema para clínicas: visão por dia e por semana, atendimentos com status (agendado, confirmado, atendido, faltou, cancelado), aviso de conflito de horário, lembrete por WhatsApp e bloqueio de horários.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone-192.png">
-  <link rel="stylesheet" href="estilo.css?v=100">
+  <link rel="stylesheet" href="estilo.css?v=101">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=100"></script>
-  <script src="comum.js?v=100"></script>
+  <script src="config.js?v=101"></script>
+  <script src="comum.js?v=101"></script>
 </head>
 <body>
   <header class="topo">
@@ -287,7 +287,7 @@
       const lembrete = `Olá, ${p.nome.split(" ")[0]}! Passando para confirmar seu atendimento de ${s.nome} ${a.data === dataISO() ? "hoje" : ([0, 6].includes(paraData(a.data).getDay()) ? "no " : "na ") + quando.split(" às")[0]} às ${a.hora.slice(0, 5)}. Posso confirmar? ${clinica.nome}`;
 
       const onde = a.modalidade === "domicilio" ? (endereco ? `Atendimento em ${endereco}.` : "Atendimento no seu domicílio.") : (clinica.endereco ? `Local: ${clinica.endereco}.` : "");
-      const msgConfirmacao = `Olá, ${p.nome.split(" ")[0]}! Seu agendamento de ${s.nome} está confirmado para ${quando}. ${onde} Qualquer imprevisto, é só avisar por aqui. ${clinica.nome}`.replace(/\s+/g, " ").trim();
+      const msgConfirmacao = `Olá, ${p.nome.split(" ")[0]}! Seu agendamento de ${s.nome} está confirmado para ${quando}. ${onde} No dia anterior, enviaremos uma nova mensagem para você confirmar sua presença. Qualquer imprevisto, é só avisar por aqui. ${clinica.nome}`.replace(/\s+/g, " ").trim();
       const linhas = [
         ["Quando", `${dataTexto(a.data)}, ${a.hora.slice(0, 5)}–${hora(minutos(a.hora) + a.duracao_min)}`],
         ["Serviço", `${s.nome} (${duracaoTexto(a.duracao_min)})`],
@@ -402,7 +402,7 @@ ${(() => {
       const quando = `${dataTexto(a.data).toLowerCase()} às ${a.hora.slice(0, 5)}`;
       const endereco = [p.rua, p.numero, p.complemento, p.bairro, p.cidade].filter(Boolean).join(", ");
       const onde = a.modalidade === "domicilio" ? (endereco ? `Atendimento em ${endereco}.` : "Atendimento no seu domicílio.") : (clinica.endereco ? `Local: ${clinica.endereco}.` : "");
-      const msg = `Olá, ${p.nome.split(" ")[0]}! Seu agendamento de ${s.nome} está confirmado para ${quando}. ${onde} Qualquer imprevisto, é só avisar por aqui. ${clinica.nome}`.replace(/\s+/g, " ").trim();
+      const msg = `Olá, ${p.nome.split(" ")[0]}! Seu agendamento de ${s.nome} está confirmado para ${quando}. ${onde} No dia anterior, enviaremos uma nova mensagem para você confirmar sua presença. Qualquer imprevisto, é só avisar por aqui. ${clinica.nome}`.replace(/\s+/g, " ").trim();
       // abre o WhatsApp antes de gravar (o celular bloqueia janelas abertas depois de esperar)
       if (tel) { const w = window.open("https://wa.me/55" + tel + "?text=" + encodeURIComponent(msg), "_blank"); if (!w) mostrarAviso("Confirmado. Se o WhatsApp não abriu, toque em Enviar confirmação."); }
       try {
